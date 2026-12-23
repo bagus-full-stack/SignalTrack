@@ -1,5 +1,10 @@
 package dev.assami.signaltrack.shared
 
+import dev.assami.signaltrack.core.rooms.SentinelReading
+import dev.assami.signaltrack.core.rooms.CalibrationSample
+import dev.assami.signaltrack.core.scan.RetentionPolicy
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
 import dev.assami.signaltrack.core.wifi.HeatPoint
 import kotlinx.coroutines.flow.collectLatest
 import dev.assami.signaltrack.core.alerts.NotificationKind
@@ -156,6 +161,7 @@ class AppGraph(val platform: PlatformServices) {
         (platform.auth?.state?.value as? AuthState.SignedIn)?.account?.userId
     }
     val rooms = RoomService()
+    private val gatt = Mutex()
     val push: PushHandler? = platform.api?.let { PushHandler(it, platform.notifier, platform.clock) }
 
     private var scope: CoroutineScope? = null
@@ -260,14 +266,22 @@ class AppGraph(val platform: PlatformServices) {
         }
         loops = scope.launch {
             var minute = 0
+            purgeExpired()
             while (isActive) {
                 delay(60_000)
                 minute++
                 runCatching { sentinel?.onMinute() }
                 runCatching { unknown.evaluate() }
-                if (minute % 5 == 0) runCatching { syncNow() }
+                if (minute % 60 == 0) purgeExpired()
+                // F-SEN-13 : avec une sentinelle, la dernière détection doit dater de moins d'une minute.
+                if (minute % 5 == 0 || store.appDevices().any { it.role == DeviceRole.SENTINEL }) runCatching { syncNow() }
             }
         }
+    }
+
+    /** F-DAT-04 et F-JRN-05 : purge même sans scan en cours. */
+    private suspend fun purgeExpired() {
+        runCatching { store.purgeBefore(RetentionPolicy(store.settings().retentionDays).cutoffMs(clock.nowMs())) }
     }
 
     private fun applyLanguage(chosen: String?) {
@@ -302,7 +316,8 @@ class AppGraph(val platform: PlatformServices) {
     /** Lecture ponctuelle de la batterie GATT d'un appareil suivi (F-BAT-01). */
     suspend fun readBattery(deviceId: String): Int? {
         val pid = store.trackedDevice(deviceId)?.platformId ?: return null
-        val percent = (if (_status.value.demo) demoScanner else platform.ble).readBatteryLevel(pid) ?: return null
+        // F-BAT-03 : une seule connexion GATT à la fois.
+        val percent = gatt.withLock { (if (_status.value.demo) demoScanner else platform.ble).readBatteryLevel(pid) } ?: return null
         alertLowBattery(deviceId, percent)
         return percent
     }
@@ -338,6 +353,24 @@ class AppGraph(val platform: PlatformServices) {
         store.putMeta(META_DEMO, if (enabled) "1" else null)
         _status.value = _status.value.copy(demo = enabled)
         if (tracking.state.value.scanning || enabled) startScan()
+    }
+
+    /** Relevés d'étalonnage des pièces (locaux, 50 au plus) : « pièce|sentinelle,pièce,rssi,date|… » (F-ROM-04). */
+    suspend fun calibrationSamples(): List<CalibrationSample> = store.meta(META_CALIBRATION).orEmpty().lines().mapNotNull { line ->
+        val parts = line.split('|')
+        val readings = parts.drop(1).mapNotNull { r ->
+            val f = r.split('\t')
+            SentinelReading(f[0], f.getOrNull(1) ?: return@mapNotNull null, f.getOrNull(2)?.toDoubleOrNull() ?: return@mapNotNull null,
+                f.getOrNull(3)?.toLongOrNull() ?: return@mapNotNull null)
+        }
+        if (readings.isEmpty()) null else CalibrationSample(parts[0], readings)
+    }
+
+    suspend fun addCalibrationSample(sample: CalibrationSample) {
+        val all = (calibrationSamples() + sample).takeLast(50)
+        store.putMeta(META_CALIBRATION, all.joinToString("\n") { s ->
+            (listOf(s.actualRoom) + s.readings.map { "${it.sentinelId}\t${it.room}\t${it.smoothedRssi}\t${it.seenAtMs}" }).joinToString("|") { it.replace('\n', ' ') }
+        })
     }
 
     suspend fun completeOnboarding() {
@@ -428,6 +461,7 @@ class AppGraph(val platform: PlatformServices) {
         const val META_ONBOARDING = "onboarding_done"
         const val META_DEMO = "demo_mode"
         const val META_SCAN_FILTER = "scan_filter"
+        const val META_CALIBRATION = "room_calibration"
         const val META_LINKED = "account_linked"
         const val META_SYNC_CONSENT = "sync_consent"
         const val META_SENTINEL_CONSENT = "sentinel_consent"

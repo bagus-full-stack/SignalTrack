@@ -70,6 +70,20 @@ class RoomEstimator(
     fun offsets(): Map<String, Double> = offsets.toMap()
 }
 
+/** Relevé confirmé par l'utilisateur, avec les RSSI sans correction, pour mesurer l'étalonnage (F-ROM-04). */
+data class CalibrationSample(val actualRoom: String, val readings: List<SentinelReading>) {
+    companion object {
+        /** Nombre de relevés bien estimés avant (sans correction) et après (avec [offsets]). */
+        fun accuracy(samples: List<CalibrationSample>, offsets: Map<String, Double>, minMarginDb: Double): Pair<Int, Int> {
+            fun hits(o: Map<String, Double>) = samples.count { s ->
+                val now = s.readings.maxOfOrNull { it.seenAtMs } ?: return@count false
+                RoomEstimator(minMarginDb = minMarginDb, offsets = o.toMutableMap()).estimate(s.readings, now).room == s.actualRoom
+            }
+            return hits(emptyMap()) to hits(offsets)
+        }
+    }
+}
+
 /**
  * Perte agrégée (F-ROM-05) : un appareil n'est perdu que si aucune sentinelle
  * ne l'a vu pendant le délai de perte.

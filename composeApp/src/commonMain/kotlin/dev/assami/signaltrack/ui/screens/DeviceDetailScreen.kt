@@ -151,7 +151,7 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
     val lossRule = rules.firstOrNull { it.deviceId == deviceId && it.type == AlertType.LOSS }
     val thresholdRule = rules.firstOrNull { it.deviceId == deviceId && it.type == AlertType.THRESHOLD }
     val where = remember(sightings, phones, device, now / 10_000) {
-        graph.rooms.whereabouts(listOf(device), sightings, phones, graph.status.value.thisDevice?.id, now).firstOrNull()
+        graph.rooms.whereabouts(listOf(device), sightings, phones, graph.status.value.thisDevice?.id, now, settings.roomMarginDb).firstOrNull()
     }
 
     Screen(device.displayName, back = true, actions = {
@@ -200,8 +200,12 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
         }
 
         // --- Où est-il ? (sentinelles) ---------------------------------------------------------
-        if (where != null && (where.estimate.room != null || where.lastSeenBy != null)) item {
+        if (where != null && (where.estimate.sentinelsSeeing > 0 || where.lastSeenBy != null)) item {
             SectionCard(tr(UiStrings.whereIsIt)) {
+                if (where.estimate.sentinelsSeeing > 0) {
+                    if (where.estimate.room == null) Text(tr(UiStrings.roomUndetermined))
+                    Text(tr(UiStrings.roomHelp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 where.estimate.room?.let { room ->
                     KeyValue(tr(UiStrings.likelyRoom), room)
                     KeyValue(tr(UiStrings.confidence), when (where.estimate.confidence) {
@@ -242,6 +246,8 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
         // --- Alertes --------------------------------------------------------------------------
         item {
             SectionCard(tr(UiStrings.alerts)) {
+                // F-ALR-04
+                if (platform.isIos) Banner(tr(UiStrings.iosForegroundOnly))
                 var delayS by remember(lossRule?.lossDelaySeconds) { mutableFloatStateOf((lossRule?.lossDelaySeconds ?: settings.lossDelaySeconds).toFloat()) }
                 SwitchRow(
                     tr(UiStrings.warnMeIfILeave),

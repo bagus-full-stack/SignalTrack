@@ -89,7 +89,9 @@ class InMemoryLocalStore : LocalStore {
         measurementsFlow.value = measurementsFlow.value.filter { it.timestampMs >= cutoffMs }
         minutesMap.entries.removeAll { it.value.minuteStartMs < cutoffMs }
         probesFlow.value = probesFlow.value.filterValues { it.probedMs >= cutoffMs }
-        return before - (measurementsFlow.value.size + minutesMap.size + probesFlow.value.size)
+        val journalBefore = journalFlow.value.size
+        journalFlow.value = journalFlow.value.filterValues { it.occurredMs >= cutoffMs }
+        return before - (measurementsFlow.value.size + minutesMap.size + probesFlow.value.size) + journalBefore - journalFlow.value.size
     }
 
     override suspend fun upsertSighting(record: SightingRecord) {

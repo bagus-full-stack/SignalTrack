@@ -150,6 +150,8 @@ data class UserSettings(
     val lineDegradedLossPct: Int = 5,
     val lineLatencyFactor: Int = 3,
     /** Seuils de la qualité de connexion (F-NET-03). */
+    /** Écart minimal entre deux sentinelles pour annoncer une pièce (F-ROM-03). */
+    val roomMarginDb: Int = 6,
     val qualityGoodLatencyMs: Int = 60,
     val qualityPoorLatencyMs: Int = 200,
     val qualityGoodLossPct: Int = 1,

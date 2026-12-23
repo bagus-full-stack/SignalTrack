@@ -203,6 +203,8 @@ purgeMinutes:
 DELETE FROM measurement_minute WHERE minute_ms < ?;
 purgeProbes:
 DELETE FROM line_probe WHERE probed_ms < ?;
+purgeJournal:
+DELETE FROM journal_event WHERE occurred_ms < ?;
 changes:
 SELECT changes();
 

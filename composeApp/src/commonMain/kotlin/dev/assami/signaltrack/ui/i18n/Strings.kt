@@ -449,4 +449,11 @@ object UiStrings {
     val periodsWithoutReadingsPhoneOff = Msg("Les périodes sans mesure (téléphone éteint, tests reportés) ne sont pas comptées comme des coupures.", "Periods without readings (phone off, postponed tests) are not counted as outages.")
     fun quotedName(name: Any?) = Msg(" « ${name} »", " \"${name}\"")
     val sentinelInSentence = Msg("sentinelle", "sentinel")
+    val minimumGapBetweenRooms = Msg("Écart minimal entre deux pièces", "Minimum gap between rooms")
+    fun accuracyBeforeAfter(n: Any?, before: Any?, after: Any?) =
+        Msg("Précision sur ${n} relevés confirmés : ${before} avant étalonnage, ${after} après.", "Accuracy over ${n} confirmed readings: ${before} before calibration, ${after} after.")
+    val roomUndetermined = Msg("Pièce indéterminée", "Room undetermined")
+    val roomHelp = Msg("Estimation à partir de la force du signal vu par vos sentinelles, et non une position exacte.", "Estimated from the signal strength your sentinels see; not an exact location.")
+    val iosForegroundOnly = Msg("Sur iPhone, le suivi continu n'est garanti que lorsque l'application est au premier plan.", "On iPhone, continuous tracking is only guaranteed while the app is in the foreground.")
+    fun lastSeenBySentinel(time: Any?, name: Any?) = Msg("Vu ${time} par ${name}", "Seen ${time} by ${name}")
 }

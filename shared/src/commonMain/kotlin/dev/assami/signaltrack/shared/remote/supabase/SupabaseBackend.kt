@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.shared.remote.supabase
 
+import dev.assami.signaltrack.shared.remote.serverMessage
 import dev.assami.signaltrack.shared.SharedStrings
 import dev.assami.signaltrack.core.L10n
 import kotlinx.coroutines.launch
@@ -132,11 +133,8 @@ class SupabaseServerApi(
         val text = response.bodyAsText()
         if (response.status.value !in 200..299) {
             val err = runCatching { json.parseToJsonElement(text).jsonObject["error"]!!.jsonObject }.getOrNull()
-            throw BackendException(
-                response.status.value,
-                err?.get("code")?.jsonPrimitive?.content ?: "http_${response.status.value}",
-                err?.get("message")?.jsonPrimitive?.content ?: "Erreur ${response.status.value}",
-            )
+            val code = err?.get("code")?.jsonPrimitive?.content ?: "http_${response.status.value}"
+            throw BackendException(response.status.value, code, serverMessage(code))
         }
         return text
     }
@@ -334,7 +332,7 @@ class SupabaseAuthService(
 internal suspend fun <T> mapErrors(block: suspend () -> T): T = try {
     block()
 } catch (e: RestException) {
-    throw BackendException(e.statusCode, e.error, e.description ?: e.message ?: L10n.t(SharedStrings.serverError))
+    throw BackendException(e.statusCode, e.error, serverMessage(e.error))
 } catch (e: BackendException) {
     throw e
 } catch (e: IOException) {

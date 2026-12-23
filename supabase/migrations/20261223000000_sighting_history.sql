@@ -36,4 +36,9 @@ language sql security definer set search_path = '' as $$
   delete from public.sighting_history h where h.seen_at < now() - make_interval(days => coalesce(
     (select (s.data ->> 'retention_days')::int from public.user_setting s where s.user_id = h.user_id), 30));
 $$;
-select cron.schedule('purge-sighting-history', '17 3 * * *', 'select private.purge_sighting_history()');
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule('purge-sighting-history', '17 3 * * *', 'select private.purge_sighting_history()');
+  end if;
+end $$;

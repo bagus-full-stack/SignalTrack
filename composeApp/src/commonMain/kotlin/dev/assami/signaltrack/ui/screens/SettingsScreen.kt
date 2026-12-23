@@ -1,5 +1,7 @@
 package dev.assami.signaltrack.ui.screens
 
+import androidx.compose.runtime.LaunchedEffect
+import dev.assami.signaltrack.core.rooms.CalibrationSample
 import dev.assami.signaltrack.ui.i18n.UiStrings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -568,13 +570,29 @@ fun SentinelScreen() {
                         OutlinedButton(onClick = {
                             act {
                                 val list = graph.store.observeSightings().first()
-                                graph.rooms.calibrate(list, phones, r, graph.clock.nowMs()).forEach { (id, off) ->
-                                    phones.firstOrNull { it.id == id }?.let { p -> graph.repo.setRoomOffset(p, off) }
+                                val result = graph.rooms.calibrate(list, phones, r, graph.clock.nowMs(), userSettings.roomMarginDb)
+                                if (result != null) {
+                                    result.first.forEach { (id, off) -> phones.firstOrNull { it.id == id }?.let { p -> graph.repo.setRoomOffset(p, off) } }
+                                    graph.addCalibrationSample(result.second)
                                 }
                             }
                         }) { Text(r) }
                     }
                 }
+                // F-ROM-03 : seuil réglable.
+                var margin by remember(userSettings.roomMarginDb) { mutableFloatStateOf(userSettings.roomMarginDb.toFloat()) }
+                SliderRow(tr(UiStrings.minimumGapBetweenRooms), "${margin.toInt()} dB", margin, 3f..15f, 0, { margin = it.toInt().toFloat() }) {
+                    act { graph.repo.updateSettings { it.copy(roomMarginDb = margin.toInt()) } }
+                }
+                // F-ROM-04 : précision sur les mêmes relevés, avant et après étalonnage.
+                var accuracy by remember { mutableStateOf<Pair<Int, Pair<Int, Int>>?>(null) }
+                LaunchedEffect(phones, userSettings.roomMarginDb) {
+                    val samples = graph.calibrationSamples()
+                    val offsets = phones.associate { it.id to it.roomOffsetDb }
+                    accuracy = if (samples.isEmpty()) null
+                        else samples.size to CalibrationSample.accuracy(samples, offsets, userSettings.roomMarginDb.toDouble())
+                }
+                accuracy?.let { (n, hits) -> Text(tr(UiStrings.accuracyBeforeAfter(n, hits.first, hits.second)), style = MaterialTheme.typography.bodySmall) }
             }
         }
     }

@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.ui.screens
 
+import dev.assami.signaltrack.shared.engine.DeviceWhereabouts
 import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.ui.components.signalText
 import dev.assami.signaltrack.ui.components.SliderRow
@@ -72,6 +73,11 @@ fun DevicesScreen() {
     val perms by platform.permissions.collectAsState()
     val now = rememberNow()
     val act = rememberAction()
+    val sightings by graph.store.observeSightings().collectAsState(emptyList())
+    val phones by graph.store.observeAppDevices().collectAsState(emptyList())
+    // F-SEN-13 : dernière détection par une sentinelle, visible dès la liste.
+    val seenBy = graph.rooms.whereabouts(state.tracked.map { it.record }, sightings, phones, status.thisDevice?.id, now)
+        .associateBy { it.device.id }
 
     // Le scan tourne tant que l'écran est visible (le service de fond prend le relais sur Android si des alertes existent).
     DisposableEffect(perms.bluetooth, status.demo) {
@@ -101,7 +107,7 @@ fun DevicesScreen() {
                 }
             } else {
                 if (state.tracked.size > 1) item { TextButton(onClick = { nav.go(Route.Overlay) }) { Text(tr(UiStrings.compareCurves)) } }
-            items(state.tracked, key = { it.record.id }) { d -> TrackedCard(d, now) { nav.go(Route.Device(d.record.id)) } }
+            items(state.tracked, key = { it.record.id }) { d -> TrackedCard(d, seenBy[d.record.id]?.takeIf { w -> w.lastSeenRoom != null }, now) { nav.go(Route.Device(d.record.id)) } }
             }
         }
         if (state.tracked.isNotEmpty()) ExtendedFloatingActionButton(
@@ -114,7 +120,7 @@ fun DevicesScreen() {
 }
 
 @Composable
-private fun TrackedCard(d: LiveDevice, now: Long, onClick: () -> Unit) {
+private fun TrackedCard(d: LiveDevice, sentinel: DeviceWhereabouts?, now: Long, onClick: () -> Unit) {
     Card(
         Modifier.fillMaxWidth().clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -131,6 +137,10 @@ private fun TrackedCard(d: LiveDevice, now: Long, onClick: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                sentinel?.let {
+                    Text(tr(UiStrings.lastSeenBySentinel(rel(it.lastSeenMs, now), "${it.lastSeenBy} (${it.lastSeenRoom})")),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             Text(proximityLabel(d.proximity), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
         }

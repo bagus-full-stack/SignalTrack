@@ -1,5 +1,8 @@
 package dev.assami.signaltrack.shared
 
+import dev.assami.signaltrack.core.L10n
+import dev.assami.signaltrack.shared.remote.serverMessage
+import dev.assami.signaltrack.shared.model.JournalRecord
 import dev.assami.signaltrack.shared.model.qualityThresholds
 import dev.assami.signaltrack.shared.model.UserSettings
 import dev.assami.signaltrack.core.line.NetworkType
@@ -90,5 +93,24 @@ class QualitySettingsTest {
         val t = UserSettings(qualityGoodLatencyMs = 100, qualityGoodRssi = -50).qualityThresholds()
         assertEquals(100.0, t.goodLatencyMs)
         assertEquals(-50, t.goodRssi)
+    }
+}
+
+class JournalRetentionTest {
+    @Test
+    fun leJournalSuitLaRetention() = runTest {
+        val store = InMemoryLocalStore()
+        store.upsertJournal(JournalRecord("vieux", null, JournalType.LOST, 1_000, modifiedMs = 1_000))
+        store.upsertJournal(JournalRecord("recent", null, JournalType.LOST, 9_000, modifiedMs = 9_000))
+        store.purgeBefore(5_000)
+        assertEquals(listOf("recent"), store.journal().map { it.id })
+    }
+
+    @Test
+    fun messageDuServeurDansLaLangueChoisie() {
+        val before = L10n.english
+        L10n.english = true
+        assertEquals("At most 20 active links.", serverMessage("link_limit_reached"))
+        L10n.english = before
     }
 }

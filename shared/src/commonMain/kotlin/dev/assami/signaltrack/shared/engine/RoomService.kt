@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.shared.engine
 
+import dev.assami.signaltrack.core.rooms.CalibrationSample
 import dev.assami.signaltrack.shared.SharedStrings
 import dev.assami.signaltrack.core.L10n.t
 import dev.assami.signaltrack.core.rooms.Confidence
@@ -22,7 +23,7 @@ data class DeviceWhereabouts(
     val lastSeenMs: Long?,
 )
 
-class RoomService(private val estimator: RoomEstimator = RoomEstimator()) {
+class RoomService {
 
     fun whereabouts(
         devices: List<TrackedDeviceRecord>,
@@ -30,7 +31,10 @@ class RoomService(private val estimator: RoomEstimator = RoomEstimator()) {
         phones: List<AppDeviceRecord>,
         thisPhoneId: String?,
         nowMs: Long,
+        marginDb: Int = 6,
     ): List<DeviceWhereabouts> {
+        // Les détections portent déjà la correction de leur sentinelle : l'estimateur n'en ajoute aucune.
+        val estimator = RoomEstimator(minMarginDb = marginDb.toDouble())
         val sentinels = phones.filter { it.role == DeviceRole.SENTINEL }.associateBy { it.id }
         val phonesById = phones.associateBy { it.id }
         return devices.map { d ->
@@ -55,14 +59,23 @@ class RoomService(private val estimator: RoomEstimator = RoomEstimator()) {
         }
     }
 
-    /** « Je suis dans cette pièce » : ajuste les décalages des sentinelles (F-ROM-03). */
-    fun calibrate(sightings: List<SightingRecord>, phones: List<AppDeviceRecord>, actualRoom: String, nowMs: Long): Map<String, Double> {
+    /**
+     * « Je suis dans cette pièce » : renvoie les nouveaux décalages des sentinelles (F-ROM-04) et le relevé
+     * sans correction qui sert à mesurer la précision, null s'il n'y a rien de récent à comparer.
+     */
+    fun calibrate(
+        sightings: List<SightingRecord>, phones: List<AppDeviceRecord>, actualRoom: String, nowMs: Long, marginDb: Int = 6,
+    ): Pair<Map<String, Double>, CalibrationSample>? {
         val sentinels = phones.filter { it.role == DeviceRole.SENTINEL && it.room != null }.associateBy { it.id }
         val readings = sightings.mapNotNull { s ->
             val p = sentinels[s.sentinelId] ?: return@mapNotNull null
             SentinelReading(s.sentinelId, p.room!!, s.rssiSmoothed ?: return@mapNotNull null, s.seenMs)
-        }
+        }.filter { nowMs - it.seenAtMs <= 30_000 }.groupBy { it.sentinelId }.map { (_, l) -> l.maxBy { it.seenAtMs } }
+        if (readings.size < 2) return null
+        val estimator = RoomEstimator(minMarginDb = marginDb.toDouble())
         estimator.calibrate(readings, actualRoom, nowMs)
-        return estimator.offsets()
+        val offsets = sentinels.mapValues { (id, p) -> p.roomOffsetDb + estimator.offsetOf(id) }
+        val raw = readings.map { it.copy(smoothedRssi = it.smoothedRssi - (sentinels[it.sentinelId]?.roomOffsetDb ?: 0.0)) }
+        return offsets to CalibrationSample(actualRoom, raw)
     }
 }

@@ -17,11 +17,12 @@ ligne, widgets Android et iOS, mode démo, FR / EN.
 
 - iOS : la partie Kotlin compile, le Swift (`iosApp/`) reste à compiler sur Mac avec Xcode. La cible
   est iOS 17 (le cahier des charges demande iOS 15 ; le widget utilise des API iOS 17).
-- Les migrations `20261223*` (historique des détections, accusé d'alerte) n'ont pas été exécutées.
+- Les migrations s'exécutent dans un Postgres embarqué (PGlite, schémas `auth` et `storage` simulés).
+  Les tests SQL de `supabase/tests` et `pg_cron` n'ont pas été exécutés sur un vrai Supabase.
 - Révocation Google : le jeton est confié au serveur (Android à la suppression, navigateur à la
   connexion). Non testée avec de vrais comptes ; sans jeton, l'écran indique la révocation manuelle.
 - Actions « Vu » / « C'est à moi » / « Ignorer » et raccourcis radar iOS : écrits en Swift, non compilés.
-- Couverture de tests : 72,4 % de lignes pour 80 % requis, `koverVerify` échoue.
+- Couverture de tests : environ 72 % de lignes pour 80 % requis, `koverVerify` échoue.
 - Sections 6, 7 et 12 à 19 du cahier des charges : non auditées.
 
 ## Qualité de connexion (F-NET-03)

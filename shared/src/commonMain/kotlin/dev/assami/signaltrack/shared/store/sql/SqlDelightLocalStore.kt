@@ -148,7 +148,8 @@ class SqlDelightLocalStore(
             q.purgeMeasurements(cutoffMs); val a = q.changes().executeAsOne()
             q.purgeMinutes(cutoffMs); val b = q.changes().executeAsOne()
             q.purgeProbes(cutoffMs); val c = q.changes().executeAsOne()
-            (a + b + c).toInt()
+            q.purgeJournal(cutoffMs); val d = q.changes().executeAsOne()
+            (a + b + c + d).toInt()
         }
     }
 

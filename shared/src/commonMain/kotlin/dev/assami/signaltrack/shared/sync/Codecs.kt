@@ -79,6 +79,7 @@ object Codecs {
             put("line_on_cellular", s.lineOnCellular)
             put("line_degraded_loss_pct", s.lineDegradedLossPct)
             put("line_latency_factor", s.lineLatencyFactor)
+            put("room_margin_db", s.roomMarginDb)
             put("quality_good_latency_ms", s.qualityGoodLatencyMs)
             put("quality_poor_latency_ms", s.qualityPoorLatencyMs)
             put("quality_good_loss_pct", s.qualityGoodLossPct)
@@ -127,6 +128,7 @@ object Codecs {
             lineOnCellular = d.bool("line_on_cellular") ?: def.lineOnCellular,
             lineDegradedLossPct = d.int("line_degraded_loss_pct")?.coerceIn(1, 50) ?: def.lineDegradedLossPct,
             lineLatencyFactor = d.int("line_latency_factor")?.coerceIn(2, 10) ?: def.lineLatencyFactor,
+            roomMarginDb = d.int("room_margin_db")?.coerceIn(3, 15) ?: def.roomMarginDb,
             qualityGoodLatencyMs = d.int("quality_good_latency_ms")?.coerceIn(10, 150) ?: def.qualityGoodLatencyMs,
             qualityPoorLatencyMs = d.int("quality_poor_latency_ms")?.coerceIn(160, 1000) ?: def.qualityPoorLatencyMs,
             qualityGoodLossPct = d.int("quality_good_loss_pct")?.coerceIn(0, 4) ?: def.qualityGoodLossPct,
