@@ -6,9 +6,9 @@ import dev.assami.signaltrack.shared.platform.NetworkStatus
 import dev.assami.signaltrack.shared.platform.ProbeTarget
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.head
 import io.ktor.client.request.header
-import io.ktor.client.request.timeout
 import kotlinx.coroutines.delay
 import kotlin.time.TimeSource
 

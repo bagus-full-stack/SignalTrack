@@ -24,7 +24,7 @@ kotlin {
             api(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.datetime)
             implementation(libs.ktor.client.core)
-            implementation(project.dependencies.platform(libs.supabase.bom))
+            api(project.dependencies.platform(libs.supabase.bom))
             api(libs.supabase.auth)
             implementation(libs.supabase.postgrest)
             implementation(libs.supabase.functions)

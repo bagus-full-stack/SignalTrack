@@ -31,6 +31,8 @@ class KableBleScanner(
 ) : BleScanner {
     private val seen = HashMap<String, PlatformAdvertisement>()
 
+    // shortcut: API dépréciée par Kable, à remplacer par une détection par plateforme à sa suppression.
+    @Suppress("DEPRECATION_ERROR")
     override val radioState: StateFlow<RadioState> = Bluetooth.availability.map {
         when (it) {
             is Bluetooth.Availability.Available -> RadioState.ON

@@ -93,6 +93,7 @@ class SupabaseRemoteSync(private val client: SupabaseClient) : RemoteSync {
 }
 
 /** Fonctions serveur appelées avec le jeton de session courant. */
+@OptIn(io.github.jan.supabase.annotations.SupabaseInternal::class)
 class SupabaseServerApi(
     private val client: SupabaseClient,
     private val functionsBaseUrl: String,

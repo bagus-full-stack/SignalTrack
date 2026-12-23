@@ -35,10 +35,9 @@ final class NetworkService: NSObject, NetworkStatus {
     func isOnline() -> Bool { path?.status == .satisfied }
 
     func type() -> NetworkType {
-        guard let p = path, p.status == .satisfied else { return .none }
+        guard let p = path, p.status == .satisfied else { return .other }
         if p.usesInterfaceType(.wifi) { return .wifi }
         if p.usesInterfaceType(.cellular) { return .cellular }
-        if p.usesInterfaceType(.wiredEthernet) { return .ethernet }
         return .other
     }
 }

@@ -93,7 +93,11 @@ class MainActivity : ComponentActivity(), PlatformUi {
     private fun bluetoothPerms() = if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
     else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
 
-    private fun wifiPerms() = if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.NEARBY_WIFI_DEVICES) else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+    private fun wifiPerms(): Array<String> {
+        // Android exige la localisation précise pour les résultats de scan, même avec NEARBY_WIFI_DEVICES.
+        val location = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        return if (Build.VERSION.SDK_INT >= 33) location + Manifest.permission.NEARBY_WIFI_DEVICES else location
+    }
 
     private fun refresh() {
         val pm = getSystemService(PowerManager::class.java)

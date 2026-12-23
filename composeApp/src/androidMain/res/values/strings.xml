@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SignalTrack</string>
+    <string name="app_name" translatable="false">SignalTrack</string>
     <string name="widget_name">Mes appareils</string>
     <string name="widget_description">Proximité de vos appareils suivis</string>
     <string name="service_title">Surveillance active</string>

@@ -77,11 +77,10 @@ class AndroidNetworkStatus(context: Context) : NetworkStatus {
     private fun caps() = cm.getNetworkCapabilities(cm.activeNetwork)
     override fun isOnline() = caps()?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
     override fun type(): NetworkType {
-        val c = caps() ?: return NetworkType.NONE
+        val c = caps() ?: return NetworkType.OTHER
         return when {
             c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetworkType.WIFI
             c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetworkType.CELLULAR
-            c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> NetworkType.ETHERNET
             else -> NetworkType.OTHER
         }
     }
@@ -116,7 +115,7 @@ class AndroidWifiProvider(private val context: Context) : WifiProvider {
 
     @SuppressLint("MissingPermission")
     override suspend fun scan(): List<WifiNetwork> = withContext(Dispatchers.IO) {
-        val allowed = if (Build.VERSION.SDK_INT >= 33) granted(Manifest.permission.NEARBY_WIFI_DEVICES) else granted(Manifest.permission.ACCESS_FINE_LOCATION)
+        val allowed = granted(Manifest.permission.ACCESS_FINE_LOCATION)
         if (!allowed) return@withContext emptyList()
         @Suppress("DEPRECATION") wifi.startScan() // peut être limité : on renvoie alors les derniers résultats
         wifi.scanResults.map {

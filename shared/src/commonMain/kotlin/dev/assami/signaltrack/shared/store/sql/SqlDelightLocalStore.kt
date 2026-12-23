@@ -109,23 +109,23 @@ class SqlDelightLocalStore(
         (if (includeDeleted) q.selectTrackedAll().executeAsList() else q.selectTracked().executeAsList()).map { it.toRecord() }
     }
     override suspend fun trackedDevice(id: String) = io { q.selectTrackedById(id).executeAsOneOrNull()?.toRecord() }
-    override suspend fun upsertTrackedDevice(record: TrackedDeviceRecord) = io { q.upsertTracked(record.toRow()) }
-    override suspend fun updateLastSeen(id: String, lastSeenMs: Long, rssi: Int) = io { q.updateLastSeen(lastSeenMs, rssi.toLong(), id) }
+    override suspend fun upsertTrackedDevice(record: TrackedDeviceRecord): Unit = io { q.upsertTracked(record.toRow()) }
+    override suspend fun updateLastSeen(id: String, lastSeenMs: Long, rssi: Int): Unit = io { q.updateLastSeen(lastSeenMs, rssi.toLong(), id) }
 
     override fun observeAppDevices() = q.selectAppDevices().asFlow().mapToList(io).map { l -> l.map { it.toRecord() } }
     override suspend fun appDevices() = io { q.selectAppDevices().executeAsList().map { it.toRecord() } }
-    override suspend fun upsertAppDevice(record: AppDeviceRecord) = io { q.upsertAppDevice(record.toRow()) }
+    override suspend fun upsertAppDevice(record: AppDeviceRecord): Unit = io { q.upsertAppDevice(record.toRow()) }
 
     override fun observeAlertRules() = q.selectRules().asFlow().mapToList(io).map { l -> l.map { it.toRecord() } }
     override suspend fun alertRules() = io { q.selectRules().executeAsList().map { it.toRecord() } }
-    override suspend fun upsertAlertRule(record: AlertRuleRecord) = io { q.upsertRule(record.toRow()) }
+    override suspend fun upsertAlertRule(record: AlertRuleRecord): Unit = io { q.upsertRule(record.toRow()) }
 
     override fun observeJournal(limit: Int) = q.selectJournal(limit.toLong()).asFlow().mapToList(io).map { l -> l.mapNotNull { it.toRecord() } }
     override suspend fun journal() = io { q.selectJournal(100_000).executeAsList().mapNotNull { it.toRecord() } }
-    override suspend fun upsertJournal(record: JournalRecord) = io { q.upsertJournal(record.toRow()) }
+    override suspend fun upsertJournal(record: JournalRecord): Unit = io { q.upsertJournal(record.toRow()) }
     override fun observeSessionNotes(deviceId: String) = q.selectNotesForDevice(deviceId).asFlow().mapToList(io).map { l -> l.map { it.toRecord() } }
     override suspend fun sessionNotes() = io { q.selectNotes().executeAsList().map { it.toRecord() } }
-    override suspend fun upsertSessionNote(record: SessionNoteRecord) = io { q.upsertNote(record.toRow()) }
+    override suspend fun upsertSessionNote(record: SessionNoteRecord): Unit = io { q.upsertNote(record.toRow()) }
 
     // --- mesures ------------------------------------------------------------------------------
     override suspend fun insertMeasurements(items: List<Measurement>) = io {
@@ -152,14 +152,14 @@ class SqlDelightLocalStore(
         }
     }
 
-    override suspend fun upsertSighting(record: SightingRecord) = io {
+    override suspend fun upsertSighting(record: SightingRecord): Unit = io {
         q.upsertSighting(Sighting(record.deviceId, record.sentinelId, record.seenMs, record.rssiSmoothed, record.proximity?.toLong()))
     }
     override suspend fun sightings(deviceId: String) = io { q.selectSightingsForDevice(deviceId).executeAsList().map { it.toRecord() } }
     override fun observeSightings() = q.selectSightings().asFlow().mapToList(io).map { l -> l.map { it.toRecord() } }
 
     // --- ligne --------------------------------------------------------------------------------
-    override suspend fun insertProbe(record: LineProbeRecord) = io {
+    override suspend fun insertProbe(record: LineProbeRecord): Unit = io {
         q.insertProbe(Line_probe(record.id, record.appDeviceId, record.probedMs, record.medianMs, record.lossPct, record.jitterMs,
             record.networkType, record.rssi?.toLong(), record.controlReachable.toLong(), if (record.uploaded) 1 else 0))
     }
@@ -167,7 +167,7 @@ class SqlDelightLocalStore(
     override fun observeProbes(fromMs: Long) = q.selectProbes(fromMs, Long.MAX_VALUE).asFlow().mapToList(io).map { l -> l.map { it.toRecord() } }
     override suspend fun pendingProbes(limit: Int) = io { q.selectPendingProbes(limit.toLong()).executeAsList().map { it.toRecord() } }
     override suspend fun markProbesUploaded(ids: List<String>) = io { ids.chunked(500).forEach { q.markProbeUploaded(it) } }
-    override suspend fun upsertLineEpisode(record: LineEpisodeRecord) = io {
+    override suspend fun upsertLineEpisode(record: LineEpisodeRecord): Unit = io {
         q.upsertEpisode(Line_episode(record.id, record.appDeviceId, record.kind, record.cause, record.startedMs, record.endedMs, record.modifiedMs))
     }
     override suspend fun lineEpisodes() = io { q.selectEpisodes().executeAsList().map { it.toRecord() } }
@@ -193,15 +193,15 @@ class SqlDelightLocalStore(
     override fun observeSettings(): Flow<UserSettings> =
         q.selectKv(KEY_SETTINGS).asFlow().mapToList(io).map { l -> l.firstOrNull()?.let(::decodeSettings) ?: UserSettings() }
     override suspend fun settings() = io { q.selectKv(KEY_SETTINGS).executeAsOneOrNull()?.let(::decodeSettings) ?: UserSettings() }
-    override suspend fun saveSettings(settings: UserSettings) = io { q.upsertKv(KEY_SETTINGS, Codecs.encodeSettings(settings).toString()) }
+    override suspend fun saveSettings(settings: UserSettings): Unit = io { q.upsertKv(KEY_SETTINGS, Codecs.encodeSettings(settings).toString()) }
     private fun decodeSettings(raw: String) = runCatching { Codecs.decodeSettings(json.parseToJsonElement(raw).jsonObject) }.getOrDefault(UserSettings())
 
     override suspend fun syncCursor(table: String) = io { q.selectCursor(table).executeAsOneOrNull()?.let { it.after_ts to it.after_id } ?: (null to null) }
-    override suspend fun saveSyncCursor(table: String, afterTs: String?, afterId: String?) = io { q.upsertCursor(table, afterTs, afterId) }
+    override suspend fun saveSyncCursor(table: String, afterTs: String?, afterId: String?): Unit = io { q.upsertCursor(table, afterTs, afterId) }
     override suspend fun meta(key: String) = io { q.selectKv("meta:$key").executeAsOneOrNull() }
-    override suspend fun putMeta(key: String, value: String?) = io { if (value == null) q.deleteKv("meta:$key") else q.upsertKv("meta:$key", value) }
+    override suspend fun putMeta(key: String, value: String?): Unit = io { if (value == null) q.deleteKv("meta:$key") else q.upsertKv("meta:$key", value) }
 
-    override suspend fun enqueue(table: String, rowId: String, op: OutboxOp, payload: String, createdMs: Long) = io {
+    override suspend fun enqueue(table: String, rowId: String, op: OutboxOp, payload: String, createdMs: Long): Unit = io {
         q.insertOutbox(table, rowId, op.name, payload, createdMs)
     }
     override suspend fun outbox(limit: Int) = io {
@@ -210,7 +210,7 @@ class SqlDelightLocalStore(
     override suspend fun removeOutbox(ids: List<Long>) = io { ids.chunked(500).forEach { q.deleteOutbox(it) } }
     override suspend fun bumpOutboxAttempts(ids: List<Long>) = io { ids.chunked(500).forEach { q.bumpOutbox(it) } }
 
-    override suspend fun wipe() = io { q.wipeAll() }
+    override suspend fun wipe(): Unit = io { q.wipeAll() }
 
     companion object {
         const val KEY_SETTINGS = "settings"
