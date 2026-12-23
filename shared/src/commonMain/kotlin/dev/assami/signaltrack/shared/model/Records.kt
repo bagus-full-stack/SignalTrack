@@ -142,6 +142,14 @@ data class UserSettings(
     val lineMonitoring: Boolean = false,
     val lineIntervalMinutes: Int = 15,
     val lineTarget: String? = null,
+    /** Sondes par diagnostic (F-NET-02). */
+    val lineProbes: Int = 20,
+    /** F-MON-07 : pas de test sur réseau mobile sans accord explicite. */
+    val lineOnCellular: Boolean = false,
+    val lineDegradedLossPct: Int = 5,
+    val lineLatencyFactor: Int = 3,
+    val heartbeatMinutes: Int = 5,
+    val outOfRangeSeconds: Int = 30,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val language: String? = null,
     val emailFallback: Boolean = true,

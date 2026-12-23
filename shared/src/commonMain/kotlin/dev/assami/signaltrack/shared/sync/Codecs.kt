@@ -75,6 +75,12 @@ object Codecs {
             put("line_monitoring", s.lineMonitoring)
             put("line_interval_min", s.lineIntervalMinutes)
             put("line_target", s.lineTarget)
+            put("line_probes", s.lineProbes)
+            put("line_on_cellular", s.lineOnCellular)
+            put("line_degraded_loss_pct", s.lineDegradedLossPct)
+            put("line_latency_factor", s.lineLatencyFactor)
+            put("heartbeat_min", s.heartbeatMinutes)
+            put("out_of_range_s", s.outOfRangeSeconds)
             put("theme", s.theme.name.lowercase())
             put("language", s.language)
             put("email_fallback", s.emailFallback)
@@ -99,6 +105,12 @@ object Codecs {
             lineMonitoring = d.bool("line_monitoring") ?: def.lineMonitoring,
             lineIntervalMinutes = d.int("line_interval_min")?.coerceIn(5, 60) ?: def.lineIntervalMinutes,
             lineTarget = d.str("line_target"),
+            lineProbes = d.int("line_probes")?.coerceIn(20, 100) ?: def.lineProbes,
+            lineOnCellular = d.bool("line_on_cellular") ?: def.lineOnCellular,
+            lineDegradedLossPct = d.int("line_degraded_loss_pct")?.coerceIn(1, 50) ?: def.lineDegradedLossPct,
+            lineLatencyFactor = d.int("line_latency_factor")?.coerceIn(2, 10) ?: def.lineLatencyFactor,
+            heartbeatMinutes = d.int("heartbeat_min")?.coerceIn(1, 10) ?: def.heartbeatMinutes,
+            outOfRangeSeconds = d.int("out_of_range_s")?.coerceIn(10, 300) ?: def.outOfRangeSeconds,
             theme = d.str("theme")?.let { t -> ThemeMode.entries.firstOrNull { it.name.equals(t, true) } } ?: def.theme,
             language = d.str("language"),
             emailFallback = d.bool("email_fallback") ?: def.emailFallback,

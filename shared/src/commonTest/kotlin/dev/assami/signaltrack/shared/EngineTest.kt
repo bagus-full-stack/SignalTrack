@@ -300,7 +300,7 @@ class OtherServicesTest {
         val api = FakeApi()
         val svc = ExportService(repo, clock, FakeInfo(), SeqIds("ffffffff-0000-4000-8000-"),
             object : FileSharer { override suspend fun share(fileName: String, mimeType: String, bytes: ByteArray) { shared = fileName } },
-            object : PdfRenderer { override suspend fun render(title: String, lines: List<String>, chart: List<Double>) = lines.joinToString("\n").encodeToByteArray() },
+            object : PdfRenderer { override suspend fun render(title: String, lines: List<String>, chart: List<Double>, unit: String) = lines.joinToString("\n").encodeToByteArray() },
             api, { "11111111-1111-4111-8111-111111111111" })
         val csv = svc.build(d.id, T0, T0 + 60_000, ExportFormat.CSV)!!
         assertEquals(11, csv.bytes.decodeToString().trim().lines().size)

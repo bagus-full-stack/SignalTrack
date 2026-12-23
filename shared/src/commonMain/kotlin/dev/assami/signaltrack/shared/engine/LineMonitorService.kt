@@ -1,5 +1,7 @@
 package dev.assami.signaltrack.shared.engine
 
+import kotlinx.coroutines.delay
+import dev.assami.signaltrack.core.line.EpisodeConfig
 import dev.assami.signaltrack.core.L10n.t
 import dev.assami.signaltrack.core.line.DataBudget
 import dev.assami.signaltrack.core.line.EpisodeKind
@@ -33,6 +35,8 @@ data class LineState(
     val lastQuality: LineQuality? = null,
     val openOutageSinceMs: Long? = null,
     val running: Boolean = false,
+    /** Plafond mensuel de données atteint : tests automatiques suspendus. */
+    val capped: Boolean = false,
 )
 
 /**
@@ -50,21 +54,30 @@ class LineMonitorService(
     private val appDeviceId: suspend () -> String,
     private val primaryTarget: () -> ProbeTarget,
     private val onLineEvent: suspend (outage: Boolean, atMs: Long) -> Unit = { _, _ -> },
-    private val monitor: LineMonitor = LineMonitor(),
     private val thresholds: QualityThresholds = QualityThresholds(),
 ) {
     private val _state = MutableStateFlow(LineState())
     val state: StateFlow<LineState> = _state.asStateFlow()
 
     /** Exécute une mesure (appelée par le planificateur ou le bouton « Tester maintenant »). */
-    suspend fun runOnce(probes: Int = PROBES_PER_TEST): LineProbeRecord {
+    suspend fun runOnce(manual: Boolean = false, probes: Int = PROBES_PER_TEST): LineProbeRecord? {
+        // F-MON-07 : les tests automatiques évitent le réseau mobile et s'arrêtent au plafond mensuel.
+        if (!manual) {
+            if (prober.currentNetworkType() == NetworkType.CELLULAR && !repo.store.settings().lineOnCellular) return null
+            val capped = capReached()
+            _state.value = _state.value.copy(capped = capped)
+            if (capped) return null
+        }
         _state.value = _state.value.copy(running = true)
         try {
             val now = clock.nowMs()
             val type = prober.currentNetworkType()
             val result: ProbeResult = if (prober.isOnline()) prober.probe(primaryTarget(), probes) else ProbeResult.of(List(probes) { null })
             // Cible témoin seulement en cas d'échec total : distingue ligne coupée et cible en panne.
-            val control = if (result.received == 0 && prober.isOnline()) prober.probe(ProbeTarget.CONTROL, 2).received > 0 else null
+            val control = if (result.received == 0 && prober.isOnline()) {
+                delay(1_000)
+                prober.probe(ProbeTarget.CONTROL, 2).received > 0
+            } else null
             val rssi = if (type == NetworkType.WIFI) runCatching { wifi.connected()?.rssi }.getOrNull() else null
             val record = LineProbeRecord(
                 id = ids.uuid(),
@@ -86,6 +99,19 @@ class LineMonitorService(
         }
     }
 
+    private suspend fun capReached(): Boolean {
+        val now = clock.nowMs()
+        val tests = repo.store.probes(now - 30 * DAY_MS, now).size
+        return tests.toLong() * PROBES_PER_TEST * BYTES_PER_PROBE >= DataBudget.MONTHLY_CAP_BYTES
+    }
+
+    private suspend fun monitor(): LineMonitor {
+        val s = repo.store.settings()
+        return LineMonitor(EpisodeConfig(degradationLossPct = s.lineDegradedLossPct.toDouble(), degradationLatencyFactor = s.lineLatencyFactor.toDouble()))
+    }
+
+    suspend fun latencies(fromMs: Long, toMs: Long): List<Double> = samples(fromMs, toMs).sortedBy { it.timestampMs }.mapNotNull { it.medianMs }
+
     private suspend fun samples(fromMs: Long, toMs: Long): List<LineSample> =
         repo.store.probes(fromMs, toMs).map {
             LineSample(
@@ -103,7 +129,7 @@ class LineMonitorService(
     internal suspend fun updateEpisodes(nowMs: Long) {
         val settings = repo.store.settings()
         val interval = settings.lineIntervalMinutes * 60_000L
-        val episodes = monitor.detectEpisodes(samples(nowMs - DAY_MS, nowMs), interval)
+        val episodes = monitor().detectEpisodes(samples(nowMs - DAY_MS, nowMs), interval)
         val known = repo.store.lineEpisodes()
         val deviceId = appDeviceId()
         for (e in episodes) {
@@ -144,12 +170,12 @@ class LineMonitorService(
 
     suspend fun report(fromMs: Long, toMs: Long): StabilityReport {
         val interval = repo.store.settings().lineIntervalMinutes * 60_000L
-        return monitor.report(samples(fromMs, toMs), interval, fromMs, toMs)
+        return monitor().report(samples(fromMs, toMs), interval, fromMs, toMs)
     }
 
     suspend fun episodes(fromMs: Long, toMs: Long): List<LineEpisode> {
         val interval = repo.store.settings().lineIntervalMinutes * 60_000L
-        return monitor.detectEpisodes(samples(fromMs, toMs), interval)
+        return monitor().detectEpisodes(samples(fromMs, toMs), interval)
     }
 
     /** Estimation de la consommation mensuelle, affichée avant l'activation (F-LIN-07). */
@@ -157,6 +183,7 @@ class LineMonitorService(
 
     companion object {
         const val PROBES_PER_TEST = 5
+        const val BYTES_PER_PROBE = 600
         const val DAY_MS = 24 * 3_600_000L
     }
 }

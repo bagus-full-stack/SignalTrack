@@ -85,7 +85,8 @@ interface FileSharer {
 
 /** Rendu d'un rapport PDF (Canvas Android, UIGraphicsPDFRenderer iOS). */
 interface PdfRenderer {
-    suspend fun render(title: String, lines: List<String>, chart: List<Double>): ByteArray
+    /** [unit] : « dBm » pour le signal, « ms » pour la latence (échelle depuis zéro). */
+    suspend fun render(title: String, lines: List<String>, chart: List<Double>, unit: String): ByteArray
 }
 
 /** Rafraîchissement des widgets d'écran d'accueil. */

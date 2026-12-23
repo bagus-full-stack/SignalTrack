@@ -254,7 +254,7 @@ class AppGraph(val platform: PlatformServices) {
     }
 
     private fun targetFrom(custom: String?): ProbeTarget {
-        custom?.trim()?.takeIf { it.isNotEmpty() }?.let { return ProbeTarget(it.removePrefix("https://").substringBefore('/'), 443) }
+        custom?.trim()?.removePrefix("https://")?.substringBefore('/')?.takeIf(::isSingleHost)?.let { return ProbeTarget(it, 443) }
         // Par défaut : la fonction ping du backend, qui répond 204 sans authentification.
         return platform.pingUrlHost?.let { ProbeTarget(it, 443, useHttp = true, path = "/functions/v1/ping") } ?: ProbeTarget.CONTROL
     }
@@ -372,6 +372,10 @@ class AppGraph(val platform: PlatformServices) {
     val platformKind: Platform get() = platform.info.platform
 
     companion object {
+        /** F-NET-06 : une seule cible, ni liste ni plage d'adresses. */
+        fun isSingleHost(value: String) = value.length <= 253 && Regex("[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+").matches(value) &&
+            !Regex(".*\\.\\d+-\\d+").matches(value)
+
         const val KEY_DEVICE_SALT = "device_salt"
         const val META_ONBOARDING = "onboarding_done"
         const val META_DEMO = "demo_mode"

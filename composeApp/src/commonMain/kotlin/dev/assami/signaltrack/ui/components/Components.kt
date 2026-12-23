@@ -170,16 +170,18 @@ fun SignalChart(
     maxDb: Double = -30.0,
     /** Seconde série superposée, en pointillés (comparaison de sessions). */
     compare: List<Double> = emptyList(),
+    gridLines: List<Int> = listOf(-90, -70, -50),
+    unit: String = "dBm",
 ) {
     val line = MaterialTheme.colorScheme.primary
     val rawColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
     val grid = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
     val warn = MaterialTheme.colorScheme.error
     val other = MaterialTheme.colorScheme.secondary
-    val summary = values.lastOrNull()?.let { "${it.toInt()} dBm" } ?: "—"
+    val summary = values.lastOrNull()?.let { "${it.toInt()} $unit" } ?: "—"
     Canvas(modifier.fillMaxWidth().height(180.dp).semantics { contentDescription = summary }) {
         fun y(v: Double) = (size.height * (1 - ((v.coerceIn(minDb, maxDb) - minDb) / (maxDb - minDb)))).toFloat()
-        for (db in listOf(-90, -70, -50)) drawLine(grid, Offset(0f, y(db.toDouble())), Offset(size.width, y(db.toDouble())), 1f)
+        for (db in gridLines) drawLine(grid, Offset(0f, y(db.toDouble())), Offset(size.width, y(db.toDouble())), 1f)
         threshold?.let {
             drawLine(warn, Offset(0f, y(it.toDouble())), Offset(size.width, y(it.toDouble())), 2f,
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)))

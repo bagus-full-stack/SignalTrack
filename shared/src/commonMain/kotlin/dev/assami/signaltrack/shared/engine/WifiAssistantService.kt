@@ -70,7 +70,7 @@ class WifiAssistantService(
         try {
             val connected = runCatching { wifi.connected() }.getOrNull()
             val nearby = if (wifi.capabilities.wifiScan) runCatching { wifi.scan() }.getOrDefault(emptyList()) else emptyList()
-            val probe = if (prober.isOnline()) runCatching { prober.probe(target(), 5) }.getOrNull() else null
+            val probe = if (prober.isOnline()) runCatching { prober.probe(target(), repo.store.settings().lineProbes) }.getOrNull() else null
             val quality = probe?.let { thresholds.classify(it, connected?.rssi) }
             val advice = WifiAdvisor.advise(WifiContext(connected, nearby, probe, quality, wifi.capabilities))
             val d = WifiDiagnosis(

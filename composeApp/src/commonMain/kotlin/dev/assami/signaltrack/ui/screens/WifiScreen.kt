@@ -1,5 +1,10 @@
 package dev.assami.signaltrack.ui.screens
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import dev.assami.signaltrack.core.signal.downsample
+import dev.assami.signaltrack.shared.engine.Report
+import dev.assami.signaltrack.shared.AppGraph
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -111,8 +116,8 @@ fun WifiScreen() {
         // --- Assistant ----------------------------------------------------------------------------
         item {
             SectionCard(tr("Assistant de dépannage", "Troubleshooting assistant")) {
-                Text(tr("Un test de 5 secondes mesure la latence et les pertes, puis propose des actions simples.",
-                    "A 5-second test measures latency and loss, then suggests simple actions."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Un test d'environ ${settings.lineProbes} secondes mesure la latence et les pertes, puis propose des actions simples.",
+                    "A test of about ${settings.lineProbes} seconds measures latency and loss, then suggests simple actions."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (wifi.running) LinearProgressIndicator(Modifier.fillMaxWidth())
                 PrimaryAction(if (wifi.baseline != null) tr("Mesurer à nouveau", "Measure again") else tr("Diagnostiquer ma connexion", "Diagnose my connection"),
                     enabled = !wifi.running) { act { graph.wifi.diagnose() } }
@@ -125,6 +130,7 @@ fun WifiScreen() {
                         KeyValue(tr("Latence médiane", "Median latency"), p.medianMs?.let { "${it.toInt()} ms" } ?: "—")
                         KeyValue(tr("Pertes", "Loss"), "${p.lossPct.toInt()} %")
                         p.jitterMs?.let { KeyValue(tr("Gigue", "Jitter"), "${it.toInt()} ms") }
+                        if (p.minMs != null && p.maxMs != null) KeyValue(tr("Latence min / max", "Latency min / max"), "${p.minMs!!.toInt()} / ${p.maxMs!!.toInt()} ms")
                     } ?: Text(tr("Hors ligne : test impossible.", "Offline: test not possible."))
                     d.advice.forEach { a ->
                         Row(verticalAlignment = Alignment.Top) {
@@ -187,6 +193,30 @@ fun WifiScreen() {
                     if (platform.isIos) Text(tr("Sur iPhone, iOS décide du moment exact des tests en arrière-plan.", "On iPhone, iOS decides when background tests run."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                Text(tr("Sondes par diagnostic", "Probes per diagnosis"), style = MaterialTheme.typography.labelLarge)
+                ChoiceChips(listOf("20" to "20", "50" to "50", "100" to "100"), settings.lineProbes.toString()) { v ->
+                    act { graph.repo.updateSettings { it.copy(lineProbes = v.toInt()) } }
+                }
+                var target by remember(settings.lineTarget) { mutableStateOf(settings.lineTarget ?: "") }
+                val targetValid = target.isBlank() || AppGraph.isSingleHost(target.trim())
+                OutlinedTextField(target, { target = it.take(253) }, label = { Text(tr("Cible (vide : votre serveur)", "Target (empty: your server)")) },
+                    singleLine = true, isError = !targetValid, modifier = Modifier.fillMaxWidth())
+                TextButton(enabled = targetValid && target.trim() != (settings.lineTarget ?: ""), onClick = {
+                    act { graph.repo.updateSettings { it.copy(lineTarget = target.trim().ifEmpty { null }) } }
+                }) { Text(tr("Enregistrer la cible", "Save target")) }
+                SwitchRow(tr("Tester aussi en données mobiles", "Also test on mobile data"), checked = settings.lineOnCellular) { v ->
+                    act { graph.repo.updateSettings { it.copy(lineOnCellular = v) } }
+                }
+                Text(tr("Ralentissement : pertes au-dessus de ${settings.lineDegradedLossPct} % ou latence ${settings.lineLatencyFactor}× la normale.",
+                    "Slowdown: loss above ${settings.lineDegradedLossPct}% or latency ${settings.lineLatencyFactor}× normal."), style = MaterialTheme.typography.bodySmall)
+                ChoiceChips(listOf("2", "5", "10", "20").map { it to "$it %" }, settings.lineDegradedLossPct.toString()) { v ->
+                    act { graph.repo.updateSettings { it.copy(lineDegradedLossPct = v.toInt()) } }
+                }
+                ChoiceChips(listOf("2", "3", "5").map { it to "$it×" }, settings.lineLatencyFactor.toString()) { v ->
+                    act { graph.repo.updateSettings { it.copy(lineLatencyFactor = v.toInt()) } }
+                }
+                if (line.capped) Banner(tr("Plafond mensuel de 50 Mo atteint : tests automatiques suspendus.", "50 MB monthly cap reached: automatic tests paused."),
+                    dev.assami.signaltrack.ui.components.BannerTone.WARNING)
                 line.openOutageSinceMs?.let { Banner(tr("Coupure en cours depuis ", "Outage ongoing for ") + duration(lang, now - it), dev.assami.signaltrack.ui.components.BannerTone.WARNING) }
                 line.lastProbe?.let { p ->
                     KeyValue(tr("Dernier test", "Last test"), rel(p.probedMs, now) + " · " + when (line.lastQuality) {
@@ -194,7 +224,7 @@ fun WifiScreen() {
                     })
                 }
                 if (line.running) LinearProgressIndicator(Modifier.fillMaxWidth())
-                SecondaryAction(tr("Tester maintenant", "Test now"), enabled = !line.running) { act { graph.line.runOnce() } }
+                SecondaryAction(tr("Tester maintenant", "Test now"), enabled = !line.running) { act { graph.line.runOnce(manual = true) } }
                 NavRow(Icons.Outlined.Assessment, tr("Rapport de stabilité", "Stability report"), tr("Disponibilité, coupures, latence", "Availability, outages, latency")) {
                     nav.go(Route.LineReport)
                 }
@@ -226,10 +256,14 @@ fun LineReportScreen() {
     val lang = LocalLang.current
     var days by remember { mutableStateOf(1) }
     var report by remember { mutableStateOf<dev.assami.signaltrack.core.line.StabilityReport?>(null) }
+    var latencies by remember { mutableStateOf<List<Double>>(emptyList()) }
+    var preview by remember { mutableStateOf<Report?>(null) }
+    val act = rememberAction()
     val now = rememberNow(60_000)
     LaunchedEffect(days) {
         val to = graph.clock.nowMs()
         report = graph.line.report(to - days * 86_400_000L, to)
+        latencies = graph.line.latencies(to - days * 86_400_000L, to)
     }
     Screen(tr("Stabilité de la connexion", "Connection stability"), back = true) {
         item { ChoiceChips(listOf("1" to "24 h", "7" to tr("7 jours", "7 days"), "30" to tr("30 jours", "30 days")), days.toString()) { days = it.toInt() } }
@@ -249,6 +283,11 @@ fun LineReportScreen() {
                     r.medianLatencyMs?.let { KeyValue(tr("Latence médiane", "Median latency"), "${it.toInt()} ms") }
                     r.p95LatencyMs?.let { KeyValue(tr("Latence (95 %)", "Latency (95th pct)"), "${it.toInt()} ms") }
                     r.worst?.let { KeyValue(tr("Pire épisode", "Worst episode"), duration(lang, it.durationMs(now))) }
+                    if (latencies.size >= 2) {
+                        Text(tr("Latence (ms)", "Latency (ms)"), style = MaterialTheme.typography.labelLarge)
+                        SignalChart(downsample(latencies, 300), minDb = 0.0, maxDb = latencies.max().coerceAtLeast(100.0), gridLines = emptyList(), unit = "ms")
+                    }
+                    SecondaryAction(tr("Exporter en PDF", "Export as PDF")) { preview = graph.export.lineReport(r, latencies) }
                 }
             }
             items(r.episodes.reversed()) { e ->
@@ -268,5 +307,15 @@ fun LineReportScreen() {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+
+    preview?.let { p ->
+        AlertDialog(
+            onDismissRequest = { preview = null },
+            title = { Text(p.title) },
+            text = { Column { p.lines.forEach { Text(it, style = MaterialTheme.typography.bodySmall) } } },
+            confirmButton = { TextButton(onClick = { preview = null; act { graph.export.shareReport(p) } }) { Text(tr("Partager", "Share")) } },
+            dismissButton = { TextButton(onClick = { preview = null }) { Text(tr("Annuler", "Cancel")) } },
+        )
     }
 }

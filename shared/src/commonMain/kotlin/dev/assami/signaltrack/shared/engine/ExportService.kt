@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.shared.engine
 
+import dev.assami.signaltrack.core.line.StabilityReport
 import dev.assami.signaltrack.core.L10n.t
 import dev.assami.signaltrack.core.export.CsvExporter
 import dev.assami.signaltrack.core.export.ExportFileName
@@ -25,7 +26,7 @@ enum class ExportFormat(val extension: String, val mime: String) {
 data class ExportFile(val name: String, val format: ExportFormat, val bytes: ByteArray)
 
 /** Contenu exact du rapport PDF : c'est ce que montre l'aperçu avant partage (F-SHR-04). */
-data class Report(val title: String, val lines: List<String>, val chart: List<Double>)
+data class Report(val title: String, val lines: List<String>, val chart: List<Double>, val unit: String = "dBm")
 
 /** Export CSV / JSON / PDF (F-DAT-02) et lien de partage temporaire (section 5.10). */
 class ExportService(
@@ -50,7 +51,7 @@ class ExportService(
                 ExportMetadata(info.appVersion, info.platform.name.lowercase(), "${IsoTime.format(fromMs)}/${IsoTime.format(toMs)}", now),
                 data,
             ).encodeToByteArray()
-            ExportFormat.PDF -> report(deviceId, fromMs, toMs)?.let { pdf.render(it.title, it.lines, it.chart) } ?: return null
+            ExportFormat.PDF -> report(deviceId, fromMs, toMs)?.let { pdf.render(it.title, it.lines, it.chart, it.unit) } ?: return null
         }
         return ExportFile(name, format, bytes)
     }
@@ -75,6 +76,26 @@ class ExportService(
         }
         return Report(t("Rapport de signal", "Signal report"), lines, downsample(data.map { it.rssiSmoothed }, 500))
     }
+
+    /** Rapport de stabilité de la ligne (F-MON-04). */
+    fun lineReport(r: StabilityReport, latencies: List<Double>): Report {
+        val day = { ms: Long -> IsoTime.format(ms).take(16).replace('T', ' ') }
+        val lines = buildList {
+            add(t("Période", "Period") + ": ${day(r.fromMs)} → ${day(r.toMs)} (UTC)")
+            r.availabilityPct?.let { add(t("Disponibilité", "Availability") + ": ${fmt(it)} %") }
+            add(t("Couverture des mesures", "Measurement coverage") + ": ${r.coveragePct.toInt()} %")
+            add(t("Coupures", "Outages") + ": ${r.outages} · " + t("Ralentissements", "Slowdowns") + ": ${r.degradations}")
+            r.medianLatencyMs?.let { add(t("Latence médiane", "Median latency") + ": ${it.toInt()} ms") }
+            r.p95LatencyMs?.let { add(t("Latence (95 %)", "Latency (95th pct)") + ": ${it.toInt()} ms") }
+            r.worst?.let { add(t("Pire épisode", "Worst episode") + ": ${it.durationMs(r.toMs) / 60_000} min, ${day(it.startMs)}") }
+        }
+        return Report(t("Rapport de stabilité", "Stability report"), lines, downsample(latencies, 500), "ms")
+    }
+
+    suspend fun shareReport(report: Report) = sharer.share(
+        ExportFileName.of(report.title, clock.nowMs(), "pdf"), ExportFormat.PDF.mime,
+        pdf.render(report.title, report.lines, report.chart, report.unit),
+    )
 
     suspend fun share(file: ExportFile) = sharer.share(file.name, file.format.mime, file.bytes)
 

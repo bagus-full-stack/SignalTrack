@@ -159,6 +159,10 @@ fun SettingsScreen() {
                 var window by remember(s.filterWindow) { mutableFloatStateOf(s.filterWindow.toFloat()) }
                 SliderRow(tr("Réactivité", "Responsiveness"), if (window <= 5) tr("rapide", "fast") else if (window <= 12) tr("équilibrée", "balanced") else tr("stable", "steady"),
                     window, 3f..20f, 16, { window = it }) { save { it.copy(filterWindow = window.toInt()) } }
+                var gone by remember(s.outOfRangeSeconds) { mutableFloatStateOf(s.outOfRangeSeconds.toFloat()) }
+                SliderRow(tr("Hors de portée après", "Out of range after"), "${gone.toInt()} s", gone, 10f..300f, 0, { gone = (it / 5).toInt() * 5f }) {
+                    save { it.copy(outOfRangeSeconds = gone.toInt()) }
+                }
                 var loss by remember(s.lossDelaySeconds) { mutableFloatStateOf(s.lossDelaySeconds.toFloat()) }
                 SliderRow(tr("Délai de perte par défaut", "Default loss delay"), "${loss.toInt()} s", loss, 10f..600f, 0, { loss = (it / 10).toInt() * 10f }) {
                     save { it.copy(lossDelaySeconds = loss.toInt()) }
@@ -400,6 +404,7 @@ fun SentinelScreen() {
     val status by graph.status.collectAsState()
     val phones by graph.store.observeAppDevices().collectAsState(emptyList())
     val sentinelState = graph.sentinel?.state?.collectAsState()
+    val userSettings by graph.store.observeSettings().collectAsState(UserSettings())
     val me = status.thisDevice
     var room by remember(me?.room) { mutableStateOf(me?.room ?: "") }
     var consentAsk by remember { mutableStateOf<DeviceRole?>(null) }
@@ -427,6 +432,12 @@ fun SentinelScreen() {
                 OutlinedTextField(room, { room = it.take(40) }, label = { Text(tr("Pièce (ex. Salon)", "Room (e.g. Living room)")) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth())
                 OutlinedButton(onClick = { act { graph.setRole(me?.role ?: DeviceRole.RECEIVER, room.ifBlank { null }) } }) { Text(tr("Enregistrer la pièce", "Save room")) }
+                if (me?.role == DeviceRole.SENTINEL) {
+                    Text(tr("Signal de présence toutes les", "Heartbeat every"), style = MaterialTheme.typography.labelLarge)
+                    ChoiceChips(listOf("1", "2", "5", "10").map { it to "$it min" }, userSettings.heartbeatMinutes.toString()) { v ->
+                        act { graph.repo.updateSettings { it.copy(heartbeatMinutes = v.toInt()) } }
+                    }
+                }
                 sentinelState?.value?.let { st ->
                     if (st.enabled) {
                         KeyValue(tr("Dernier signal envoyé", "Last heartbeat"), rel(st.lastHeartbeatMs, now))

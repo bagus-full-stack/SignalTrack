@@ -102,7 +102,7 @@ final class ShareService: NSObject, FileSharer {
 }
 
 final class PdfService: NSObject, PdfRenderer {
-    func render(title: String, lines: [String], chart: [KotlinDouble], completionHandler: @escaping (KotlinByteArray?, Error?) -> Void) {
+    func render(title: String, lines: [String], chart: [KotlinDouble], unit: String, completionHandler: @escaping (KotlinByteArray?, Error?) -> Void) {
         let page = CGRect(x: 0, y: 0, width: 595, height: 842)
         let data = UIGraphicsPDFRenderer(bounds: page).pdfData { ctx in
             ctx.beginPage()
@@ -116,7 +116,8 @@ final class PdfService: NSObject, PdfRenderer {
             guard values.count >= 2 else { return }
             let rect = CGRect(x: 48, y: y + 24, width: 499, height: 220)
             UIColor.lightGray.setStroke(); UIBezierPath(rect: rect).stroke()
-            let lo = min(values.min()!, -100), hi = max(values.max()!, -30)
+            let dbm = unit == "dBm"
+            let lo = dbm ? min(values.min()!, -100) : 0, hi = max(values.max()!, dbm ? -30 : 100)
             let path = UIBezierPath()
             for (i, v) in values.enumerated() {
                 let p = CGPoint(x: rect.minX + CGFloat(i) * rect.width / CGFloat(values.count - 1),

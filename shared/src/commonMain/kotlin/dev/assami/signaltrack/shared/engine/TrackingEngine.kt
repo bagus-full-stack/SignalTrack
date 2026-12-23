@@ -112,8 +112,8 @@ class TrackingEngine(
     /** Recharge réglages, appareils suivis et règles (appelé au démarrage et à chaque changement). */
     suspend fun reload() = mutex.withLock {
         val s = store.settings()
-        if (s.filterKind != settings.filterKind || s.filterWindow != settings.filterWindow || s.rssiAtOneMeter != settings.rssiAtOneMeter) {
-            registry = ScanRegistry(FilterSettings(kind = s.filterKind, window = s.filterWindow)) { pid -> thresholdsFor(pid, settings) }
+        if (s.filterKind != settings.filterKind || s.filterWindow != settings.filterWindow || s.rssiAtOneMeter != settings.rssiAtOneMeter || s.outOfRangeSeconds != settings.outOfRangeSeconds) {
+            registry = ScanRegistry(FilterSettings(kind = s.filterKind, window = s.filterWindow), outOfRangeAfterMs = s.outOfRangeSeconds * 1_000L) { pid -> thresholdsFor(pid, settings) }
         }
         settings = s
         alertPolicy.quietHours = s.quietHours

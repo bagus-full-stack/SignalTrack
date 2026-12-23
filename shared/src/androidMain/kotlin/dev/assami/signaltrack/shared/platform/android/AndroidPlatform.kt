@@ -249,7 +249,7 @@ class AndroidFileSharer(private val context: Context) : FileSharer {
 
 /** Rapport PDF A4 : texte et courbe du signal lissé. */
 class AndroidPdfRenderer : PdfRenderer {
-    override suspend fun render(title: String, lines: List<String>, chart: List<Double>): ByteArray = withContext(Dispatchers.Default) {
+    override suspend fun render(title: String, lines: List<String>, chart: List<Double>, unit: String): ByteArray = withContext(Dispatchers.Default) {
         val doc = PdfDocument()
         val page = doc.startPage(PdfDocument.PageInfo.Builder(595, 842, 1).create())
         val c = page.canvas
@@ -262,15 +262,17 @@ class AndroidPdfRenderer : PdfRenderer {
             val top = y + 24f; val h = 220f; val left = 48f; val w = 499f
             val axis = Paint().apply { color = Color.LTGRAY; strokeWidth = 1f }
             c.drawRect(left, top, left + w, top + h, axis.apply { style = Paint.Style.STROKE })
-            val min = chart.min().coerceAtMost(-100.0); val max = chart.max().coerceAtLeast(-30.0)
+            val dbm = unit == "dBm"
+            val min = if (dbm) chart.min().coerceAtMost(-100.0) else 0.0
+            val max = chart.max().coerceAtLeast(if (dbm) -30.0 else 100.0)
             val line = Paint().apply { color = Color.rgb(37, 99, 235); strokeWidth = 1.5f; isAntiAlias = true }
             val step = w / (chart.size - 1)
             for (i in 1 until chart.size) {
                 fun yOf(v: Double) = (top + h - ((v - min) / (max - min)) * h).toFloat()
                 c.drawLine(left + (i - 1) * step, yOf(chart[i - 1]), left + i * step, yOf(chart[i]), line)
             }
-            c.drawText("${max.toInt()} dBm", left + 4, top + 12, text)
-            c.drawText("${min.toInt()} dBm", left + 4, top + h - 4, text)
+            c.drawText("${max.toInt()} $unit", left + 4, top + 12, text)
+            c.drawText("${min.toInt()} $unit", left + 4, top + h - 4, text)
         }
         doc.finishPage(page)
         val out = ByteArrayOutputStream()

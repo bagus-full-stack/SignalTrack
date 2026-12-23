@@ -114,7 +114,8 @@ class SentinelCoordinator(
             repo.log(JournalType.LOW_BATTERY, null, now, mapOf("battery" to percent.toString()))
             enqueue(PendingEvent("${me.id}:battery:${now / 60_000}", null, "low_battery", now))
         }
-        if (SentinelHealth.heartbeatDue(_state.value.lastHeartbeatMs, now, healthConfig)) {
+        val health = healthConfig.copy(heartbeatIntervalMs = repo.store.settings().heartbeatMinutes * 60_000L)
+        if (SentinelHealth.heartbeatDue(_state.value.lastHeartbeatMs, now, health)) {
             runCatching { api.heartbeat(me.id, percent, info.isCharging(), info.appVersion) }
                 .onSuccess { _state.value = _state.value.copy(lastHeartbeatMs = now, lastError = null) }
                 .onFailure { _state.value = _state.value.copy(lastError = it.message) }

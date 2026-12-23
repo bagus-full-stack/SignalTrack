@@ -13,7 +13,7 @@ import kotlinx.coroutines.delay
 import kotlin.time.TimeSource
 
 /**
- * Sondes de ligne (section 5.16) : requêtes HEAD légères (≈ 1 Ko chacune), espacées de 200 ms.
+ * Sondes de ligne (section 5.16) : requêtes HEAD légères (≈ 1 Ko chacune), espacées de 1 s.
  * Le temps mesuré inclut l'établissement de connexion la première fois, puis réutilise la connexion.
  */
 class KtorProber(
@@ -23,7 +23,7 @@ class KtorProber(
     override suspend fun probe(target: ProbeTarget, count: Int): ProbeResult {
         val url = "https://${target.host}${if (target.port == 443) "" else ":${target.port}"}${target.path}"
         val rtts = (0 until count).map { i ->
-            if (i > 0) delay(200)
+            if (i > 0) delay(1_000) // F-NET-06 : au plus une sonde par seconde
             val mark = TimeSource.Monotonic.markNow()
             runCatching {
                 http.head(url) {
