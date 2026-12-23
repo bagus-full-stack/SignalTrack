@@ -1,5 +1,8 @@
 package dev.assami.signaltrack.ui.screens
 
+import dev.assami.signaltrack.ui.i18n.UiStrings
+import kotlin.math.sqrt
+import kotlin.math.roundToInt
 import dev.assami.signaltrack.shared.model.UserSettings
 import dev.assami.signaltrack.ui.components.signalText
 import dev.assami.signaltrack.ui.components.proximityLabel
@@ -139,8 +142,8 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
     }
 
     if (live == null) {
-        Screen(tr("Appareil", "Device"), back = true) {
-            item { Text(tr("Cet appareil n'est plus suivi.", "This device is no longer tracked.")) }
+        Screen(tr(UiStrings.device), back = true) {
+            item { Text(tr(UiStrings.thisDeviceIsNoLonger)) }
         }
         return
     }
@@ -152,7 +155,7 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
     }
 
     Screen(device.displayName, back = true, actions = {
-        IconButton(onClick = { renaming = true }) { Icon(Icons.Outlined.Edit, tr("Renommer", "Rename")) }
+        IconButton(onClick = { renaming = true }) { Icon(Icons.Outlined.Edit, tr(UiStrings.rename)) }
     }) {
         // --- État en direct -------------------------------------------------------------------
         item {
@@ -160,7 +163,7 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
                 ProximityRings(live.proximity, size = 220)
                 Text(
                     if (live.inRange) live.smoothedRssi?.let { signalText(it) } ?: "—"
-                    else tr("Vu pour la dernière fois ", "Last seen ") + rel(live.lastSeenMs, now),
+                    else tr(UiStrings.lastSeen) + rel(live.lastSeenMs, now),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -170,11 +173,10 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
 
         // --- Mode chaud / froid ---------------------------------------------------------------
         item {
-            SectionCard(tr("Chercher l'appareil", "Find the device")) {
+            SectionCard(tr(UiStrings.findTheDevice)) {
                 if (!finding) {
-                    Text(tr("Déplacez-vous : la barre se remplit quand vous vous rapprochez. L'écran reste allumé.",
-                        "Walk around: the bar fills up as you get closer. The screen stays on."), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    PrimaryAction(tr("Commencer la recherche", "Start searching")) { finding = true }
+                    Text(tr(UiStrings.walkAroundTheBarFills), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    PrimaryAction(tr(UiStrings.startSearching)) { finding = true }
                 } else {
                     val trend = remember(measurements) {
                         val last = measurements.takeLast(6).map { it.rssiSmoothed }
@@ -182,32 +184,32 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
                     }
                     Text(
                         when {
-                            !live.inRange -> tr("Aucun signal… essayez une autre pièce", "No signal… try another room")
-                            trend > 1.5 -> tr("Plus chaud ! Continuez dans cette direction", "Warmer! Keep going this way")
-                            trend < -1.5 -> tr("Plus froid… faites demi-tour", "Colder… turn around")
-                            else -> tr("Stable : tournez-vous lentement", "Steady: turn around slowly")
+                            !live.inRange -> tr(UiStrings.noSignalTryAnotherRoom)
+                            trend > 1.5 -> tr(UiStrings.warmerKeepGoingThisWay)
+                            trend < -1.5 -> tr(UiStrings.colderTurnAround)
+                            else -> tr(UiStrings.steadyTurnAroundSlowly)
                         },
                         style = MaterialTheme.typography.headlineSmall,
                     )
                     SignalBar(if (live.inRange) live.smoothedRssi else null)
-                    SwitchRow(tr("Son", "Sound"), checked = radarSound) { radarSound = it }
-                    SwitchRow(tr("Vibration", "Vibration"), checked = radarVibrate) { radarVibrate = it }
-                    TextButton(onClick = { finding = false }) { Text(tr("J'ai trouvé", "Found it")) }
+                    SwitchRow(tr(UiStrings.sound), checked = radarSound) { radarSound = it }
+                    SwitchRow(tr(UiStrings.vibration), checked = radarVibrate) { radarVibrate = it }
+                    TextButton(onClick = { finding = false }) { Text(tr(UiStrings.foundIt)) }
                 }
             }
         }
 
         // --- Où est-il ? (sentinelles) ---------------------------------------------------------
         if (where != null && (where.estimate.room != null || where.lastSeenBy != null)) item {
-            SectionCard(tr("Où est-il ?", "Where is it?")) {
+            SectionCard(tr(UiStrings.whereIsIt)) {
                 where.estimate.room?.let { room ->
-                    KeyValue(tr("Pièce probable", "Likely room"), room)
-                    KeyValue(tr("Confiance", "Confidence"), when (where.estimate.confidence) {
-                        Confidence.HIGH -> tr("élevée", "high"); Confidence.MEDIUM -> tr("moyenne", "medium"); Confidence.LOW -> tr("faible", "low")
+                    KeyValue(tr(UiStrings.likelyRoom), room)
+                    KeyValue(tr(UiStrings.confidence), when (where.estimate.confidence) {
+                        Confidence.HIGH -> tr(UiStrings.high); Confidence.MEDIUM -> tr(UiStrings.medium); Confidence.LOW -> tr(UiStrings.low)
                     })
                 }
                 where.lastSeenBy?.let { by ->
-                    KeyValue(tr("Dernière détection", "Last detection"),
+                    KeyValue(tr(UiStrings.lastDetection),
                         "$by${where.lastSeenRoom?.let { " ($it)" } ?: ""} · ${rel(where.lastSeenMs, now)}")
                 }
             }
@@ -215,11 +217,11 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
 
         // --- Courbe ---------------------------------------------------------------------------
         item {
-            SectionCard(tr("Signal", "Signal")) {
+            SectionCard(tr(UiStrings.signal)) {
                 ChoiceChips(listOf(1, 5, 60, 360, 1440, 10_080).map { m ->
-                    (m * 60_000L).toString() to if (m < 60) "$m min" else if (m < 10_080) "${m / 60} h" else tr("7 j", "7 d")
+                    (m * 60_000L).toString() to if (m < 60) "$m min" else if (m < 10_080) "${m / 60} h" else tr(UiStrings.s7d)
                 }, windowMs.toString()) { windowMs = it.toLong() }
-                if (measurements.size < 2) Text(tr("La courbe apparaît dès les premières mesures.", "The chart appears with the first readings."),
+                if (measurements.size < 2) Text(tr(UiStrings.theChartAppearsWithThe),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else SignalChart(
                     values = remember(measurements) { downsample(measurements.map { it.rssiSmoothed }, 300) },
@@ -228,40 +230,42 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
                 )
                 val stats = remember(measurements) { SessionStats.of(measurements) }
                 stats?.let {
-                    KeyValue(tr("Moyenne", "Average"), signalText(it.mean))
-                    KeyValue(tr("Stabilité", "Stability"), if (it.stdDev < 3) tr("très stable", "very steady") else if (it.stdDev < 6) tr("variable", "variable") else tr("instable", "unsteady"))
+                    KeyValue(tr(UiStrings.average), signalText(it.mean))
+                    KeyValue(tr(UiStrings.stability), if (it.stdDev < 3) tr(UiStrings.verySteady) else if (it.stdDev < 6) tr(UiStrings.variable) else tr(UiStrings.unsteady))
+                    // F-BLE-04 : l'effet du lissage est chiffré.
+                    KeyValue(tr(UiStrings.rawStdDev), "${oneDecimal(it.stdDev)} dB")
+                    KeyValue(tr(UiStrings.smoothedStdDev), "${oneDecimal(stdDev(measurements.map { m -> m.rssiSmoothed }))} dB")
                 }
             }
         }
 
         // --- Alertes --------------------------------------------------------------------------
         item {
-            SectionCard(tr("Alertes", "Alerts")) {
+            SectionCard(tr(UiStrings.alerts)) {
                 var delayS by remember(lossRule?.lossDelaySeconds) { mutableFloatStateOf((lossRule?.lossDelaySeconds ?: settings.lossDelaySeconds).toFloat()) }
                 SwitchRow(
-                    tr("Prévenir si je l'oublie", "Warn me if I leave it"),
-                    tr("Notification quand l'appareil n'est plus détecté.", "Notification when the device is no longer detected."),
+                    tr(UiStrings.warnMeIfILeave),
+                    tr(UiStrings.notificationWhenTheDeviceIs),
                     checked = lossRule?.enabled == true && lossRule.deletedMs == null,
                 ) { on -> act { graph.repo.setLossRule(deviceId, delayS.toInt(), enabled = on) } }
                 if (lossRule?.enabled == true) SliderRow(
-                    tr("Après", "After"), duration(lang, delayS.toLong() * 1000).let { if (delayS < 60) "${delayS.toInt()} s" else it },
+                    tr(UiStrings.after), duration(lang, delayS.toLong() * 1000).let { if (delayS < 60) "${delayS.toInt()} s" else it },
                     delayS, 10f..600f, onChange = { delayS = (it / 10).toInt() * 10f },
                     onDone = { act { graph.repo.setLossRule(deviceId, delayS.toInt()) } },
                 )
                 var threshold by remember(thresholdRule?.thresholdDbm, defaultThreshold) { mutableFloatStateOf((thresholdRule?.thresholdDbm ?: defaultThreshold).toFloat()) }
                 SwitchRow(
-                    tr("Prévenir quand il s'éloigne", "Warn me when it moves away"),
-                    tr("Notification quand le signal passe sous un seuil.", "Notification when the signal drops below a threshold."),
+                    tr(UiStrings.warnMeWhenItMoves),
+                    tr(UiStrings.notificationWhenTheSignalDrops),
                     checked = thresholdRule?.enabled == true && thresholdRule.deletedMs == null,
                 ) { on -> act { graph.repo.setThresholdRule(deviceId, threshold.toInt(), enabled = on) } }
                 if (thresholdRule?.enabled == true) SliderRow(
-                    tr("Seuil", "Threshold"), "${threshold.toInt()} dBm", threshold, -100f..-40f,
+                    tr(UiStrings.threshold), "${threshold.toInt()} dBm", threshold, -100f..-40f,
                     onChange = { threshold = it.toInt().toFloat() },
                     onDone = { act { graph.repo.setThresholdRule(deviceId, threshold.toInt()) } },
                 )
                 settings.quietHours?.let { q ->
-                    Text(tr("Heures calmes : ${clock(q.startMinute * 60_000L, 0)} – ${clock(q.endMinute * 60_000L, 0)} (alertes silencieuses)",
-                        "Quiet hours: ${clock(q.startMinute * 60_000L, 0)} – ${clock(q.endMinute * 60_000L, 0)} (silent alerts)"),
+                    Text(tr(UiStrings.quietHoursSilentAlerts(clock(q.startMinute * 60_000L, 0), clock(q.endMinute * 60_000L, 0))),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -269,31 +273,31 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
 
         // --- Outils ---------------------------------------------------------------------------
         item {
-            SectionCard(tr("Outils", "Tools")) {
-                NavRow(Icons.Outlined.BatteryStd, tr("Lire la batterie", "Read battery"),
+            SectionCard(tr(UiStrings.tools)) {
+                NavRow(Icons.Outlined.BatteryStd, tr(UiStrings.readBattery),
                     when {
-                        readingBattery -> tr("Lecture…", "Reading…")
+                        readingBattery -> tr(UiStrings.reading)
                         battery != null -> "$battery %"
-                        else -> tr("Si l'appareil la partage (service Batterie Bluetooth)", "If the device shares it (Bluetooth Battery service)")
+                        else -> tr(UiStrings.ifTheDeviceSharesIt)
                     }) {
                     readingBattery = true
                     act {
                         battery = graph.readBattery(deviceId)
                         readingBattery = false
-                        if (battery == null) snackbar.showSnackbar(trIn(lang, "Cet appareil ne partage pas sa batterie.", "This device does not share its battery."))
+                        if (battery == null) snackbar.showSnackbar(trIn(lang, UiStrings.thisDeviceDoesNotShare))
                     }
                 }
-                NavRow(Icons.Outlined.Straighten, tr("Calibrer à 1 mètre", "Calibrate at 1 metre"),
-                    device.rssiAtOneMeter?.let { tr("Référence : $it dBm", "Reference: $it dBm") } ?: tr("Améliore les distances affichées", "Improves displayed distances")) { calibrating = true }
-                NavRow(Icons.Outlined.CompareArrows, tr("Comparer deux sessions", "Compare two sessions"),
-                    tr("Avant / après un déplacement de la box, par exemple", "Before / after moving the router, for example")) { nav.go(Route.Compare(deviceId)) }
+                NavRow(Icons.Outlined.Straighten, tr(UiStrings.calibrateAt1Metre),
+                    device.rssiAtOneMeter?.let { tr(UiStrings.referenceDbm(it)) } ?: tr(UiStrings.improvesDisplayedDistances)) { calibrating = true }
+                NavRow(Icons.Outlined.CompareArrows, tr(UiStrings.compareTwoSessions),
+                    tr(UiStrings.beforeAfterMovingTheRouter)) { nav.go(Route.Compare(deviceId)) }
             }
         }
 
         if (history.isNotEmpty()) item {
-            SectionCard(tr("Dernières détections par les sentinelles", "Latest sentinel detections")) {
+            SectionCard(tr(UiStrings.latestSentinelDetections)) {
                 history.forEach { s ->
-                    val name = appDevices.firstOrNull { it.id == s.sentinelDeviceId }?.name ?: tr("Sentinelle", "Sentinel")
+                    val name = appDevices.firstOrNull { it.id == s.sentinelDeviceId }?.name ?: tr(UiStrings.sentinel)
                     KeyValue(name, rel(s.seenAtMs, now) + (s.proximity?.let { " · " + proximityLabel(ProximityLevel.entries[it.coerceIn(0, 3)]) } ?: ""))
                 }
             }
@@ -301,14 +305,14 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
 
         // --- Notes ---------------------------------------------------------------------------
         item {
-            SectionCard(tr("Notes", "Notes")) {
+            SectionCard(tr(UiStrings.notes)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(noteText, { noteText = it.take(500) }, Modifier.weight(1f),
-                        placeholder = { Text(tr("Ex. posé dans l'entrée", "E.g. left in the hallway")) }, singleLine = true)
+                        placeholder = { Text(tr(UiStrings.eGLeftInThe)) }, singleLine = true)
                     TextButton(enabled = noteText.isNotBlank(), onClick = {
                         val text = noteText; noteText = ""
                         act { graph.repo.addNote(deviceId, graph.clock.nowMs(), null, text) }
-                    }) { Text(tr("Ajouter", "Add")) }
+                    }) { Text(tr(UiStrings.add)) }
                 }
             }
         }
@@ -318,15 +322,15 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
                     Text(n.note)
                     Text(rel(n.startedMs, now), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                IconButton(onClick = { editing = n }) { Icon(Icons.Outlined.Edit, tr("Modifier", "Edit")) }
-                IconButton(onClick = { act { graph.repo.deleteNote(n) } }) { Icon(Icons.Outlined.Delete, tr("Supprimer", "Delete")) }
+                IconButton(onClick = { editing = n }) { Icon(Icons.Outlined.Edit, tr(UiStrings.edit)) }
+                IconButton(onClick = { act { graph.repo.deleteNote(n) } }) { Icon(Icons.Outlined.Delete, tr(UiStrings.delete)) }
             }
         }
 
         // --- Export et partage ---------------------------------------------------------------------
         item {
-            SectionCard(tr("Exporter les mesures", "Export readings")) {
-                Text(tr("La période choisie au-dessus de la courbe, au format de votre choix.", "The period selected above the chart, in the format you choose."),
+            SectionCard(tr(UiStrings.exportReadings)) {
+                Text(tr(UiStrings.thePeriodSelectedAboveThe),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ExportFormat.entries.forEach { f ->
@@ -340,8 +344,8 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
                     }
                 }
                 if (graph.hasBackend) {
-                    Text(tr("Lien de partage temporaire (rapport PDF)", "Temporary share link (PDF report)"), style = MaterialTheme.typography.titleSmall)
-                    if (!signedIn) Text(tr("Connectez-vous pour créer un lien.", "Sign in to create a link."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr(UiStrings.temporaryShareLinkPdfReport), style = MaterialTheme.typography.titleSmall)
+                    if (!signedIn) Text(tr(UiStrings.signInToCreateA), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else {
                         Row {
                             listOf(ExportFormat.CSV, ExportFormat.JSON).forEach { f ->
@@ -350,10 +354,10 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
                                         val to = graph.clock.nowMs()
                                         graph.export.build(deviceId, to - windowMs, to, f)?.let {
                                             graph.export.backup(it)
-                                            snackbar.showSnackbar(trIn(lang, "Sauvegardé dans votre espace privé", "Saved to your private storage"))
+                                            snackbar.showSnackbar(trIn(lang, UiStrings.savedToYourPrivateStorage))
                                         }
                                     }
-                                }) { Text(tr("Sauvegarder ", "Back up ") + f.extension.uppercase()) }
+                                }) { Text(tr(UiStrings.backUp) + f.extension.uppercase()) }
                             }
                         }
                         ChoiceChips(ShareTtl.entries.map { it.name to it.apiValue }, shareTtl.name) { shareTtl = ShareTtl.valueOf(it) }
@@ -370,16 +374,16 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
                                     }
                                 }
                             }
-                        }) { Icon(Icons.Outlined.Link, null); Text(" " + tr("Créer le lien", "Create link")) }
-                        TextButton(onClick = { act { links = graph.export.activeLinks() } }) { Text(tr("Voir les liens actifs", "Show active links")) }
+                        }) { Icon(Icons.Outlined.Link, null); Text(" " + tr(UiStrings.createLink)) }
+                        TextButton(onClick = { act { links = graph.export.activeLinks() } }) { Text(tr(UiStrings.showActiveLinks)) }
                         links?.let { list ->
-                            if (list.isEmpty()) Text(tr("Aucun lien actif.", "No active link."))
+                            if (list.isEmpty()) Text(tr(UiStrings.noActiveLink))
                             list.forEach { l ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(tr("Expire le ", "Expires ") + IsoTime.format(l.expiresAtMs).take(16).replace('T', ' ') + " UTC", Modifier.weight(1f))
+                                    Text(tr(UiStrings.expires) + IsoTime.format(l.expiresAtMs).take(16).replace('T', ' ') + " UTC", Modifier.weight(1f))
                                     TextButton(onClick = {
-                                        act { graph.export.revokeLink(l.id); links = graph.export.activeLinks(); snackbar.showSnackbar(trIn(lang, "Lien révoqué", "Link revoked")) }
-                                    }) { Text(tr("Révoquer", "Revoke"), color = MaterialTheme.colorScheme.error) }
+                                        act { graph.export.revokeLink(l.id); links = graph.export.activeLinks(); snackbar.showSnackbar(trIn(lang, UiStrings.linkRevoked)) }
+                                    }) { Text(tr(UiStrings.revoke), color = MaterialTheme.colorScheme.error) }
                                 }
                             }
                         }
@@ -390,20 +394,20 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
 
         item {
             TextButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(tr("Ne plus suivre cet appareil", "Stop tracking this device"), color = MaterialTheme.colorScheme.error)
+                Text(tr(UiStrings.stopTrackingThisDevice), color = MaterialTheme.colorScheme.error)
             }
         }
-        if (!graph.hasBackend) item { Banner(tr("Mode local : aucune donnée n'est envoyée.", "Local mode: no data is sent.")) }
+        if (!graph.hasBackend) item { Banner(tr(UiStrings.localModeNoDataIs)) }
     }
 
     editing?.let { n ->
         var text by remember(n.id) { mutableStateOf(n.note) }
         AlertDialog(
             onDismissRequest = { editing = null },
-            title = { Text(tr("Modifier la note", "Edit note")) },
+            title = { Text(tr(UiStrings.editNote)) },
             text = { OutlinedTextField(text, { text = it.take(500) }) },
-            confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { editing = null; act { graph.repo.editNote(n, text) } }) { Text(tr("Enregistrer", "Save")) } },
-            dismissButton = { TextButton(onClick = { editing = null }) { Text(tr("Annuler", "Cancel")) } },
+            confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { editing = null; act { graph.repo.editNote(n, text) } }) { Text(tr(UiStrings.save)) } },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text(tr(UiStrings.cancel)) } },
         )
     }
 
@@ -417,8 +421,8 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
                     SignalChart(report.chart)
                 }
             },
-            confirmButton = { TextButton(onClick = { preview = null; act { send() } }) { Text(tr("Partager", "Share")) } },
-            dismissButton = { TextButton(onClick = { preview = null }) { Text(tr("Annuler", "Cancel")) } },
+            confirmButton = { TextButton(onClick = { preview = null; act { send() } }) { Text(tr(UiStrings.share)) } },
+            dismissButton = { TextButton(onClick = { preview = null }) { Text(tr(UiStrings.cancel)) } },
         )
     }
 
@@ -426,10 +430,10 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
         var name by remember { mutableStateOf(device.displayName) }
         AlertDialog(
             onDismissRequest = { renaming = false },
-            title = { Text(tr("Renommer", "Rename")) },
+            title = { Text(tr(UiStrings.rename)) },
             text = { OutlinedTextField(name, { name = it.take(60) }, singleLine = true) },
-            confirmButton = { TextButton(onClick = { renaming = false; act { graph.repo.rename(deviceId, name) } }) { Text(tr("Enregistrer", "Save")) } },
-            dismissButton = { TextButton(onClick = { renaming = false }) { Text(tr("Annuler", "Cancel")) } },
+            confirmButton = { TextButton(onClick = { renaming = false; act { graph.repo.rename(deviceId, name) } }) { Text(tr(UiStrings.save)) } },
+            dismissButton = { TextButton(onClick = { renaming = false }) { Text(tr(UiStrings.cancel)) } },
         )
     }
 
@@ -440,7 +444,7 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
             if (samples.size >= 10) act {
                 val t = ProximityClassifier.calibrate(samples)
                 graph.repo.calibrate(deviceId, t.rssiAtOneMeter)
-                snackbar.showSnackbar(trIn(lang, "Calibration enregistrée (${t.rssiAtOneMeter} dBm à 1 m)", "Calibration saved (${t.rssiAtOneMeter} dBm at 1 m)"))
+                snackbar.showSnackbar(trIn(lang, UiStrings.calibrationSavedDbmAt1(t.rssiAtOneMeter)))
             }
         },
         onCancel = { calibrating = false },
@@ -448,13 +452,12 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
 
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
-        title = { Text(tr("Ne plus suivre ?", "Stop tracking?")) },
-        text = { Text(tr("Les alertes de cet appareil seront supprimées. Son historique reste disponible jusqu'à la fin de la durée de conservation.",
-            "This device's alerts will be removed. Its history stays available until the end of the retention period.")) },
+        title = { Text(tr(UiStrings.stopTracking)) },
+        text = { Text(tr(UiStrings.thisDeviceSAlertsWill)) },
         confirmButton = { TextButton(onClick = { confirmDelete = false; act { graph.repo.untrack(deviceId); nav.back() } }) {
-            Text(tr("Ne plus suivre", "Stop tracking"), color = MaterialTheme.colorScheme.error)
+            Text(tr(UiStrings.stopTracking2), color = MaterialTheme.colorScheme.error)
         } },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Annuler", "Cancel")) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr(UiStrings.cancel)) } },
     )
 }
 
@@ -474,20 +477,27 @@ private fun CalibrationDialog(current: () -> Int?, onDone: (List<Int>) -> Unit, 
     }
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text(tr("Calibrer à 1 mètre", "Calibrate at 1 metre")) },
+        title = { Text(tr(UiStrings.calibrateAt1Metre)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(tr("Posez l'appareil à 1 mètre du téléphone, sans obstacle, puis ne bougez plus pendant 15 secondes.",
-                    "Place the device 1 metre from the phone, with nothing in between, then stay still for 15 seconds."))
+                Text(tr(UiStrings.placeTheDevice1Metre))
                 if (running) {
                     LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-                    Text(tr("${samples.size} mesures", "${samples.size} readings"), fontWeight = FontWeight.Medium)
+                    Text(tr(UiStrings.readings2(samples.size)), fontWeight = FontWeight.Medium)
                 }
             }
         },
-        confirmButton = { if (!running) TextButton(onClick = { running = true }) { Text(tr("Démarrer", "Start")) } },
-        dismissButton = { TextButton(onClick = onCancel) { Text(tr("Annuler", "Cancel")) } },
+        confirmButton = { if (!running) TextButton(onClick = { running = true }) { Text(tr(UiStrings.start)) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(tr(UiStrings.cancel)) } },
     )
 }
 
-private fun trIn(lang: dev.assami.signaltrack.ui.i18n.Lang, fr: String, en: String) = dev.assami.signaltrack.ui.i18n.trIn(lang, fr, en)
+private fun trIn(lang: dev.assami.signaltrack.ui.i18n.Lang, m: dev.assami.signaltrack.core.Msg) = dev.assami.signaltrack.ui.i18n.trIn(lang, m)
+
+private fun oneDecimal(v: Double) = ((v * 10).roundToInt() / 10.0).toString()
+
+private fun stdDev(values: List<Double>): Double {
+    if (values.size < 2) return 0.0
+    val mean = values.average()
+    return sqrt(values.sumOf { (it - mean) * (it - mean) } / (values.size - 1))
+}

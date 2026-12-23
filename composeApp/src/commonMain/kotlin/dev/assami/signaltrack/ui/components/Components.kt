@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.ui.components
 
+import dev.assami.signaltrack.ui.i18n.UiStrings
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -65,22 +66,22 @@ import dev.assami.signaltrack.ui.theme.isDark
 
 @Composable
 fun proximityLabel(level: ProximityLevel): String = when (level) {
-    ProximityLevel.VERY_CLOSE -> tr("Tout près", "Very close")
-    ProximityLevel.CLOSE -> tr("Proche", "Nearby")
-    ProximityLevel.FAR -> tr("Loin", "Far")
-    ProximityLevel.OUT_OF_RANGE -> tr("Hors de portée", "Out of range")
+    ProximityLevel.VERY_CLOSE -> tr(UiStrings.veryClose)
+    ProximityLevel.CLOSE -> tr(UiStrings.nearby)
+    ProximityLevel.FAR -> tr(UiStrings.far)
+    ProximityLevel.OUT_OF_RANGE -> tr(UiStrings.outOfRange)
 }
 
 /** « il y a 3 min », « à l'instant », « hier à 14:05 ». */
 fun relativeTime(lang: Lang, thenMs: Long?, nowMs: Long): String {
-    if (thenMs == null) return trIn(lang, "jamais vu", "never seen")
+    if (thenMs == null) return trIn(lang, UiStrings.neverSeen)
     val s = ((nowMs - thenMs) / 1000).coerceAtLeast(0)
     return when {
-        s < 10 -> trIn(lang, "à l'instant", "just now")
-        s < 60 -> trIn(lang, "il y a $s s", "${s}s ago")
-        s < 3600 -> trIn(lang, "il y a ${s / 60} min", "${s / 60} min ago")
-        s < 86_400 -> trIn(lang, "il y a ${s / 3600} h", "${s / 3600} h ago")
-        else -> trIn(lang, "il y a ${s / 86_400} j", "${s / 86_400} d ago")
+        s < 10 -> trIn(lang, UiStrings.justNow)
+        s < 60 -> trIn(lang, UiStrings.sAgo(s))
+        s < 3600 -> trIn(lang, UiStrings.minAgo2(s / 60))
+        s < 86_400 -> trIn(lang, UiStrings.hAgo(s / 3600))
+        else -> trIn(lang, UiStrings.dAgo(s / 86_400))
     }
 }
 
@@ -90,7 +91,7 @@ fun rel(thenMs: Long?, nowMs: Long) = relativeTime(LocalLang.current, thenMs, no
 fun duration(lang: Lang, ms: Long): String {
     val m = ms / 60_000
     return when {
-        m < 1 -> trIn(lang, "moins d'une minute", "under a minute")
+        m < 1 -> trIn(lang, UiStrings.underAMinute)
         m < 60 -> "$m min"
         else -> "${m / 60} h ${(m % 60).toString().padStart(2, '0')}"
     }

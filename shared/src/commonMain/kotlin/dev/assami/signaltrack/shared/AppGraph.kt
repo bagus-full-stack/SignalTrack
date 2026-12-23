@@ -316,7 +316,7 @@ class AppGraph(val platform: PlatformServices) {
         store.putMeta(key, "1")
         repo.log(JournalType.LOW_BATTERY, deviceId, clock.nowMs(), mapOf("battery" to percent.toString()))
         val name = store.trackedDevice(deviceId)?.displayName ?: return
-        platform.notifier.show(AlertNotification(NotificationKind.LOW_BATTERY, deviceId, L10n.t("Batterie faible", "Low battery"), "$name : $percent %", clock.nowMs()))
+        platform.notifier.show(AlertNotification(NotificationKind.LOW_BATTERY, deviceId, L10n.t(SharedStrings.lowBattery), "$name : $percent %", clock.nowMs()))
     }
 
     /** F-BLE-02 : les filtres se conservent d'un lancement à l'autre (local, jamais synchronisé). */
@@ -348,7 +348,7 @@ class AppGraph(val platform: PlatformServices) {
     suspend fun setRole(role: DeviceRole, room: String?) {
         if (role == DeviceRole.SENTINEL && !canSentinel()) return
         if (role == DeviceRole.SENTINEL && store.appDevices().count { it.role == DeviceRole.SENTINEL && it.id != thisDevice().id } >= 5) {
-            error(L10n.t("5 sentinelles au maximum par compte.", "At most 5 sentinels per account."))
+            error(L10n.t(SharedStrings.atMost5SentinelsPer))
         }
         val updated = repo.setRole(thisDevice(), role, room)
         _status.value = _status.value.copy(thisDevice = updated)

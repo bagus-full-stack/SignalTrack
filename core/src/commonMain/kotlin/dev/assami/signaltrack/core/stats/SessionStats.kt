@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.core.stats
 
+import dev.assami.signaltrack.core.CoreStrings
 import dev.assami.signaltrack.core.L10n.t
 import dev.assami.signaltrack.core.model.Measurement
 import kotlin.math.sqrt
@@ -54,9 +55,9 @@ data class SessionComparison(val a: SessionStats, val b: SessionStats) {
     val stabilityDeltaDb: Double get() = a.stdDev - b.stdDev
 
     fun verdict(): String = when {
-        meanDeltaDb >= 3 -> t("Le signal est meilleur de ${fmt(meanDeltaDb)} dB dans la seconde session.", "Signal is ${fmt(meanDeltaDb)} dB better in the second session.")
-        meanDeltaDb <= -3 -> t("Le signal est moins bon de ${fmt(-meanDeltaDb)} dB dans la seconde session.", "Signal is ${fmt(-meanDeltaDb)} dB worse in the second session.")
-        else -> t("Pas de différence significative de signal (écart de ${fmt(meanDeltaDb)} dB).", "No significant signal difference (${fmt(meanDeltaDb)} dB).")
+        meanDeltaDb >= 3 -> t(CoreStrings.signalIsDbBetterIn(fmt(meanDeltaDb)))
+        meanDeltaDb <= -3 -> t(CoreStrings.signalIsDbWorseIn(fmt(-meanDeltaDb)))
+        else -> t(CoreStrings.noSignificantSignalDifferenceDb(fmt(meanDeltaDb)))
     }
 
     private fun fmt(v: Double): String = ((v * 10).toLong() / 10.0).toString()

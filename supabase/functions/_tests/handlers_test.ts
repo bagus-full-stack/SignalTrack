@@ -242,6 +242,15 @@ Deno.test("suppression de compte : révocation des jetons, fichiers, utilisateur
   assertEquals(t.email.outbox.at(-1)?.subject, "SignalTrack : compte supprimé");
 });
 
+Deno.test("jeton Google confié par l'application : chiffré, puis révoqué à la suppression", async () => {
+  const t = setup();
+  const res = await h.appleToken(req("POST", { provider: "google", token: "google-access-token" }, auth(t.alice.jwt)), t.deps);
+  assertEquals(res.status, 204);
+  assert(t.store.providerTokenRows[0].token !== "google-access-token");
+  await h.accountDelete(req("POST", { confirmation: "DELETE" }, auth(t.alice.jwt)), t.deps);
+  assert(t.fetched.some((f) => f.url.startsWith("https://oauth2.googleapis.com/revoke?token=google-access-token")));
+});
+
 Deno.test("effacement des données : confirmation exigée, fichiers effacés, compte conservé", async () => {
   const t = setup();
   const noConfirm = await route(["POST"], (r) => h.dataErase(r, t.deps))(req("POST", {}, auth(t.alice.jwt)));

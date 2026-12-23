@@ -36,6 +36,8 @@ interface PlatformUi {
      * Renvoie faux si elle n'est pas disponible ; l'interface passe alors par le navigateur.
      */
     fun nativeSignIn(provider: dev.assami.signaltrack.shared.auth.SocialProvider, onError: (String) -> Unit): Boolean
+    /** Android : confie au serveur un jeton Google frais avant la suppression du compte (F-ACC-10). */
+    suspend fun prepareAccountDeletion() {}
 }
 
 val LocalPlatformUi = staticCompositionLocalOf<PlatformUi> { error("PlatformUi non fourni") }

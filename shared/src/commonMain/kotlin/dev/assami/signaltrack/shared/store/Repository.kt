@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.shared.store
 
+import dev.assami.signaltrack.shared.SharedStrings
 import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.core.alerts.AlertRule
 import dev.assami.signaltrack.core.model.Platform
@@ -45,7 +46,7 @@ class Repository(
         val record = TrackedDeviceRecord(
             id = ids.uuid(),
             platformId = platformId,
-            displayName = (displayName?.takeIf { it.isNotBlank() } ?: detectedName ?: L10n.t(DEFAULT_NAME, "Unnamed device")).trim().take(60),
+            displayName = (displayName?.takeIf { it.isNotBlank() } ?: detectedName ?: L10n.t(SharedStrings.unnamedDevice)).trim().take(60),
             detectedName = detectedName,
             fingerprintHash = fingerprintHash,
             rssiAtOneMeter = null,

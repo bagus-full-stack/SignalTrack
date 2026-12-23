@@ -1,5 +1,7 @@
 package dev.assami.signaltrack.shared.sync
 
+import dev.assami.signaltrack.shared.SharedStrings
+import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.core.sync.Backoff
 import dev.assami.signaltrack.core.sync.ConflictResolver
 import dev.assami.signaltrack.core.sync.Outbox
@@ -70,7 +72,7 @@ class SyncEngine(
         } catch (e: BackendException) {
             fail(e.message ?: e.code); throw e
         } catch (e: Exception) {
-            fail(e.message ?: "erreur réseau"); throw e
+            fail(e.message ?: L10n.t(SharedStrings.networkError)); throw e
         }
     }
 

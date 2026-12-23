@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.shared.engine
 
+import dev.assami.signaltrack.shared.model.qualityThresholds
 import dev.assami.signaltrack.core.line.ProbeResult
 import dev.assami.signaltrack.core.line.QualityThresholds
 import dev.assami.signaltrack.core.model.WifiBand
@@ -46,7 +47,6 @@ class WifiAssistantService(
     private val repo: Repository,
     private val clock: Clock,
     private val target: () -> ProbeTarget,
-    private val thresholds: QualityThresholds = QualityThresholds(),
 ) {
     private val _state = MutableStateFlow(WifiState())
     val state: StateFlow<WifiState> = _state.asStateFlow()
@@ -72,7 +72,7 @@ class WifiAssistantService(
             val connected = runCatching { wifi.connected() }.getOrNull()
             val nearby = if (wifi.capabilities.wifiScan) runCatching { wifi.scan() }.getOrDefault(emptyList()) else emptyList()
             val probe = if (prober.isOnline()) runCatching { prober.probe(target(), repo.store.settings().lineProbes) }.getOrNull() else null
-            val quality = probe?.let { thresholds.classify(it, connected?.rssi) }
+            val quality = probe?.let { repo.store.settings().qualityThresholds().classify(it, connected?.rssi) }
             val advice = WifiAdvisor.advise(WifiContext(connected, nearby, probe, quality, wifi.capabilities))
             val d = WifiDiagnosis(
                 atMs = clock.nowMs(),

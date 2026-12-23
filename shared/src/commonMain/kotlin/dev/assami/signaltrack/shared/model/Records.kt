@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.shared.model
 
+import dev.assami.signaltrack.core.line.QualityThresholds
 import dev.assami.signaltrack.core.alerts.QuietHours
 import dev.assami.signaltrack.core.model.Platform
 import dev.assami.signaltrack.core.sentinel.DeviceRole
@@ -148,6 +149,13 @@ data class UserSettings(
     val lineOnCellular: Boolean = false,
     val lineDegradedLossPct: Int = 5,
     val lineLatencyFactor: Int = 3,
+    /** Seuils de la qualité de connexion (F-NET-03). */
+    val qualityGoodLatencyMs: Int = 60,
+    val qualityPoorLatencyMs: Int = 200,
+    val qualityGoodLossPct: Int = 1,
+    val qualityPoorLossPct: Int = 5,
+    val qualityGoodRssi: Int = -65,
+    val qualityPoorRssi: Int = -80,
     val heartbeatMinutes: Int = 5,
     val outOfRangeSeconds: Int = 30,
     val lowBatteryPercent: Int = 20,
@@ -172,4 +180,9 @@ data class UserSettings(
     /** Sel partagé par les téléphones du compte pour l'empreinte des appareils (jamais l'adresse BLE). */
     val fingerprintSalt: String? = null,
     val modifiedMs: Long = 0,
+)
+
+fun UserSettings.qualityThresholds() = QualityThresholds(
+    qualityGoodLatencyMs.toDouble(), qualityPoorLatencyMs.toDouble(),
+    qualityGoodLossPct.toDouble(), qualityPoorLossPct.toDouble(), qualityGoodRssi, qualityPoorRssi,
 )

@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.ui.screens
 
+import dev.assami.signaltrack.ui.i18n.UiStrings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -84,45 +85,44 @@ fun SettingsScreen() {
     var eraseAsk by remember { mutableStateOf(false) }
     if (eraseAsk) AlertDialog(
         onDismissRequest = { eraseAsk = false },
-        title = { Text(tr("Tout supprimer ?", "Delete everything?")) },
-        text = { Text(tr("Appareils suivis, mesures, journal, notes et réglages seront effacés de ce téléphone et, si la synchronisation est active, du serveur. C'est définitif.",
-            "Tracked devices, readings, log, notes and settings will be erased from this phone and, if sync is on, from the server. This cannot be undone.")) },
-        confirmButton = { TextButton(onClick = { eraseAsk = false; act { graph.eraseAllData() } }) { Text(tr("Supprimer", "Delete"), color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = { eraseAsk = false }) { Text(tr("Annuler", "Cancel")) } },
+        title = { Text(tr(UiStrings.deleteEverything)) },
+        text = { Text(tr(UiStrings.trackedDevicesReadingsLogNotes)) },
+        confirmButton = { TextButton(onClick = { eraseAsk = false; act { graph.eraseAllData() } }) { Text(tr(UiStrings.delete), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { eraseAsk = false }) { Text(tr(UiStrings.cancel)) } },
     )
 
-    Screen(tr("Réglages", "Settings")) {
+    Screen(tr(UiStrings.settings)) {
         // --- Compte ---------------------------------------------------------------------------
         item {
-            SectionCard(tr("Compte", "Account")) {
+            SectionCard(tr(UiStrings.account)) {
                 when (val a = auth?.value) {
-                    null -> Text(tr("Mode local : aucun serveur n'est configuré, tout reste sur ce téléphone.", "Local mode: no server configured, everything stays on this phone."))
+                    null -> Text(tr(UiStrings.localModeNoServerConfigured))
                     is AuthState.SignedIn -> {
-                        NavRow(Icons.Outlined.AccountCircle, a.account.email ?: tr("Connecté", "Signed in"), if (status.syncConsent) syncLabel(sync?.value, now) else tr("Synchronisation désactivée", "Sync is off")) { nav.go(Route.Account) }
+                        NavRow(Icons.Outlined.AccountCircle, a.account.email ?: tr(UiStrings.signedIn), if (status.syncConsent) syncLabel(sync?.value, now) else tr(UiStrings.syncIsOff)) { nav.go(Route.Account) }
                     }
-                    else -> NavRow(Icons.Outlined.AccountCircle, tr("Se connecter", "Sign in"),
-                        tr("Facultatif : synchronise vos appareils et active les sentinelles", "Optional: syncs your devices and enables sentinels")) { nav.go(Route.Account) }
+                    else -> NavRow(Icons.Outlined.AccountCircle, tr(UiStrings.signIn),
+                        tr(UiStrings.optionalSyncsYourDevicesAnd)) { nav.go(Route.Account) }
                 }
             }
         }
 
         // --- Ce téléphone -----------------------------------------------------------------------
         item {
-            SectionCard(tr("Ce téléphone", "This phone")) {
+            SectionCard(tr(UiStrings.thisPhone)) {
                 val d = status.thisDevice
-                Text(tr("Rôle", "Role"), style = MaterialTheme.typography.labelLarge)
+                Text(tr(UiStrings.role), style = MaterialTheme.typography.labelLarge)
                 ChoiceChips(
-                    listOf(DeviceRole.RECEIVER.name to tr("Mon téléphone", "My phone"), DeviceRole.SENTINEL.name to tr("Sentinelle", "Sentinel")),
+                    listOf(DeviceRole.RECEIVER.name to tr(UiStrings.myPhone), DeviceRole.SENTINEL.name to tr(UiStrings.sentinel)),
                     (d?.role ?: DeviceRole.RECEIVER).name,
                 ) { r ->
                     if (r == DeviceRole.SENTINEL.name && !graph.canSentinel()) nav.go(Route.Sentinels) else act { graph.setRole(DeviceRole.valueOf(r), d?.room) }
                 }
                 Text(
-                    if (d?.role == DeviceRole.SENTINEL) tr("Ce téléphone reste à la maison et prévient vos autres téléphones.", "This phone stays home and warns your other phones.")
-                    else tr("Vous recevez les alertes de vos sentinelles.", "You receive alerts from your sentinels."),
+                    if (d?.role == DeviceRole.SENTINEL) tr(UiStrings.thisPhoneStaysHomeAnd)
+                    else tr(UiStrings.youReceiveAlertsFromYour),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                NavRow(Icons.Outlined.Sensors, tr("Sentinelles et pièces", "Sentinels & rooms"), tr("Où sont vos objets dans la maison", "Where your things are at home")) {
+                NavRow(Icons.Outlined.Sensors, tr(UiStrings.sentinelsRooms), tr(UiStrings.whereYourThingsAreAt)) {
                     nav.go(Route.Sentinels)
                 }
             }
@@ -130,105 +130,126 @@ fun SettingsScreen() {
 
         // --- Notifications -----------------------------------------------------------------------
         item {
-            SectionCard(tr("Notifications", "Notifications")) {
-                if (!perms.notifications) Banner(tr("Les notifications sont désactivées.", "Notifications are off."), BannerTone.WARNING, tr("Activer", "Turn on")) {
+            SectionCard(tr(UiStrings.notifications)) {
+                if (!perms.notifications) Banner(tr(UiStrings.notificationsAreOff), BannerTone.WARNING, tr(UiStrings.turnOn)) {
                     platform.request(PermissionKind.NOTIFICATIONS)
                 }
-                SwitchRow(tr("Notifications discrètes", "Discreet notifications"),
-                    tr("Masque le nom des appareils sur l'écran verrouillé.", "Hides device names on the lock screen."), s.discreetNotifications) { v -> save { it.copy(discreetNotifications = v) } }
-                SwitchRow(tr("Heures calmes", "Quiet hours"), tr("Alertes silencieuses la nuit, toujours notées dans l'activité.", "Silent alerts at night, still logged in Activity."),
+                SwitchRow(tr(UiStrings.discreetNotifications),
+                    tr(UiStrings.hidesDeviceNamesOnThe), s.discreetNotifications) { v -> save { it.copy(discreetNotifications = v) } }
+                SwitchRow(tr(UiStrings.quietHours), tr(UiStrings.silentAlertsAtNightStill),
                     s.quietHours != null) { v -> save { it.copy(quietHours = if (v) QuietHours(22 * 60, 7 * 60) else null) } }
                 s.quietHours?.let { q ->
                     var start by remember(q) { mutableFloatStateOf(q.startMinute / 60f) }
                     var end by remember(q) { mutableFloatStateOf(q.endMinute / 60f) }
-                    SliderRow(tr("Début", "Start"), "${start.toInt()} h", start, 0f..23f, 22, { start = it }) { save { it.copy(quietHours = QuietHours(start.toInt() * 60, end.toInt() * 60)) } }
-                    SliderRow(tr("Fin", "End"), "${end.toInt()} h", end, 0f..23f, 22, { end = it }) { save { it.copy(quietHours = QuietHours(start.toInt() * 60, end.toInt() * 60)) } }
+                    SliderRow(tr(UiStrings.start2), "${start.toInt()} h", start, 0f..23f, 22, { start = it }) { save { it.copy(quietHours = QuietHours(start.toInt() * 60, end.toInt() * 60)) } }
+                    SliderRow(tr(UiStrings.end), "${end.toInt()} h", end, 0f..23f, 22, { end = it }) { save { it.copy(quietHours = QuietHours(start.toInt() * 60, end.toInt() * 60)) } }
                 }
-                if (graph.hasBackend) SwitchRow(tr("E-mail de secours", "Backup e-mail"),
-                    tr("Si une alerte de sentinelle n'est pas reçue en 2 minutes.", "If a sentinel alert isn't received within 2 minutes."), s.emailFallback) { v -> save { it.copy(emailFallback = v) } }
+                if (graph.hasBackend) SwitchRow(tr(UiStrings.backupEMail),
+                    tr(UiStrings.ifASentinelAlertIsn), s.emailFallback) { v -> save { it.copy(emailFallback = v) } }
             }
         }
 
         // --- Signal ----------------------------------------------------------------------------
         item {
-            SectionCard(tr("Mesure du signal", "Signal measurement")) {
-                Text(tr("Lissage", "Smoothing"), style = MaterialTheme.typography.labelLarge)
-                ChoiceChips(listOf(FilterKind.MOVING_AVERAGE.name to tr("Moyenne", "Average"), FilterKind.KALMAN.name to "Kalman"), s.filterKind.name) { k ->
+            SectionCard(tr(UiStrings.signalMeasurement)) {
+                Text(tr(UiStrings.smoothing), style = MaterialTheme.typography.labelLarge)
+                ChoiceChips(listOf(FilterKind.MOVING_AVERAGE.name to tr(UiStrings.average), FilterKind.KALMAN.name to "Kalman"), s.filterKind.name) { k ->
                     save { it.copy(filterKind = FilterKind.valueOf(k)) }
                 }
                 var window by remember(s.filterWindow) { mutableFloatStateOf(s.filterWindow.toFloat()) }
-                SliderRow(tr("Réactivité", "Responsiveness"), if (window <= 5) tr("rapide", "fast") else if (window <= 12) tr("équilibrée", "balanced") else tr("stable", "steady"),
+                SliderRow(tr(UiStrings.responsiveness), if (window <= 5) tr(UiStrings.fast) else if (window <= 12) tr(UiStrings.balanced) else tr(UiStrings.steady),
                     window, 3f..20f, 16, { window = it }) { save { it.copy(filterWindow = window.toInt()) } }
                 var gone by remember(s.outOfRangeSeconds) { mutableFloatStateOf(s.outOfRangeSeconds.toFloat()) }
-                SliderRow(tr("Hors de portée après", "Out of range after"), "${gone.toInt()} s", gone, 10f..300f, 0, { gone = (it / 5).toInt() * 5f }) {
+                SliderRow(tr(UiStrings.outOfRangeAfter), "${gone.toInt()} s", gone, 10f..300f, 0, { gone = (it / 5).toInt() * 5f }) {
                     save { it.copy(outOfRangeSeconds = gone.toInt()) }
                 }
                 var near by remember(s.veryCloseOffset) { mutableFloatStateOf(s.veryCloseOffset.toFloat()) }
-                SliderRow(tr("Seuil « très proche »", "“Very close” threshold"), "+${near.toInt()} dB", near, 0f..20f, 0, { near = it.toInt().toFloat() }) {
+                SliderRow(tr(UiStrings.veryCloseThreshold), "+${near.toInt()} dB", near, 0f..20f, 0, { near = it.toInt().toFloat() }) {
                     save { it.copy(veryCloseOffset = near.toInt()) }
                 }
                 var close by remember(s.closeOffset) { mutableFloatStateOf(s.closeOffset.toFloat()) }
-                SliderRow(tr("Seuil « proche »", "“Close” threshold"), "−${close.toInt()} dB", close, 3f..30f, 0, { close = it.toInt().toFloat() }) {
+                SliderRow(tr(UiStrings.closeThreshold), "−${close.toInt()} dB", close, 3f..30f, 0, { close = it.toInt().toFloat() }) {
                     save { it.copy(closeOffset = close.toInt()) }
                 }
-                SwitchRow(tr("Signal en pourcentage", "Signal as a percentage"), tr("Au lieu des dBm.", "Instead of dBm."), checked = s.signalInPercent) { v ->
+                SwitchRow(tr(UiStrings.signalAsAPercentage), tr(UiStrings.insteadOfDbm), checked = s.signalInPercent) { v ->
                     save { it.copy(signalInPercent = v) }
                 }
                 var thr by remember(s.defaultThresholdDbm) { mutableFloatStateOf(s.defaultThresholdDbm.toFloat()) }
-                SliderRow(tr("Seuil d'alerte par défaut", "Default alert threshold"), "${thr.toInt()} dBm", thr, -100f..-40f, 0, { thr = it.toInt().toFloat() }) {
+                SliderRow(tr(UiStrings.defaultAlertThreshold), "${thr.toInt()} dBm", thr, -100f..-40f, 0, { thr = it.toInt().toFloat() }) {
                     save { it.copy(defaultThresholdDbm = thr.toInt()) }
                 }
                 var loss by remember(s.lossDelaySeconds) { mutableFloatStateOf(s.lossDelaySeconds.toFloat()) }
-                SliderRow(tr("Délai de perte par défaut", "Default loss delay"), "${loss.toInt()} s", loss, 10f..600f, 0, { loss = (it / 10).toInt() * 10f }) {
+                SliderRow(tr(UiStrings.defaultLossDelay), "${loss.toInt()} s", loss, 10f..600f, 0, { loss = (it / 10).toInt() * 10f }) {
                     save { it.copy(lossDelaySeconds = loss.toInt()) }
+                }
+            }
+        }
+
+        // --- Qualité de connexion (F-NET-03) ---------------------------------------------------------
+        item {
+            SectionCard(tr(UiStrings.connectionQuality)) {
+                Text(tr(UiStrings.goodEveryValueMeetsThe), style = MaterialTheme.typography.bodySmall)
+                @Composable
+                fun row(label: String, value: Int, unit: String, range: ClosedFloatingPointRange<Float>, apply: (UserSettings, Int) -> UserSettings) {
+                    var v by remember(value) { mutableFloatStateOf(value.toFloat()) }
+                    SliderRow(label, "${v.toInt()} $unit", v, range, 0, { v = it.toInt().toFloat() }) { save { apply(it, v.toInt()) } }
+                }
+                row(tr(UiStrings.goodLatencyUpTo), s.qualityGoodLatencyMs, "ms", 10f..150f) { a, v -> a.copy(qualityGoodLatencyMs = v) }
+                row(tr(UiStrings.poorLatencyAbove), s.qualityPoorLatencyMs, "ms", 160f..1000f) { a, v -> a.copy(qualityPoorLatencyMs = v) }
+                row(tr(UiStrings.goodLossUpTo), s.qualityGoodLossPct, "%", 0f..4f) { a, v -> a.copy(qualityGoodLossPct = v) }
+                row(tr(UiStrings.poorLossAbove), s.qualityPoorLossPct, "%", 5f..50f) { a, v -> a.copy(qualityPoorLossPct = v) }
+                if (!platform.isIos) {
+                    row(tr(UiStrings.goodSignalFrom), s.qualityGoodRssi, "dBm", -70f..-40f) { a, v -> a.copy(qualityGoodRssi = v) }
+                    row(tr(UiStrings.poorSignalBelow), s.qualityPoorRssi, "dBm", -95f..-71f) { a, v -> a.copy(qualityPoorRssi = v) }
                 }
             }
         }
 
         // --- Confidentialité -------------------------------------------------------------------------
         item {
-            SectionCard(tr("Confidentialité", "Privacy")) {
-                SwitchRow(tr("Alerte d'appareil inconnu", "Unknown device alert"),
-                    tr("Prévient si un appareil Bluetooth inconnu semble vous suivre. Analyse locale uniquement.", "Warns if an unknown Bluetooth device seems to follow you. Local analysis only."),
+            SectionCard(tr(UiStrings.privacy)) {
+                SwitchRow(tr(UiStrings.unknownDeviceAlert),
+                    tr(UiStrings.warnsIfAnUnknownBluetooth),
                     s.unknownDeviceAlerts) { v -> save { it.copy(unknownDeviceAlerts = v) } }
+                Text(tr(UiStrings.limitsADeviceThatChanges), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (s.unknownDeviceAlerts) {
                     var follow by remember(s.trackerMinutes) { mutableFloatStateOf(s.trackerMinutes.toFloat()) }
-                    SliderRow(tr("Alerter après", "Alert after"), "${follow.toInt()} min", follow, 10f..120f, 0, { follow = (it / 5).toInt() * 5f }) {
+                    SliderRow(tr(UiStrings.alertAfter), "${follow.toInt()} min", follow, 10f..120f, 0, { follow = (it / 5).toInt() * 5f }) {
                         save { it.copy(trackerMinutes = follow.toInt()) }
                     }
                     var places by remember(s.trackerContexts) { mutableFloatStateOf(s.trackerContexts.toFloat()) }
-                    SliderRow(tr("Et après des changements de lieu", "And after place changes"), "${places.toInt()}", places, 1f..6f, 4, { places = it }) {
+                    SliderRow(tr(UiStrings.andAfterPlaceChanges), "${places.toInt()}", places, 1f..6f, 4, { places = it }) {
                         save { it.copy(trackerContexts = places.toInt()) }
                     }
                 }
                 var days by remember(s.retentionDays) { mutableFloatStateOf(s.retentionDays.toFloat()) }
-                SliderRow(tr("Conserver les mesures", "Keep readings"), tr("${days.toInt()} jours", "${days.toInt()} days"), days, 1f..365f, 0, { days = it }) {
+                SliderRow(tr(UiStrings.keepReadings), tr(UiStrings.days(days.toInt())), days, 1f..365f, 0, { days = it }) {
                     save { it.copy(retentionDays = days.toInt()) }
                 }
-                TextButton(onClick = { eraseAsk = true }) { Text(tr("Supprimer toutes mes données", "Delete all my data"), color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { eraseAsk = true }) { Text(tr(UiStrings.deleteAllMyData), color = MaterialTheme.colorScheme.error) }
             }
         }
 
         // --- Affichage -------------------------------------------------------------------------------
         item {
-            SectionCard(tr("Affichage", "Display")) {
-                ChoiceChips(listOf(ThemeMode.SYSTEM.name to tr("Auto", "Auto"), ThemeMode.LIGHT.name to tr("Clair", "Light"), ThemeMode.DARK.name to tr("Sombre", "Dark")), s.theme.name) { t ->
+            SectionCard(tr(UiStrings.display)) {
+                ChoiceChips(listOf(ThemeMode.SYSTEM.name to tr(UiStrings.auto), ThemeMode.LIGHT.name to tr(UiStrings.light), ThemeMode.DARK.name to tr(UiStrings.dark)), s.theme.name) { t ->
                     save { it.copy(theme = ThemeMode.valueOf(t)) }
                 }
-                ChoiceChips(listOf("auto" to tr("Langue du téléphone", "Phone language"), "fr" to "Français", "en" to "English"), s.language ?: "auto") { l ->
+                ChoiceChips(listOf("auto" to tr(UiStrings.phoneLanguage), "fr" to "Français", "en" to "English"), s.language ?: "auto") { l ->
                     save { it.copy(language = l.takeIf { v -> v != "auto" }) }
                 }
-                SwitchRow(tr("Mode démo", "Demo mode"), tr("Signaux simulés pour découvrir l'application.", "Simulated signals to explore the app."), status.demo) { v -> act { graph.setDemo(v) } }
+                SwitchRow(tr(UiStrings.demoMode), tr(UiStrings.simulatedSignalsToExploreThe), status.demo) { v -> act { graph.setDemo(v) } }
             }
         }
 
         // --- À propos --------------------------------------------------------------------------------
         item {
-            SectionCard(tr("À propos", "About")) {
-                KeyValue(tr("Version", "Version"), graph.platform.info.appVersion)
-                NavRow(Icons.Outlined.Policy, tr("Politique de confidentialité", "Privacy policy")) { platform.openUrl("${platform.webBaseUrl}/privacy") }
-                NavRow(Icons.Outlined.Description, tr("Conditions d'utilisation", "Terms of use")) { platform.openUrl("${platform.webBaseUrl}/terms") }
-                NavRow(Icons.Outlined.PersonRemove, tr("Supprimer mon compte depuis le web", "Delete my account on the web")) { platform.openUrl("${platform.webBaseUrl}/delete-account") }
+            SectionCard(tr(UiStrings.about)) {
+                KeyValue(tr(UiStrings.version), graph.platform.info.appVersion)
+                NavRow(Icons.Outlined.Policy, tr(UiStrings.privacyPolicy)) { platform.openUrl("${platform.webBaseUrl}/privacy") }
+                NavRow(Icons.Outlined.Description, tr(UiStrings.termsOfUse)) { platform.openUrl("${platform.webBaseUrl}/terms") }
+                NavRow(Icons.Outlined.PersonRemove, tr(UiStrings.deleteMyAccountOnThe)) { platform.openUrl("${platform.webBaseUrl}/delete-account") }
             }
         }
     }
@@ -236,10 +257,10 @@ fun SettingsScreen() {
 
 @Composable
 private fun syncLabel(s: SyncStatus?, now: Long): String = when (s) {
-    is SyncStatus.Done -> tr("Synchronisé ", "Synced ") + rel(s.atMs, now)
-    is SyncStatus.Running -> tr("Synchronisation…", "Syncing…")
-    is SyncStatus.Failed -> tr("Échec de synchronisation, nouvel essai bientôt", "Sync failed, retrying soon")
-    else -> tr("En attente de synchronisation", "Waiting to sync")
+    is SyncStatus.Done -> tr(UiStrings.synced) + rel(s.atMs, now)
+    is SyncStatus.Running -> tr(UiStrings.syncing)
+    is SyncStatus.Failed -> tr(UiStrings.syncFailedRetryingSoon)
+    else -> tr(UiStrings.waitingToSync)
 }
 
 /** Connexion, création de compte, déconnexion et suppression (section 5.9). */
@@ -270,64 +291,62 @@ fun AccountScreen() {
         if (!handled) act { auth.signInWith(p) }
     }
 
-    Screen(tr("Compte", "Account"), back = true) {
+    Screen(tr(UiStrings.account), back = true) {
         if (auth == null) {
-            item { Banner(tr("Aucun serveur configuré pour cette version.", "No server configured for this build.")) }
+            item { Banner(tr(UiStrings.noServerConfiguredForThis)) }
         } else when (val st = state?.value) {
             is AuthState.SignedIn -> {
                 item {
                     SectionCard {
-                        KeyValue(tr("E-mail", "E-mail"), st.account.email ?: "—")
-                        KeyValue(tr("Connexion", "Sign-in"), st.account.providers.joinToString().ifEmpty { "email" })
-                        KeyValue(tr("Synchronisation", "Sync"), if (appStatus.syncConsent) syncLabel(sync?.value, now) else tr("Désactivée", "Off"))
-                        if (appStatus.syncConsent) SecondaryAction(tr("Synchroniser maintenant", "Sync now")) { act { graph.syncNow() } }
+                        KeyValue(tr(UiStrings.eMail), st.account.email ?: "—")
+                        KeyValue(tr(UiStrings.signIn2), st.account.providers.joinToString().ifEmpty { "email" })
+                        KeyValue(tr(UiStrings.sync), if (appStatus.syncConsent) syncLabel(sync?.value, now) else tr(UiStrings.off))
+                        if (appStatus.syncConsent) SecondaryAction(tr(UiStrings.syncNow)) { act { graph.syncNow() } }
                         SocialProvider.entries.forEach { p ->
                             val key = p.name.lowercase()
                             val label = if (p == SocialProvider.APPLE) "Apple" else "Google"
-                            if (key !in st.account.providers) TextButton(onClick = { act { auth.linkProvider(p) } }) { Text(tr("Associer $label", "Link $label")) }
-                            else if (st.account.providers.size > 1) TextButton(onClick = { act { auth.unlinkProvider(key) } }) { Text(tr("Dissocier $label", "Unlink $label")) }
+                            if (key !in st.account.providers) TextButton(onClick = { act { auth.linkProvider(p) } }) { Text(tr(UiStrings.link(label))) }
+                            else if (st.account.providers.size > 1) TextButton(onClick = { act { auth.unlinkProvider(key) } }) { Text(tr(UiStrings.unlink(label))) }
                         }
                     }
                 }
                 item {
-                    SectionCard(tr("Synchronisation", "Sync")) {
-                        Text(tr("Données envoyées à votre serveur si vous l'activez : noms et empreintes des appareils suivis (jamais leur adresse Bluetooth), règles d'alerte, journal, notes, résumés par minute du signal, mesures de ligne, réglages, liste de vos téléphones.",
-                            "Sent to your server if you turn it on: names and fingerprints of tracked devices (never their Bluetooth address), alert rules, activity log, notes, per-minute signal summaries, line measurements, settings, your phone list."),
+                    SectionCard(tr(UiStrings.sync)) {
+                        Text(tr(UiStrings.sentToYourServerIf),
                             style = MaterialTheme.typography.bodySmall)
-                        SwitchRow(tr("Synchroniser mes données", "Sync my data"), tr("Retirable à tout moment.", "You can turn it off at any time."), appStatus.syncConsent) { v ->
+                        SwitchRow(tr(UiStrings.syncMyData), tr(UiStrings.youCanTurnItOff), appStatus.syncConsent) { v ->
                             act { graph.setSyncConsent(v) }
                         }
                     }
                 }
-                item { SecondaryAction(tr("Se déconnecter", "Sign out")) { signOutAsk = true } }
+                item { SecondaryAction(tr(UiStrings.signOut)) { signOutAsk = true } }
                 item {
                     TextButton(onClick = { deleteAsk = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(tr("Supprimer mon compte", "Delete my account"), color = MaterialTheme.colorScheme.error)
+                        Text(tr(UiStrings.deleteMyAccount), color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
             else -> {
                 item {
-                    Text(tr("Un compte permet de retrouver vos appareils sur tous vos téléphones et d'utiliser les sentinelles.",
-                        "An account syncs your devices across phones and enables sentinels."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr(UiStrings.anAccountSyncsYourDevices), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (platform.isIos) {
-                            PrimaryAction(tr("Continuer avec Apple", "Continue with Apple")) { social(SocialProvider.APPLE) }
-                            SecondaryAction(tr("Continuer avec Google", "Continue with Google")) { social(SocialProvider.GOOGLE) }
+                            PrimaryAction(tr(UiStrings.continueWithApple)) { social(SocialProvider.APPLE) }
+                            SecondaryAction(tr(UiStrings.continueWithGoogle)) { social(SocialProvider.GOOGLE) }
                         } else {
-                            PrimaryAction(tr("Continuer avec Google", "Continue with Google")) { social(SocialProvider.GOOGLE) }
-                            SecondaryAction(tr("Continuer avec Apple", "Continue with Apple")) { social(SocialProvider.APPLE) }
+                            PrimaryAction(tr(UiStrings.continueWithGoogle)) { social(SocialProvider.GOOGLE) }
+                            SecondaryAction(tr(UiStrings.continueWithApple)) { social(SocialProvider.APPLE) }
                         }
                     }
                 }
-                item { Row(verticalAlignment = Alignment.CenterVertically) { HorizontalDivider(Modifier.weight(1f)); Text("  " + tr("ou", "or") + "  "); HorizontalDivider(Modifier.weight(1f)) } }
+                item { Row(verticalAlignment = Alignment.CenterVertically) { HorizontalDivider(Modifier.weight(1f)); Text("  " + tr(UiStrings.or) + "  "); HorizontalDivider(Modifier.weight(1f)) } }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(email, { email = it.trim() }, label = { Text(tr("E-mail", "E-mail")) }, singleLine = true,
+                        OutlinedTextField(email, { email = it.trim() }, label = { Text(tr(UiStrings.eMail)) }, singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(password, { password = it }, label = { Text(tr("Mot de passe", "Password")) }, singleLine = true,
+                        OutlinedTextField(password, { password = it }, label = { Text(tr(UiStrings.password)) }, singleLine = true,
                             visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             modifier = Modifier.fillMaxWidth())
                         val problems = if (creating) PasswordRules.problems(password) else emptyList()
@@ -335,30 +354,30 @@ fun AccountScreen() {
                             Text("• " + it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         }
                         val valid = PasswordRules.isValidEmail(email) && password.isNotEmpty() && problems.isEmpty()
-                        PrimaryAction(if (creating) tr("Créer mon compte", "Create my account") else tr("Se connecter", "Sign in"), enabled = valid && !busy) {
+                        PrimaryAction(if (creating) tr(UiStrings.createMyAccount) else tr(UiStrings.signIn), enabled = valid && !busy) {
                             busy = true
                             act {
                                 try {
                                     if (creating) {
                                         auth.signUpWithEmail(email, password)
-                                        snackbar.showSnackbar(trIn(lang, "Vérifiez vos e-mails pour confirmer le compte.", "Check your e-mail to confirm the account."))
+                                        snackbar.showSnackbar(trIn(lang, UiStrings.checkYourEMailTo))
                                     } else auth.signInWithEmail(email, password)
                                 } finally { busy = false }
                             }
                         }
                         Row {
                             TextButton(onClick = { creating = !creating }) {
-                                Text(if (creating) tr("J'ai déjà un compte", "I already have an account") else tr("Créer un compte", "Create an account"))
+                                Text(if (creating) tr(UiStrings.iAlreadyHaveAnAccount) else tr(UiStrings.createAnAccount))
                             }
                             if (!creating) TextButton(enabled = PasswordRules.isValidEmail(email), onClick = {
                                 act {
                                     auth.sendMagicLink(email)
-                                    snackbar.showSnackbar(trIn(lang, "Lien de connexion envoyé par e-mail", "Sign-in link sent by e-mail"))
+                                    snackbar.showSnackbar(trIn(lang, UiStrings.signInLinkSentBy))
                                 }
-                            }) { Text(tr("Recevoir un lien de connexion", "E-mail me a sign-in link")) }
+                            }) { Text(tr(UiStrings.eMailMeASign)) }
                             if (!creating) TextButton(enabled = PasswordRules.isValidEmail(email), onClick = {
                                 act { auth.sendPasswordReset(email); resetting = true }
-                            }) { Text(tr("Mot de passe oublié", "Forgot password")) }
+                            }) { Text(tr(UiStrings.forgotPassword)) }
                         }
                     }
                 }
@@ -372,13 +391,13 @@ fun AccountScreen() {
         val problems = PasswordRules.problems(fresh)
         AlertDialog(
             onDismissRequest = { resetting = false },
-            title = { Text(tr("Nouveau mot de passe", "New password")) },
+            title = { Text(tr(UiStrings.newPassword)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr("Saisissez le code envoyé à $email.", "Enter the code sent to $email."))
-                    OutlinedTextField(code, { code = it.trim().take(10) }, label = { Text(tr("Code", "Code")) }, singleLine = true,
+                    Text(tr(UiStrings.enterTheCodeSentTo(email)))
+                    OutlinedTextField(code, { code = it.trim().take(10) }, label = { Text(tr(UiStrings.code)) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                    OutlinedTextField(fresh, { fresh = it }, label = { Text(tr("Nouveau mot de passe", "New password")) }, singleLine = true,
+                    OutlinedTextField(fresh, { fresh = it }, label = { Text(tr(UiStrings.newPassword)) }, singleLine = true,
                         visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
                     if (fresh.isNotEmpty()) problems.forEach { Text("• " + it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                 }
@@ -388,47 +407,44 @@ fun AccountScreen() {
                     act {
                         auth.resetPassword(email, code, fresh)
                         resetting = false
-                        snackbar.showSnackbar(trIn(lang, "Mot de passe modifié.", "Password changed."))
+                        snackbar.showSnackbar(trIn(lang, UiStrings.passwordChanged))
                     }
-                }) { Text(tr("Valider", "Confirm")) }
+                }) { Text(tr(UiStrings.confirm)) }
             },
-            dismissButton = { TextButton(onClick = { resetting = false }) { Text(tr("Annuler", "Cancel")) } },
+            dismissButton = { TextButton(onClick = { resetting = false }) { Text(tr(UiStrings.cancel)) } },
         )
     }
 
     if (signOutAsk) AlertDialog(
         onDismissRequest = { signOutAsk = false },
-        title = { Text(tr("Se déconnecter", "Sign out")) },
-        text = { Text(tr("Garder les données sur ce téléphone ? Elles restent sur le serveur dans tous les cas.",
-            "Keep the data on this phone? It stays on the server either way.")) },
-        confirmButton = { TextButton(onClick = { signOutAsk = false; act { graph.signOut(wipe = false); nav.back() } }) { Text(tr("Garder", "Keep")) } },
+        title = { Text(tr(UiStrings.signOut)) },
+        text = { Text(tr(UiStrings.keepTheDataOnThis)) },
+        confirmButton = { TextButton(onClick = { signOutAsk = false; act { graph.signOut(wipe = false); nav.back() } }) { Text(tr(UiStrings.keep)) } },
         dismissButton = { TextButton(onClick = { signOutAsk = false; act { graph.signOut(wipe = true); nav.back() } }) {
-            Text(tr("Effacer ce téléphone", "Erase this phone"), color = MaterialTheme.colorScheme.error)
+            Text(tr(UiStrings.eraseThisPhone), color = MaterialTheme.colorScheme.error)
         } },
     )
 
     if (deleteAsk) {
         var confirm by remember { mutableStateOf("") }
-        val word = trIn(lang, "SUPPRIMER", "DELETE")
+        val word = trIn(lang, UiStrings.delete2)
         AlertDialog(
             onDismissRequest = { deleteAsk = false },
-            title = { Text(tr("Supprimer le compte ?", "Delete the account?")) },
+            title = { Text(tr(UiStrings.deleteTheAccount)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr("Toutes vos données seront effacées du serveur et de ce téléphone. C'est définitif.",
-                        "All your data will be erased from the server and this phone. This cannot be undone."))
-                    Text(tr("Compte Google : retirez aussi l'accès de SignalTrack sur myaccount.google.com/permissions.",
-                        "Google account: also remove SignalTrack's access at myaccount.google.com/permissions."), style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(confirm, { confirm = it }, label = { Text(tr("Tapez $word", "Type $word")) }, singleLine = true)
+                    Text(tr(UiStrings.allYourDataWillBe))
+                    Text(tr(UiStrings.googleAccountAlsoRemoveSignaltrack), style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(confirm, { confirm = it }, label = { Text(tr(UiStrings.type(word))) }, singleLine = true)
                 }
             },
             confirmButton = {
                 TextButton(enabled = confirm.trim().equals(word, ignoreCase = true), onClick = {
                     deleteAsk = false
-                    act { graph.deleteAccount(); nav.back() }
-                }) { Text(tr("Supprimer", "Delete"), color = MaterialTheme.colorScheme.error) }
+                    act { platform.prepareAccountDeletion(); graph.deleteAccount(); nav.back() }
+                }) { Text(tr(UiStrings.delete), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { deleteAsk = false }) { Text(tr("Annuler", "Cancel")) } },
+            dismissButton = { TextButton(onClick = { deleteAsk = false }) { Text(tr(UiStrings.cancel)) } },
         )
     }
 }
@@ -449,86 +465,82 @@ fun SentinelScreen() {
     var consentAsk by remember { mutableStateOf<DeviceRole?>(null) }
     var editing by remember { mutableStateOf<AppDeviceRecord?>(null) }
 
-    Screen(tr("Sentinelles et pièces", "Sentinels & rooms"), back = true) {
+    Screen(tr(UiStrings.sentinelsRooms), back = true) {
         item {
-            Text(tr("Une sentinelle est un téléphone ou une tablette qui reste à la maison, branché. Il surveille vos objets et prévient vos autres téléphones.",
-                "A sentinel is a phone or tablet that stays home, plugged in. It watches your things and warns your other phones."),
+            Text(tr(UiStrings.aSentinelIsAPhone),
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (!graph.canSync()) item { Banner(tr("Connectez-vous avec le même compte et activez la synchronisation sur chaque téléphone.",
-            "Sign in with the same account and turn on sync on each phone."), BannerTone.WARNING) }
+        if (!graph.canSync()) item { Banner(tr(UiStrings.signInWithTheSame), BannerTone.WARNING) }
 
         item {
-            SectionCard(tr("Ce téléphone", "This phone")) {
-                SwitchRow(tr("Services de sentinelle", "Sentinel services"),
-                    tr("Autorise l'envoi du jeton de notification, du signal de présence et des événements. Nécessaire pour recevoir les alertes.",
-                        "Allows sending the notification token, heartbeat and events. Required to receive alerts."),
+            SectionCard(tr(UiStrings.thisPhone)) {
+                SwitchRow(tr(UiStrings.sentinelServices),
+                    tr(UiStrings.allowsSendingTheNotificationToken),
                     status.sentinelConsent, enabled = graph.canSync()) { v -> act { graph.setSentinelConsent(v) } }
-                SwitchRow(tr("Utiliser comme sentinelle", "Use as a sentinel"), checked = me?.role == DeviceRole.SENTINEL, enabled = graph.canSync()) { on ->
+                SwitchRow(tr(UiStrings.useAsASentinel), checked = me?.role == DeviceRole.SENTINEL, enabled = graph.canSync()) { on ->
                     val role = if (on) DeviceRole.SENTINEL else DeviceRole.RECEIVER
                     if (on && !status.sentinelConsent) consentAsk = role else act { graph.setRole(role, room.ifBlank { null }) }
                 }
-                OutlinedTextField(room, { room = it.take(40) }, label = { Text(tr("Pièce (ex. Salon)", "Room (e.g. Living room)")) }, singleLine = true,
+                OutlinedTextField(room, { room = it.take(40) }, label = { Text(tr(UiStrings.roomEGLivingRoom)) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth())
-                OutlinedButton(onClick = { act { graph.setRole(me?.role ?: DeviceRole.RECEIVER, room.ifBlank { null }) } }) { Text(tr("Enregistrer la pièce", "Save room")) }
+                OutlinedButton(onClick = { act { graph.setRole(me?.role ?: DeviceRole.RECEIVER, room.ifBlank { null }) } }) { Text(tr(UiStrings.saveRoom)) }
                 if (me?.role == DeviceRole.SENTINEL) {
                     // F-SEN-06 : sans exemption, Android suspend la sentinelle.
                 val perms by LocalPlatformUi.current.permissions.collectAsState()
                 if (me?.role == DeviceRole.SENTINEL && !LocalPlatformUi.current.isIos && !perms.background) {
-                    Text(tr("Autorisez SignalTrack à ignorer l'optimisation de batterie, et laissez le téléphone branché. Sur certaines marques, activez aussi le démarrage automatique.",
-                        "Allow SignalTrack to ignore battery optimisation and keep the phone plugged in. On some brands, also enable auto-start."), style = MaterialTheme.typography.bodySmall)
+                    Text(tr(UiStrings.allowSignaltrackToIgnoreBattery), style = MaterialTheme.typography.bodySmall)
                     val ui = LocalPlatformUi.current
-                    TextButton(onClick = { ui.request(PermissionKind.BACKGROUND) }) { Text(tr("Ignorer l'optimisation de batterie", "Ignore battery optimisation")) }
+                    TextButton(onClick = { ui.request(PermissionKind.BACKGROUND) }) { Text(tr(UiStrings.ignoreBatteryOptimisation)) }
                 }
-                Text(tr("Signal de présence toutes les", "Heartbeat every"), style = MaterialTheme.typography.labelLarge)
+                Text(tr(UiStrings.heartbeatEvery), style = MaterialTheme.typography.labelLarge)
                     ChoiceChips(listOf("1", "2", "5", "10").map { it to "$it min" }, userSettings.heartbeatMinutes.toString()) { v ->
                         act { graph.repo.updateSettings { it.copy(heartbeatMinutes = v.toInt()) } }
                     }
                 }
-                Text(tr("Relancer une alerte non vue après", "Resend an unseen alert after"), style = MaterialTheme.typography.labelLarge)
-                ChoiceChips(listOf("0" to tr("Jamais", "Never"), "5" to "5 min", "15" to "15 min", "30" to "30 min"), userSettings.ackRelaunchMinutes.toString()) { v ->
+                Text(tr(UiStrings.resendAnUnseenAlertAfter), style = MaterialTheme.typography.labelLarge)
+                ChoiceChips(listOf("0" to tr(UiStrings.never), "5" to "5 min", "15" to "15 min", "30" to "30 min"), userSettings.ackRelaunchMinutes.toString()) { v ->
                     act { graph.repo.updateSettings { it.copy(ackRelaunchMinutes = v.toInt()) } }
                 }
-                SwitchRow(tr("Plage sans surveillance", "Quiet period"), tr("Les sentinelles n'envoient aucune alerte pendant cette plage.", "Sentinels send no alert during this period."),
+                SwitchRow(tr(UiStrings.quietPeriod), tr(UiStrings.sentinelsSendNoAlertDuring),
                     checked = userSettings.suspendFromHour != null) { on ->
                     act { graph.repo.updateSettings { it.copy(suspendFromHour = if (on) 9 else null, suspendToHour = if (on) 17 else null) } }
                 }
                 userSettings.suspendFromHour?.let { from ->
                     val to = userSettings.suspendToHour ?: from
                     var a by remember(from) { mutableFloatStateOf(from.toFloat()) }
-                    SliderRow(tr("Début", "From"), "${a.toInt()} h", a, 0f..23f, 22, { a = it }) { act { graph.repo.updateSettings { it.copy(suspendFromHour = a.toInt()) } } }
+                    SliderRow(tr(UiStrings.from), "${a.toInt()} h", a, 0f..23f, 22, { a = it }) { act { graph.repo.updateSettings { it.copy(suspendFromHour = a.toInt()) } } }
                     var b by remember(to) { mutableFloatStateOf(to.toFloat()) }
-                    SliderRow(tr("Fin", "To"), "${b.toInt()} h", b, 0f..23f, 22, { b = it }) { act { graph.repo.updateSettings { it.copy(suspendToHour = b.toInt()) } } }
+                    SliderRow(tr(UiStrings.to), "${b.toInt()} h", b, 0f..23f, 22, { b = it }) { act { graph.repo.updateSettings { it.copy(suspendToHour = b.toInt()) } } }
                 }
                 sentinelState?.value?.let { st ->
                     if (st.enabled) {
-                        KeyValue(tr("Dernier signal envoyé", "Last heartbeat"), rel(st.lastHeartbeatMs, now))
-                        if (st.pendingEvents > 0) KeyValue(tr("Alertes en attente d'envoi", "Alerts waiting to send"), st.pendingEvents.toString())
+                        KeyValue(tr(UiStrings.lastHeartbeat), rel(st.lastHeartbeatMs, now))
+                        if (st.pendingEvents > 0) KeyValue(tr(UiStrings.alertsWaitingToSend), st.pendingEvents.toString())
                         st.iosConditions?.missing()?.takeIf { it.isNotEmpty() }?.let { missing ->
-                            Banner(tr("Sur iPhone, la sentinelle doit rester ouverte, branchée, écran allumé. Manque : ", "On iPhone the sentinel must stay open, plugged in, screen on. Missing: ") +
+                            Banner(tr(UiStrings.onIphoneTheSentinelMust) +
                                 missing.joinToString(), BannerTone.WARNING)
                         }
                         if (!platform.isIos && !platform.permissions.value.background) Banner(
-                            tr("Autorisez l'exécution en arrière-plan pour une surveillance continue.", "Allow background activity for continuous monitoring."),
-                            BannerTone.WARNING, tr("Autoriser", "Allow"),
+                            tr(UiStrings.allowBackgroundActivityForContinuous),
+                            BannerTone.WARNING, tr(UiStrings.allow),
                         ) { platform.request(PermissionKind.BACKGROUND) }
                     }
                 }
             }
         }
 
-        item { Text(tr("Vos téléphones", "Your phones"), style = MaterialTheme.typography.titleMedium) }
+        item { Text(tr(UiStrings.yourPhones), style = MaterialTheme.typography.titleMedium) }
         items(phones, key = { "phone-" + it.id }) { p ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(p.name + if (p.id == me?.id) tr(" (celui-ci)", " (this one)") else "", modifier = Modifier.weight(1f))
-                TextButton(onClick = { editing = p }) { Text(tr("Renommer", "Rename")) }
-                if (p.id != me?.id) TextButton(onClick = { act { graph.repo.removePhone(p) } }) { Text(tr("Retirer", "Remove"), color = MaterialTheme.colorScheme.error) }
+                Text(p.name + if (p.id == me?.id) tr(UiStrings.thisOne) else "", modifier = Modifier.weight(1f))
+                TextButton(onClick = { editing = p }) { Text(tr(UiStrings.rename)) }
+                if (p.id != me?.id) TextButton(onClick = { act { graph.repo.removePhone(p) } }) { Text(tr(UiStrings.remove), color = MaterialTheme.colorScheme.error) }
             }
         }
         val sentinels = phones.filter { it.role == DeviceRole.SENTINEL }
-        item { Text(tr("Vos sentinelles", "Your sentinels"), style = MaterialTheme.typography.titleMedium) }
+        item { Text(tr(UiStrings.yourSentinels), style = MaterialTheme.typography.titleMedium) }
         if (sentinels.isEmpty()) item {
-            Text(tr("Aucune sentinelle pour l'instant.", "No sentinel yet."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr(UiStrings.noSentinelYet), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         items(sentinels, key = { it.id }) { p ->
             val st = graph.sentinel?.statusOf(p, now)
@@ -538,9 +550,9 @@ fun SentinelScreen() {
                     Text(p.name + (p.room?.let { " · $it" } ?: ""))
                     Text(
                         when (st) {
-                            SentinelStatus.ONLINE -> tr("En ligne", "Online")
-                            SentinelStatus.OFFLINE -> tr("Hors ligne depuis ", "Offline since ") + rel(p.lastHeartbeatMs, now)
-                            else -> tr("Jamais vue", "Never seen")
+                            SentinelStatus.ONLINE -> tr(UiStrings.online)
+                            SentinelStatus.OFFLINE -> tr(UiStrings.offlineSince) + rel(p.lastHeartbeatMs, now)
+                            else -> tr(UiStrings.neverSeen2)
                         } + (p.batteryPercent?.let { " · $it %" } ?: ""),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -548,9 +560,8 @@ fun SentinelScreen() {
             }
         }
         if (sentinels.count { it.room != null } >= 2) item {
-            SectionCard(tr("Améliorer la pièce détectée", "Improve room detection")) {
-                Text(tr("Avec un objet suivi en main, placez-vous dans une pièce et indiquez-la : les sentinelles s'ajustent.",
-                    "Holding a tracked item, stand in a room and pick it: sentinels adjust."), style = MaterialTheme.typography.bodySmall)
+            SectionCard(tr(UiStrings.improveRoomDetection)) {
+                Text(tr(UiStrings.holdingATrackedItemStand), style = MaterialTheme.typography.bodySmall)
                 val rooms = sentinels.mapNotNull { it.room }.distinct()
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     rooms.forEach { r ->
@@ -571,21 +582,20 @@ fun SentinelScreen() {
     consentAsk?.let { role ->
         AlertDialog(
             onDismissRequest = { consentAsk = null },
-            title = { Text(tr("Services de sentinelle", "Sentinel services")) },
-            text = { Text(tr("Ce téléphone enverra au serveur son jeton de notification, un signal de présence (batterie, charge, version) et les événements de vos appareils suivis.",
-                "This phone will send the server its notification token, a heartbeat (battery, charging, version) and events about your tracked devices.")) },
-            confirmButton = { TextButton(onClick = { consentAsk = null; act { graph.setSentinelConsent(true); graph.setRole(role, room.ifBlank { null }) } }) { Text(tr("J'accepte", "I agree")) } },
-            dismissButton = { TextButton(onClick = { consentAsk = null }) { Text(tr("Annuler", "Cancel")) } },
+            title = { Text(tr(UiStrings.sentinelServices)) },
+            text = { Text(tr(UiStrings.thisPhoneWillSendThe)) },
+            confirmButton = { TextButton(onClick = { consentAsk = null; act { graph.setSentinelConsent(true); graph.setRole(role, room.ifBlank { null }) } }) { Text(tr(UiStrings.iAgree)) } },
+            dismissButton = { TextButton(onClick = { consentAsk = null }) { Text(tr(UiStrings.cancel)) } },
         )
     }
     editing?.let { p ->
         var name by remember(p.id) { mutableStateOf(p.name) }
         AlertDialog(
             onDismissRequest = { editing = null },
-            title = { Text(tr("Renommer le téléphone", "Rename phone")) },
+            title = { Text(tr(UiStrings.renamePhone)) },
             text = { OutlinedTextField(name, { name = it.take(60) }, singleLine = true) },
-            confirmButton = { TextButton(onClick = { editing = null; act { graph.repo.renameThisDevice(p, name) } }) { Text(tr("Enregistrer", "Save")) } },
-            dismissButton = { TextButton(onClick = { editing = null }) { Text(tr("Annuler", "Cancel")) } },
+            confirmButton = { TextButton(onClick = { editing = null; act { graph.repo.renameThisDevice(p, name) } }) { Text(tr(UiStrings.save)) } },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text(tr(UiStrings.cancel)) } },
         )
     }
 }

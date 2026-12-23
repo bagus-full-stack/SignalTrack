@@ -79,6 +79,12 @@ object Codecs {
             put("line_on_cellular", s.lineOnCellular)
             put("line_degraded_loss_pct", s.lineDegradedLossPct)
             put("line_latency_factor", s.lineLatencyFactor)
+            put("quality_good_latency_ms", s.qualityGoodLatencyMs)
+            put("quality_poor_latency_ms", s.qualityPoorLatencyMs)
+            put("quality_good_loss_pct", s.qualityGoodLossPct)
+            put("quality_poor_loss_pct", s.qualityPoorLossPct)
+            put("quality_good_rssi", s.qualityGoodRssi)
+            put("quality_poor_rssi", s.qualityPoorRssi)
             put("heartbeat_min", s.heartbeatMinutes)
             put("out_of_range_s", s.outOfRangeSeconds)
             put("low_battery_pct", s.lowBatteryPercent)
@@ -121,6 +127,12 @@ object Codecs {
             lineOnCellular = d.bool("line_on_cellular") ?: def.lineOnCellular,
             lineDegradedLossPct = d.int("line_degraded_loss_pct")?.coerceIn(1, 50) ?: def.lineDegradedLossPct,
             lineLatencyFactor = d.int("line_latency_factor")?.coerceIn(2, 10) ?: def.lineLatencyFactor,
+            qualityGoodLatencyMs = d.int("quality_good_latency_ms")?.coerceIn(10, 150) ?: def.qualityGoodLatencyMs,
+            qualityPoorLatencyMs = d.int("quality_poor_latency_ms")?.coerceIn(160, 1000) ?: def.qualityPoorLatencyMs,
+            qualityGoodLossPct = d.int("quality_good_loss_pct")?.coerceIn(0, 4) ?: def.qualityGoodLossPct,
+            qualityPoorLossPct = d.int("quality_poor_loss_pct")?.coerceIn(5, 50) ?: def.qualityPoorLossPct,
+            qualityGoodRssi = d.int("quality_good_rssi")?.coerceIn(-70, -40) ?: def.qualityGoodRssi,
+            qualityPoorRssi = d.int("quality_poor_rssi")?.coerceIn(-95, -71) ?: def.qualityPoorRssi,
             heartbeatMinutes = d.int("heartbeat_min")?.coerceIn(1, 10) ?: def.heartbeatMinutes,
             outOfRangeSeconds = d.int("out_of_range_s")?.coerceIn(10, 300) ?: def.outOfRangeSeconds,
             lowBatteryPercent = d.int("low_battery_pct")?.coerceIn(5, 50) ?: def.lowBatteryPercent,

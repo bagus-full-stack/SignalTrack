@@ -127,6 +127,18 @@ object IosBootstrap {
         scope.launchAndComplete(completion) { handler.onMessage(data, title, body, showLocally) }
     }
 
+    /** Bouton d'une notification (F-TRK-02, F-SEN-10) : [key] est l'empreinte ou l'identifiant de notification. */
+    fun onNotificationAction(action: String, key: String, completion: (Boolean) -> Unit) {
+        scope.launchAndComplete(completion) {
+            when (action) {
+                "KNOWN" -> graph.unknown.markKnown(key)
+                "IGNORE" -> graph.unknown.ignore(key)
+                "SEEN" -> graph.platform.api?.ackNotification(key, seen = true)
+            }
+            true
+        }
+    }
+
     fun registerPushToken(token: String) {
         pushToken = token
         scope.launchSafe {

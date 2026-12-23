@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.ui.screens
 
+import dev.assami.signaltrack.ui.i18n.UiStrings
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -39,8 +40,8 @@ fun OverlayScreen() {
             List(BUCKETS) { i -> byBucket[i]?.map { it.rssiSmoothed }?.average()?.also { last = it } ?: if (byBucket[i - 1] != null) last else -100.0 }
         }
     }
-    Screen(tr("Comparer les courbes", "Compare curves"), back = true) {
-        item { Text(tr("10 dernières minutes, 5 appareils au plus.", "Last 10 minutes, up to 5 devices.")) }
+    Screen(tr(UiStrings.compareCurves), back = true) {
+        item { Text(tr(UiStrings.last10MinutesUpTo)) }
         item { SignalChart(emptyList(), others = series.mapIndexed { i, s -> s to COLORS[i] }) }
         devices.forEach { d ->
             item(key = d.id) {

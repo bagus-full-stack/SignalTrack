@@ -309,11 +309,20 @@ async function appleClientSecret(d: Deps): Promise<string> {
   );
 }
 
-/** Échange le code d'autorisation Apple contre un refresh token, conservé chiffré (TN3194). */
+/**
+ * Jeton à révoquer à la suppression du compte, conservé chiffré : code d'autorisation Apple échangé
+ * contre un refresh token (TN3194), ou jeton Google transmis tel quel (F-ACC-10).
+ */
 export async function appleToken(req: Request, d: Deps): Promise<Response> {
   const user = await requireUser(req, d.store);
-  if (!d.config.apple || !d.config.tokenEncryptionKey) throw new HttpError(503, "not_configured", "Sign in with Apple non configuré");
   const body = await readJson(req);
+  if (body.provider === "google") {
+    if (!d.config.tokenEncryptionKey) throw new HttpError(503, "not_configured", "Chiffrement des jetons non configuré");
+    const google = v.string(body, "token", { min: 10, max: 4000 })!;
+    await d.store.saveProviderToken(user.id, "google", await encryptSecret(google, d.config.tokenEncryptionKey));
+    return noContent();
+  }
+  if (!d.config.apple || !d.config.tokenEncryptionKey) throw new HttpError(503, "not_configured", "Sign in with Apple non configuré");
   const code = v.string(body, "authorization_code", { min: 10, max: 2000 })!;
   const res = await d.fetch("https://appleid.apple.com/auth/token", {
     method: "POST",

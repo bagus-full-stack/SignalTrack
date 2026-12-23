@@ -59,7 +59,13 @@ final class LocalNotifier: NSObject, Notifier {
         content.body = notification.body
         content.sound = .default
         content.interruptionLevel = notification.kind == .lost || notification.kind == .unknownDevice ? .timeSensitive : .active
-        if let id = notification.deviceId { content.userInfo = ["device_id": id] }
+        var info: [String: String] = [:]
+        if let id = notification.deviceId { info["device_id"] = id }
+        if let key = notification.actionKey {
+            info["action_key"] = key
+            content.categoryIdentifier = notification.kind == .unknownDevice ? "TRACKER" : "ALERT"
+        }
+        content.userInfo = info
         let request = UNNotificationRequest(identifier: notification.deviceId ?? notification.kind.name, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request)
     }
@@ -142,6 +148,13 @@ final class WidgetService: NSObject, WidgetBridge {
         let defaults = UserDefaults(suiteName: "group.dev.assami.signaltrack")
         defaults?.set(try? JSONSerialization.data(withJSONObject: items), forKey: "snapshot")
         defaults?.set(Date().timeIntervalSince1970, forKey: "updated")
+        // F-WGT-03 : appui long sur l'icône, un raccourci par appareil suivi vers son radar.
+        let shortcuts = snapshot.items.prefix(4).map { i in
+            UIApplicationShortcutItem(type: "radar", localizedTitle: i.label, localizedSubtitle: nil,
+                                      icon: UIApplicationShortcutIcon(systemImageName: "dot.radiowaves.left.and.right"),
+                                      userInfo: ["id": i.deviceId as NSString])
+        }
+        DispatchQueue.main.async { UIApplication.shared.shortcutItems = Array(shortcuts) }
         if Date().timeIntervalSince(last) > 30 {
             last = Date()
             WidgetCenter.shared.reloadAllTimelines()

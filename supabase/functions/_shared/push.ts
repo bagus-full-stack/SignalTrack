@@ -56,6 +56,8 @@ export class ApnsClient {
         aps: {
           alert: { title: message.title, body: message.body },
           sound: "default",
+          // Bouton « Vu » sur iPhone (F-SEN-10).
+          category: "ALERT",
           "interruption-level": "time-sensitive",
           // Permet à l'extension de service de confirmer la réception (F-SEN-12).
           "mutable-content": 1,

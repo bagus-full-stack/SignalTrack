@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.ui.screens
 
+import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.ui.components.signalText
 import dev.assami.signaltrack.ui.components.SliderRow
 import androidx.compose.runtime.mutableFloatStateOf
@@ -79,35 +80,34 @@ fun DevicesScreen() {
     }
 
     Box(Modifier.fillMaxSize()) {
-        Screen(tr("Mes appareils", "My devices")) {
-            if (status.demo) item { Banner(tr("Mode démo : signaux simulés.", "Demo mode: simulated signals."), actionLabel = tr("Quitter", "Exit")) { act { graph.setDemo(false) } } }
+        Screen(tr(UiStrings.myDevices)) {
+            if (status.demo) item { Banner(tr(UiStrings.demoModeSimulatedSignals), actionLabel = tr(UiStrings.exit)) { act { graph.setDemo(false) } } }
             if (!perms.bluetooth && !status.demo) item {
-                Banner(tr("Le Bluetooth n'est pas autorisé : impossible de détecter vos appareils.", "Bluetooth is not allowed: devices cannot be detected."),
-                    BannerTone.WARNING, tr("Autoriser", "Allow")) { platform.request(PermissionKind.BLUETOOTH) }
+                Banner(tr(UiStrings.bluetoothIsNotAllowedDevices),
+                    BannerTone.WARNING, tr(UiStrings.allow)) { platform.request(PermissionKind.BLUETOOTH) }
             } else if (state.radio == RadioState.OFF) item {
-                Banner(tr("Le Bluetooth est désactivé. Activez-le dans les réglages rapides.", "Bluetooth is off. Turn it on in quick settings."), BannerTone.WARNING)
+                Banner(tr(UiStrings.bluetoothIsOffTurnIt), BannerTone.WARNING)
             }
-            status.updateAvailable?.let { v -> item { Banner(tr("La version $v est disponible.", "Version $v is available.")) } }
+            status.updateAvailable?.let { v -> item { Banner(tr(UiStrings.versionIsAvailable(v))) } }
 
             if (state.tracked.isEmpty()) item {
                 EmptyState(
                     Icons.Outlined.BluetoothSearching,
-                    tr("Aucun appareil suivi", "No tracked device"),
-                    tr("Ajoutez vos écouteurs, votre montre ou une balise pour savoir où ils sont et être prévenu en cas d'oubli.",
-                        "Add your earbuds, watch or tag to know where they are and be warned if you leave them."),
+                    tr(UiStrings.noTrackedDevice),
+                    tr(UiStrings.addYourEarbudsWatchOr),
                 ) {
-                    PrimaryAction(tr("Ajouter un appareil", "Add a device")) { nav.go(Route.Scan) }
-                    if (!status.demo) TextButton(onClick = { act { graph.setDemo(true) } }) { Text(tr("Essayer le mode démo", "Try demo mode")) }
+                    PrimaryAction(tr(UiStrings.addADevice)) { nav.go(Route.Scan) }
+                    if (!status.demo) TextButton(onClick = { act { graph.setDemo(true) } }) { Text(tr(UiStrings.tryDemoMode)) }
                 }
             } else {
-                if (state.tracked.size > 1) item { TextButton(onClick = { nav.go(Route.Overlay) }) { Text(tr("Comparer les courbes", "Compare curves")) } }
+                if (state.tracked.size > 1) item { TextButton(onClick = { nav.go(Route.Overlay) }) { Text(tr(UiStrings.compareCurves)) } }
             items(state.tracked, key = { it.record.id }) { d -> TrackedCard(d, now) { nav.go(Route.Device(d.record.id)) } }
             }
         }
         if (state.tracked.isNotEmpty()) ExtendedFloatingActionButton(
             onClick = { nav.go(Route.Scan) },
             icon = { Icon(Icons.Filled.Add, null) },
-            text = { Text(tr("Ajouter", "Add")) },
+            text = { Text(tr(UiStrings.add)) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         )
     }
@@ -127,7 +127,7 @@ private fun TrackedCard(d: LiveDevice, now: Long, onClick: () -> Unit) {
                 Text(d.record.displayName, style = MaterialTheme.typography.titleMedium)
                 Text(
                     if (d.inRange) proximityLabel(d.proximity) + (d.smoothedRssi?.let { " · " + signalText(it) } ?: "")
-                    else tr("Vu ", "Seen ") + rel(d.lastSeenMs, now),
+                    else tr(UiStrings.seen) + rel(d.lastSeenMs, now),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -152,12 +152,12 @@ fun ScanScreen() {
 
     DisposableEffect(Unit) { graph.startScan(); onDispose { } }
 
-    Screen(tr("Ajouter un appareil", "Add a device"), back = true, actions = {
-        androidx.compose.material3.IconButton(onClick = { showFilters = !showFilters }) { Icon(Icons.Outlined.FilterList, tr("Filtres", "Filters")) }
+    Screen(tr(UiStrings.addADevice), back = true, actions = {
+        androidx.compose.material3.IconButton(onClick = { showFilters = !showFilters }) { Icon(Icons.Outlined.FilterList, tr(UiStrings.filters)) }
     }) {
         item {
             Text(
-                tr("Approchez l'appareil du téléphone : il remonte en tête de liste.", "Bring the device close to the phone: it moves to the top."),
+                tr(UiStrings.bringTheDeviceCloseTo),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -165,7 +165,7 @@ fun ScanScreen() {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it; graph.setScanFilter(state.filter.copy(nameQuery = it), state.order) },
-                label = { Text(tr("Rechercher par nom", "Search by name")) },
+                label = { Text(tr(UiStrings.searchByName)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -173,17 +173,17 @@ fun ScanScreen() {
         if (showFilters) item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 ChoiceChips(
-                    listOf(SortOrder.SIGNAL.name to tr("Signal", "Signal"), SortOrder.NAME.name to tr("Nom", "Name"), SortOrder.RECENT.name to tr("Récents", "Recent")),
+                    listOf(SortOrder.SIGNAL.name to tr(UiStrings.signal), SortOrder.NAME.name to tr(UiStrings.name), SortOrder.RECENT.name to tr(UiStrings.recent)),
                     state.order.name,
                 ) { graph.setScanFilter(state.filter, SortOrder.valueOf(it)) }
-                SwitchRow(tr("Masquer les appareils sans nom", "Hide unnamed devices"), checked = state.filter.hideUnnamed) {
+                SwitchRow(tr(UiStrings.hideUnnamedDevices), checked = state.filter.hideUnnamed) {
                     graph.setScanFilter(state.filter.copy(hideUnnamed = it), state.order)
                 }
-                SwitchRow(tr("Seulement à portée", "In range only"), checked = state.filter.onlyInRange) {
+                SwitchRow(tr(UiStrings.inRangeOnly), checked = state.filter.onlyInRange) {
                     graph.setScanFilter(state.filter.copy(onlyInRange = it), state.order)
                 }
                 var minRssi by remember(state.filter.minRssi) { mutableFloatStateOf((state.filter.minRssi ?: -100).toFloat()) }
-                SliderRow(tr("Signal minimal", "Minimum signal"), if (minRssi <= -100f) tr("aucun", "none") else "${minRssi.toInt()} dBm", minRssi, -100f..-40f,
+                SliderRow(tr(UiStrings.minimumSignal), if (minRssi <= -100f) tr(UiStrings.none) else "${minRssi.toInt()} dBm", minRssi, -100f..-40f,
                     onChange = { minRssi = it.toInt().toFloat() },
                     onDone = { graph.setScanFilter(state.filter.copy(minRssi = minRssi.toInt().takeIf { it > -100 }), state.order) })
                 OutlinedTextField(uuid, { v ->
@@ -191,13 +191,13 @@ fun ScanScreen() {
                     // Services Bluetooth courants : 4 chiffres hexadécimaux, ex. 180F (batterie).
                     val full = uuid.takeIf { it.length == 4 }?.let { "0000${it.lowercase()}-0000-1000-8000-00805f9b34fb" }
                     graph.setScanFilter(state.filter.copy(serviceUuid = full), state.order)
-                }, label = { Text(tr("Service (UUID court, ex. 180F)", "Service (short UUID, e.g. 180F)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                TextButton(onClick = { query = ""; uuid = ""; graph.setScanFilter(DeviceFilter(), SortOrder.SIGNAL) }) { Text(tr("Réinitialiser", "Reset")) }
+                }, label = { Text(tr(UiStrings.serviceShortUuidEG)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                TextButton(onClick = { query = ""; uuid = ""; graph.setScanFilter(DeviceFilter(), SortOrder.SIGNAL) }) { Text(tr(UiStrings.reset)) }
             }
         }
         if (state.nearby.isEmpty()) item {
-            EmptyState(Icons.Outlined.Sensors, tr("Recherche en cours…", "Searching…"),
-                tr("Vérifiez que l'appareil est allumé et en mode visible (appairage).", "Make sure the device is on and discoverable (pairing mode)."))
+            EmptyState(Icons.Outlined.Sensors, tr(UiStrings.searching),
+                tr(UiStrings.makeSureTheDeviceIs))
         }
         items(state.nearby, key = { it.platformId }) { d ->
             val already = d.platformId in trackedIds
@@ -206,12 +206,12 @@ fun ScanScreen() {
                     ProximityDot(d.proximity)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(d.name ?: tr("Appareil sans nom", "Unnamed device"), style = MaterialTheme.typography.titleMedium)
+                        Text(d.name ?: tr(UiStrings.unnamedDevice), style = MaterialTheme.typography.titleMedium)
                         Text("${proximityLabel(d.proximity)} · ${signalText(d.smoothedRssi)}", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (already) Text(tr("Suivi", "Tracked"), color = MaterialTheme.colorScheme.secondary)
-                    else TextButton(onClick = { naming = d }) { Text(tr("Suivre", "Track")) }
+                    if (already) Text(tr(UiStrings.tracked), color = MaterialTheme.colorScheme.secondary)
+                    else TextButton(onClick = { naming = d }) { Text(tr(UiStrings.track)) }
                 }
             }
         }
@@ -221,17 +221,17 @@ fun ScanScreen() {
         var name by remember(d.platformId) { mutableStateOf(d.name ?: "") }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { naming = null },
-            title = { Text(tr("Nommer l'appareil", "Name the device")) },
+            title = { Text(tr(UiStrings.nameTheDevice)) },
             text = {
-                OutlinedTextField(name, { name = it.take(60) }, label = { Text(tr("Nom (ex. Clés de la maison)", "Name (e.g. House keys)")) }, singleLine = true)
+                OutlinedTextField(name, { name = it.take(60) }, label = { Text(tr(UiStrings.nameEGHouseKeys)) }, singleLine = true)
             },
             confirmButton = {
                 TextButton(onClick = {
                     naming = null
                     act { val r = graph.tracking.track(d, name); nav.back(); nav.go(Route.Device(r.id)) }
-                }) { Text(tr("Suivre", "Track")) }
+                }) { Text(tr(UiStrings.track)) }
             },
-            dismissButton = { TextButton(onClick = { naming = null }) { Text(tr("Annuler", "Cancel")) } },
+            dismissButton = { TextButton(onClick = { naming = null }) { Text(tr(UiStrings.cancel)) } },
         )
     }
 }

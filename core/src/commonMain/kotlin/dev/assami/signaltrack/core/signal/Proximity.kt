@@ -1,5 +1,7 @@
 package dev.assami.signaltrack.core.signal
 
+import dev.assami.signaltrack.core.CoreStrings
+import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.core.model.ProximityLevel
 
 /**
@@ -53,7 +55,7 @@ class ProximityClassifier(var thresholds: ProximityThresholds = ProximityThresho
          * Exige au moins 10 mesures pour être fiable.
          */
         fun calibrate(samples: List<Int>, base: ProximityThresholds = ProximityThresholds()): ProximityThresholds {
-            require(samples.size >= 10) { "Au moins 10 mesures sont nécessaires pour calibrer" }
+            require(samples.size >= 10) { L10n.t(CoreStrings.calibrationNeedsSamples) }
             val sorted = samples.sorted()
             val median = if (sorted.size % 2 == 1) sorted[sorted.size / 2]
             else (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2

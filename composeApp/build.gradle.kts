@@ -50,6 +50,8 @@ kotlin {
             implementation(libs.firebase.messaging)
             implementation(libs.androidx.credentials)
             implementation(libs.androidx.credentials.play)
+            implementation(libs.play.services.auth)
+            implementation(libs.kotlinx.coroutines.play)
             implementation(libs.googleid)
         }
         commonTest.dependencies { implementation(kotlin("test")) }

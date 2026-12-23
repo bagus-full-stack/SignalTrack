@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.android
 
+import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.core.L10n
 import android.app.Notification
 import android.app.PendingIntent
@@ -55,7 +56,7 @@ class TrackingService : LifecycleService() {
                 .setContentText(context.getString(R.string.service_text))
                 .setOngoing(true)
                 .setContentIntent(open)
-                .addAction(0, L10n.t("Arrêter", "Stop"), PendingIntent.getService(context, 1,
+                .addAction(0, L10n.t(UiStrings.stop), PendingIntent.getService(context, 1,
                     Intent(context, TrackingService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE))
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
                 .build()

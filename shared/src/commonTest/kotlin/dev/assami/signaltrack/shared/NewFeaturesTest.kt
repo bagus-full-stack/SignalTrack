@@ -1,5 +1,7 @@
 package dev.assami.signaltrack.shared
 
+import dev.assami.signaltrack.shared.model.qualityThresholds
+import dev.assami.signaltrack.shared.model.UserSettings
 import dev.assami.signaltrack.core.line.NetworkType
 import dev.assami.signaltrack.core.line.ProbeResult
 import dev.assami.signaltrack.core.presence.PresenceEvent
@@ -79,5 +81,14 @@ class NewFeaturesTest {
             api.events.size > before
         }
         assertEquals(1, kept)
+    }
+}
+
+class QualitySettingsTest {
+    @Test
+    fun reglagesDeQualiteAppliques() {
+        val t = UserSettings(qualityGoodLatencyMs = 100, qualityGoodRssi = -50).qualityThresholds()
+        assertEquals(100.0, t.goodLatencyMs)
+        assertEquals(-50, t.goodRssi)
     }
 }

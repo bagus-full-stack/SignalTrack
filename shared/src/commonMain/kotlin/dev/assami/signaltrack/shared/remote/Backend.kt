@@ -44,6 +44,9 @@ interface ServerApi {
     suspend fun appleToken(authorizationCode: String)
     suspend fun deleteAccount()
 
+    /** Jeton Google à révoquer à la suppression du compte (F-ACC-10). */
+    suspend fun googleToken(token: String)
+
     /** F-DAT-04 : efface toutes les données du compte sur le serveur, sans supprimer le compte. */
     suspend fun eraseData()
 

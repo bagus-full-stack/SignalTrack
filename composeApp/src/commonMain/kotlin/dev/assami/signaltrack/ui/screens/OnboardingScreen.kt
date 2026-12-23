@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.ui.screens
 
+import dev.assami.signaltrack.ui.i18n.UiStrings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -78,57 +79,55 @@ fun OnboardingScreen() {
             when (step) {
                 0 -> {
                     ProximityRings(ProximityLevel.CLOSE, size = 200)
-                    Text(tr("Retrouvez vos objets Bluetooth", "Find your Bluetooth things"), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                    Text(tr(UiStrings.findYourBluetoothThings), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
                     Text(
-                        tr("Écouteurs, montre, balise, clés connectées : voyez s'ils sont tout près, proches ou loin, et soyez prévenu si vous les oubliez.",
-                            "Earbuds, watch, tag, smart keys: see whether they are very close, nearby or far, and get warned if you leave them behind."),
+                        tr(UiStrings.earbudsWatchTagSmartKeys),
                         textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Feature(Icons.Outlined.TrackChanges, tr("Mode « chaud / froid » pour chercher un objet", "Hot / cold mode to find an item"))
-                    Feature(Icons.Outlined.Wifi, tr("Diagnostic Wi-Fi et surveillance de la connexion", "Wi-Fi diagnosis and connection monitoring"))
-                    Feature(Icons.Outlined.NotificationsActive, tr("Alertes d'oubli, même via un autre téléphone", "Left-behind alerts, even through another phone"))
+                    Feature(Icons.Outlined.TrackChanges, tr(UiStrings.hotColdModeToFind))
+                    Feature(Icons.Outlined.Wifi, tr(UiStrings.wiFiDiagnosisAndConnection))
+                    Feature(Icons.Outlined.NotificationsActive, tr(UiStrings.leftBehindAlertsEvenThrough))
                 }
                 1 -> {
                     Icon(Icons.Outlined.Shield, null, Modifier.size(96.dp), tint = MaterialTheme.colorScheme.primary)
-                    Text(tr("Vos données restent à vous", "Your data stays yours"), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-                    Feature(Icons.Filled.CheckCircle, tr("Fonctionne sans compte : tout reste sur ce téléphone.", "Works without an account: everything stays on this phone."))
-                    Feature(Icons.Filled.CheckCircle, tr("Les adresses Bluetooth et mesures brutes ne quittent jamais le téléphone.", "Bluetooth addresses and raw readings never leave the phone."))
-                    Feature(Icons.Filled.CheckCircle, tr("Base locale chiffrée, aucune publicité, aucun traceur.", "Encrypted local database, no ads, no trackers."))
-                    Feature(Icons.Filled.CheckCircle, tr("Compte facultatif pour synchroniser plusieurs téléphones.", "Optional account to sync several phones."))
+                    Text(tr(UiStrings.yourDataStaysYours), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                    Feature(Icons.Filled.CheckCircle, tr(UiStrings.worksWithoutAnAccountEverything))
+                    Feature(Icons.Filled.CheckCircle, tr(UiStrings.bluetoothAddressesAndRawReadings))
+                    Feature(Icons.Filled.CheckCircle, tr(UiStrings.encryptedLocalDatabaseNoAds))
+                    Feature(Icons.Filled.CheckCircle, tr(UiStrings.optionalAccountToSyncSeveral))
                 }
                 else -> {
-                    Text(tr("Deux autorisations suffisent", "Two permissions are enough"), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                    Text(tr(UiStrings.twoPermissionsAreEnough), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
                     PermissionCard(
                         Icons.Outlined.Bluetooth,
-                        tr("Bluetooth", "Bluetooth"),
-                        tr("Pour détecter les appareils autour de vous. Aucune connexion n'est ouverte.", "To detect devices around you. No connection is opened."),
+                        tr(UiStrings.bluetooth),
+                        tr(UiStrings.toDetectDevicesAroundYou),
                         perms.bluetooth,
                     ) { platform.request(PermissionKind.BLUETOOTH) }
                     PermissionCard(
                         Icons.Outlined.NotificationsActive,
-                        tr("Notifications", "Notifications"),
-                        tr("Pour vous prévenir quand un objet s'éloigne ou que la connexion tombe.", "To warn you when an item moves away or the connection drops."),
+                        tr(UiStrings.notifications),
+                        tr(UiStrings.toWarnYouWhenAn),
                         perms.notifications,
                     ) { platform.request(PermissionKind.NOTIFICATIONS) }
                     PermissionCard(
                         Icons.Outlined.Wifi,
-                        tr("Détails Wi-Fi (facultatif)", "Wi-Fi details (optional)"),
-                        if (platform.isIos) tr("Pour afficher le nom du réseau. iOS ne donne pas la force du signal Wi-Fi aux applications.",
-                            "To show the network name. iOS does not give apps the Wi-Fi signal strength.")
-                        else tr("Pour afficher le nom du réseau et les réseaux voisins.", "To show the network name and nearby networks."),
+                        tr(UiStrings.wiFiDetailsOptional),
+                        if (platform.isIos) tr(UiStrings.toShowTheNetworkName)
+                        else tr(UiStrings.toShowTheNetworkName2),
                         perms.wifiDetails,
                     ) { platform.request(PermissionKind.WIFI_DETAILS) }
                 }
             }
         }
         if (step < 2) {
-            PrimaryAction(tr("Continuer", "Continue")) { step++ }
+            PrimaryAction(tr(UiStrings.label_continue)) { step++ }
         } else {
-            PrimaryAction(tr("Commencer", "Get started")) { act { graph.completeOnboarding() } }
+            PrimaryAction(tr(UiStrings.getStarted)) { act { graph.completeOnboarding() } }
         }
         Spacer(Modifier.height(8.dp))
         TextButton(onClick = { act { graph.setDemo(true); graph.completeOnboarding() } }, modifier = Modifier.fillMaxWidth()) {
-            Text(tr("Essayer sans appareil (mode démo)", "Try without a device (demo mode)"))
+            Text(tr(UiStrings.tryWithoutADeviceDemo))
         }
     }
 }
@@ -153,8 +152,8 @@ private fun PermissionCard(icon: ImageVector, title: String, body: String, grant
                 Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.width(8.dp))
-            if (granted) Icon(Icons.Filled.CheckCircle, tr("Autorisé", "Granted"), tint = MaterialTheme.colorScheme.secondary)
-            else OutlinedButton(onClick = onRequest) { Text(tr("Autoriser", "Allow")) }
+            if (granted) Icon(Icons.Filled.CheckCircle, tr(UiStrings.granted), tint = MaterialTheme.colorScheme.secondary)
+            else OutlinedButton(onClick = onRequest) { Text(tr(UiStrings.allow)) }
         }
     }
     Box {}

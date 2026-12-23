@@ -1,5 +1,13 @@
 package dev.assami.signaltrack.android
 
+import dev.assami.signaltrack.ui.i18n.UiStrings
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.CompletableDeferred
+import com.google.android.gms.common.api.Scope
+import com.google.android.gms.common.Scopes
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import androidx.activity.result.IntentSenderRequest
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.content.pm.ShortcutInfoCompat
@@ -185,9 +193,31 @@ class MainActivity : ComponentActivity(), PlatformUi {
             } catch (_: GetCredentialCancellationException) {
                 // L'utilisateur a fermé la fenêtre : rien à signaler.
             } catch (e: Exception) {
-                onError(e.message ?: t("Connexion Google impossible", "Google sign-in failed"))
+                onError(e.message ?: t(UiStrings.googleSignInFailed))
             }
         }
         return true
+    }
+
+    private var googleConsent: CompletableDeferred<Intent?>? = null
+    private val googleConsentLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        googleConsent?.complete(it.data)
+    }
+
+    /** Sans jeton (refus, pas de services Google), la suppression continue : l'écran indique la révocation manuelle. */
+    override suspend fun prepareAccountDeletion() {
+        val auth = graph.auth ?: return
+        val account = (auth.state.value as? AuthState.SignedIn)?.account ?: return
+        if ("google" !in account.providers) return
+        runCatching {
+            val client = Identity.getAuthorizationClient(this)
+            var result = client.authorize(AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(Scopes.EMAIL))).build()).await()
+            result.pendingIntent?.takeIf { result.hasResolution() }?.let { intent ->
+                val answer = CompletableDeferred<Intent?>().also { googleConsent = it }
+                googleConsentLauncher.launch(IntentSenderRequest.Builder(intent.intentSender).build())
+                result = client.getAuthorizationResultFromIntent(answer.await())
+            }
+            result.accessToken?.let { auth.storeGoogleToken(it) }
+        }
     }
 }

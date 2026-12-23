@@ -1,5 +1,7 @@
 package dev.assami.signaltrack.shared.engine
 
+import dev.assami.signaltrack.shared.SharedStrings
+import dev.assami.signaltrack.shared.model.qualityThresholds
 import dev.assami.signaltrack.core.line.conclude
 import kotlinx.coroutines.delay
 import dev.assami.signaltrack.core.line.EpisodeConfig
@@ -55,7 +57,6 @@ class LineMonitorService(
     private val appDeviceId: suspend () -> String,
     private val primaryTarget: () -> ProbeTarget,
     private val onLineEvent: suspend (outage: Boolean, atMs: Long) -> Unit = { _, _ -> },
-    private val thresholds: QualityThresholds = QualityThresholds(),
 ) {
     private val _state = MutableStateFlow(LineState())
     val state: StateFlow<LineState> = _state.asStateFlow()
@@ -93,7 +94,7 @@ class LineMonitorService(
             )
             repo.store.insertProbe(record)
             updateEpisodes(now)
-            _state.value = _state.value.copy(lastProbe = record, lastQuality = thresholds.classify(result, rssi))
+            _state.value = _state.value.copy(lastProbe = record, lastQuality = repo.store.settings().qualityThresholds().classify(result, rssi))
             return record
         } finally {
             _state.value = _state.value.copy(running = false)
@@ -165,12 +166,12 @@ class LineMonitorService(
         if (openOutage != null && alerted == null && nowMs - openOutage.startMs >= delayMs) {
             repo.store.putMeta(META_ALERTED_OUTAGE, openOutage.startMs.toString())
             repo.log(JournalType.LINE_OUTAGE, null, openOutage.startMs, mapOf("cause" to openOutage.cause.name.lowercase()))
-            notify(NotificationKind.LINE_OUTAGE, t("Connexion coupée", "Connection lost"), t("La connexion ne répond plus depuis ${fmtTime(openOutage.startMs, nowMs)}.", "The connection has not responded for ${fmtTime(openOutage.startMs, nowMs)}."), nowMs)
+            notify(NotificationKind.LINE_OUTAGE, t(SharedStrings.connectionLost), t(SharedStrings.theConnectionHasNotResponded(fmtTime(openOutage.startMs, nowMs))), nowMs)
             onLineEvent(true, openOutage.startMs)
         } else if (openOutage == null && alerted != null) {
             repo.store.putMeta(META_ALERTED_OUTAGE, null)
             repo.log(JournalType.LINE_RESTORED, null, nowMs, mapOf("down_s" to ((nowMs - alerted.toLong()) / 1000).toString()))
-            notify(NotificationKind.LINE_RESTORED, t("Connexion rétablie", "Connection restored"), t("La connexion fonctionne de nouveau.", "The connection works again."), nowMs)
+            notify(NotificationKind.LINE_RESTORED, t(SharedStrings.connectionRestored), t(SharedStrings.theConnectionWorksAgain), nowMs)
             onLineEvent(false, nowMs)
         }
         _state.value = _state.value.copy(openOutageSinceMs = openOutage?.startMs, enabled = settings.lineMonitoring)

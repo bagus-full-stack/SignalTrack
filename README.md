@@ -18,11 +18,24 @@ ligne, widgets Android et iOS, mode démo, FR / EN.
 - iOS : la partie Kotlin compile, le Swift (`iosApp/`) reste à compiler sur Mac avec Xcode. La cible
   est iOS 17 (le cahier des charges demande iOS 15 ; le widget utilise des API iOS 17).
 - Les migrations `20261223*` (historique des détections, accusé d'alerte) n'ont pas été exécutées.
-- Accès Google : la suppression du compte ne révoque pas le jeton Google, l'application indique la
-  page où retirer l'accès. La révocation Apple est automatique.
-- Raccourcis d'accès direct au radar : Android seulement.
-- Accusé « Vu » depuis la notification : Android seulement.
+- Révocation Google : le jeton est confié au serveur (Android à la suppression, navigateur à la
+  connexion). Non testée avec de vrais comptes ; sans jeton, l'écran indique la révocation manuelle.
+- Actions « Vu » / « C'est à moi » / « Ignorer » et raccourcis radar iOS : écrits en Swift, non compilés.
+- Couverture de tests : 72,4 % de lignes pour 80 % requis, `koverVerify` échoue.
 - Sections 6, 7 et 12 à 19 du cahier des charges : non auditées.
+
+## Qualité de connexion (F-NET-03)
+
+| Niveau | Latence médiane | Perte | RSSI (Android) |
+| --- | --- | --- | --- |
+| Bon (tous les critères) | ≤ 60 ms | ≤ 1 % | ≥ -65 dBm |
+| Mauvais (un seul suffit) | > 200 ms | > 5 % | < -80 dBm |
+
+Entre les deux : moyen. Les six seuils sont réglables dans Réglages, « Qualité de connexion ».
+
+## Textes (F-UX-05)
+
+Les textes français et anglais sont dans les catalogues `Strings.kt` des modules `core`, `shared` et `composeApp`.
 
 ## Structure
 

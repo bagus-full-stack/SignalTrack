@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.ui.screens
 
+import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.core.tracking.ObservationStatus
 import dev.assami.signaltrack.shared.engine.ExportFormat
 import dev.assami.signaltrack.core.signal.downsample
@@ -90,53 +91,53 @@ fun ActivityScreen() {
         }
     }
 
-    Screen(tr("Activité", "Activity")) {
+    Screen(tr(UiStrings.activity)) {
         items(suspicious, key = { it.observation.fingerprint }) { s ->
-            SectionCard(tr("Appareil inconnu à proximité", "Unknown device nearby")) {
-                Text(tr("Un appareil Bluetooth${s.name?.let { " « $it »" } ?: ""} semble vous suivre depuis ${(s.observation.lastSeenMs - s.observation.firstSeenMs) / 60_000} min, à travers plusieurs lieux.",
-                    "A Bluetooth device${s.name?.let { " \"$it\"" } ?: ""} seems to have followed you for ${(s.observation.lastSeenMs - s.observation.firstSeenMs) / 60_000} min, across several places."))
-                Text(tr("Si vous ne le reconnaissez pas, cherchez-le dans vos affaires ou votre véhicule. En cas de danger, contactez le 17 (ou le 112).",
-                    "If you don't recognise it, look for it in your belongings or vehicle. If you feel in danger, call emergency services (112)."),
+            SectionCard(tr(UiStrings.unknownDeviceNearby)) {
+                Text(tr(UiStrings.aBluetoothDeviceSeemsTo(s.name?.let { tr(UiStrings.quotedName(it)) } ?: "", (s.observation.lastSeenMs - s.observation.firstSeenMs) / 60_000, s.name?.let { tr(UiStrings.quotedName(it)) } ?: "")))
+                Text(tr(UiStrings.ifYouDonTRecognise),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr(UiStrings.limitsADeviceThatChanges),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row {
-                    TextButton(onClick = { act { graph.unknown.markKnown(s.observation.fingerprint) } }) { Text(tr("C'est à moi", "It's mine")) }
-                    TextButton(onClick = { act { graph.unknown.ignore(s.observation.fingerprint) } }) { Text(tr("Ignorer", "Ignore")) }
+                    TextButton(onClick = { act { graph.unknown.markKnown(s.observation.fingerprint) } }) { Text(tr(UiStrings.itSMine)) }
+                    TextButton(onClick = { act { graph.unknown.ignore(s.observation.fingerprint) } }) { Text(tr(UiStrings.ignore)) }
                 }
             }
         }
         if (listed.isNotEmpty()) item {
-            TextButton(onClick = { showListed = !showListed }) { Text(tr("Appareils connus ou ignorés (${listed.size})", "Known or ignored devices (${listed.size})")) }
+            TextButton(onClick = { showListed = !showListed }) { Text(tr(UiStrings.knownOrIgnoredDevices(listed.size))) }
         }
         if (showListed) items(listed, key = { "l-" + it.fingerprint }) { o ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(o.fingerprint.take(8) + " · " + (if (o.status == ObservationStatus.KNOWN) tr("connu", "known") else tr("ignoré", "ignored")) +
+                Text(o.fingerprint.take(8) + " · " + (if (o.status == ObservationStatus.KNOWN) tr(UiStrings.known) else tr(UiStrings.ignored)) +
                     " · " + rel(o.lastSeenMs, now), Modifier.weight(1f))
-                TextButton(onClick = { act { graph.unknown.forget(o.fingerprint) } }) { Text(tr("Retirer", "Remove")) }
+                TextButton(onClick = { act { graph.unknown.forget(o.fingerprint) } }) { Text(tr(UiStrings.remove)) }
             }
         }
         item {
             ChoiceChips(
                 listOf(
-                    JournalFilter.ALL.name to tr("Tout", "All"),
-                    JournalFilter.DEVICES.name to tr("Appareils", "Devices"),
-                    JournalFilter.CONNECTION.name to tr("Connexion", "Connection"),
-                    JournalFilter.SENTINELS.name to tr("Sentinelles", "Sentinels"),
+                    JournalFilter.ALL.name to tr(UiStrings.all),
+                    JournalFilter.DEVICES.name to tr(UiStrings.devices),
+                    JournalFilter.CONNECTION.name to tr(UiStrings.connection),
+                    JournalFilter.SENTINELS.name to tr(UiStrings.sentinels),
                 ),
                 filter.name,
             ) { filter = JournalFilter.valueOf(it) }
-            ChoiceChips(listOf("0" to tr("Toute la période", "All time"), "1" to "24 h", "7" to tr("7 jours", "7 days"), "30" to tr("30 jours", "30 days")), days.toString()) { days = it.toInt() }
-            if (devices.size > 1) ChoiceChips(listOf("" to tr("Tous les appareils", "All devices")) + devices.map { it.id to it.displayName }, deviceFilter) { deviceFilter = it }
+            ChoiceChips(listOf("0" to tr(UiStrings.allTime), "1" to "24 h", "7" to tr(UiStrings.s7days), "30" to tr(UiStrings.s30days)), days.toString()) { days = it.toInt() }
+            if (devices.size > 1) ChoiceChips(listOf("" to tr(UiStrings.allDevices)) + devices.map { it.id to it.displayName }, deviceFilter) { deviceFilter = it }
         }
         if (shown.isNotEmpty()) item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Exporter la sélection", "Export selection"), Modifier.weight(1f))
+                Text(tr(UiStrings.exportSelection), Modifier.weight(1f))
                 TextButton(onClick = { act { graph.export.shareJournal(shown, ExportFormat.CSV) } }) { Text("CSV") }
                 TextButton(onClick = { act { graph.export.shareJournal(shown, ExportFormat.JSON) } }) { Text("JSON") }
             }
         }
         if (shown.isEmpty()) item {
-            EmptyState(Icons.Outlined.History, tr("Rien à signaler", "Nothing to report"),
-                tr("Les pertes, retours, coupures et alertes apparaîtront ici.", "Losses, returns, outages and alerts will appear here."))
+            EmptyState(Icons.Outlined.History, tr(UiStrings.nothingToReport),
+                tr(UiStrings.lossesReturnsOutagesAndAlerts))
         }
         items(shown, key = { it.id }) { e ->
             JournalRow(e, e.deviceId?.let { names[it] }, now) { e.deviceId?.let { id -> if (id in names) nav.go(Route.Device(id)) } }
@@ -160,19 +161,19 @@ private fun JournalRow(e: JournalRecord, deviceName: String?, now: Long, onClick
 }
 
 private fun describe(e: JournalRecord, name: String?, lang: dev.assami.signaltrack.ui.i18n.Lang): Pair<ImageVector, String> {
-    fun t(fr: String, en: String) = dev.assami.signaltrack.ui.i18n.trIn(lang, fr, en)
-    val n = name ?: t("Un appareil", "A device")
+    fun t(m: dev.assami.signaltrack.core.Msg) = dev.assami.signaltrack.ui.i18n.trIn(lang, m)
+    val n = name ?: t(UiStrings.aDevice)
     return when (e.type) {
-        JournalType.LOST -> Icons.Outlined.LocationOff to t("$n est hors de portée", "$n is out of range")
-        JournalType.RECOVERED -> Icons.Outlined.LocationOn to (t("$n est de retour", "$n is back") +
+        JournalType.LOST -> Icons.Outlined.LocationOff to t(UiStrings.isOutOfRange(n))
+        JournalType.RECOVERED -> Icons.Outlined.LocationOn to (t(UiStrings.isBack(n)) +
             (e.detail["lost_for_s"]?.toLongOrNull()?.let { " (" + duration(lang, it * 1000) + ")" } ?: ""))
-        JournalType.THRESHOLD_CROSSED -> Icons.Outlined.SignalCellularAlt to t("$n s'éloigne (${e.detail["rssi"] ?: "?"} dBm)", "$n is moving away (${e.detail["rssi"] ?: "?"} dBm)")
-        JournalType.SENTINEL_OFFLINE -> Icons.Outlined.SensorsOff to t("Une sentinelle ne répond plus", "A sentinel stopped responding")
-        JournalType.LOW_BATTERY -> Icons.Outlined.BatteryAlert to t("Batterie faible : ${name ?: "sentinelle"} (${e.detail["battery"] ?: "?"} %)", "Low battery: ${name ?: "sentinel"} (${e.detail["battery"] ?: "?"} %)")
-        JournalType.WIFI_CHANGED -> Icons.Outlined.Wifi to t("Wi-Fi : ${e.detail["from"]} → ${e.detail["to"]}", "Wi-Fi: ${e.detail["from"]} → ${e.detail["to"]}")
-        JournalType.LINE_OUTAGE -> Icons.Outlined.CloudOff to t("Coupure de connexion", "Connection outage")
-        JournalType.LINE_RESTORED -> Icons.Outlined.CloudDone to t("Connexion rétablie", "Connection restored")
-        JournalType.UNKNOWN_DEVICE -> Icons.Outlined.PersonSearch to t("Appareil inconnu qui vous suit", "Unknown device following you")
+        JournalType.THRESHOLD_CROSSED -> Icons.Outlined.SignalCellularAlt to t(UiStrings.isMovingAwayDbm(n, e.detail["rssi"] ?: "?"))
+        JournalType.SENTINEL_OFFLINE -> Icons.Outlined.SensorsOff to t(UiStrings.aSentinelStoppedResponding)
+        JournalType.LOW_BATTERY -> Icons.Outlined.BatteryAlert to t(UiStrings.lowBattery(name ?: t(UiStrings.sentinelInSentence), e.detail["battery"] ?: "?", name ?: t(UiStrings.sentinelInSentence)))
+        JournalType.WIFI_CHANGED -> Icons.Outlined.Wifi to t(UiStrings.wiFi2(e.detail["from"], e.detail["to"]))
+        JournalType.LINE_OUTAGE -> Icons.Outlined.CloudOff to t(UiStrings.connectionOutage)
+        JournalType.LINE_RESTORED -> Icons.Outlined.CloudDone to t(UiStrings.connectionRestored)
+        JournalType.UNKNOWN_DEVICE -> Icons.Outlined.PersonSearch to t(UiStrings.unknownDeviceFollowingYou)
     }
 }
 
@@ -195,11 +196,11 @@ fun CompareScreen(deviceId: String) {
         }
         sessions = out.filter { it.size >= 10 }.reversed()
     }
-    Screen(tr("Comparer deux sessions", "Compare two sessions"), back = true) {
-        item { Text(tr("Choisissez deux sessions : la plus ancienne en A, la plus récente en B.", "Pick two sessions: the older as A, the newer as B."),
+    Screen(tr(UiStrings.compareTwoSessions), back = true) {
+        item { Text(tr(UiStrings.pickTwoSessionsTheOlder),
             color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (sessions.size < 2) item {
-            Banner(tr("Il faut au moins deux sessions de mesure sur les 7 derniers jours.", "At least two measurement sessions in the last 7 days are needed."), BannerTone.INFO)
+            Banner(tr(UiStrings.atLeastTwoMeasurementSessions), BannerTone.INFO)
         }
         items(sessions.indices.toList()) { i ->
             val s = sessions[i]
@@ -208,7 +209,7 @@ fun CompareScreen(deviceId: String) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("${clock(st.firstMs, off)} → ${clock(st.lastMs, off)} · ${duration(lang, st.lastMs - st.firstMs)}", fontWeight = FontWeight.Medium)
-                    Text("${st.mean.toInt()} dBm · ${st.samples} " + tr("mesures", "readings"), style = MaterialTheme.typography.bodySmall)
+                    Text("${st.mean.toInt()} dBm · ${st.samples} " + tr(UiStrings.readings), style = MaterialTheme.typography.bodySmall)
                     // Une note posée dans les 10 min autour de la session la décrit.
                     notes.filter { it.startedMs in st.firstMs - 600_000..st.lastMs + 600_000 }.forEach {
                         Text(it.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
@@ -221,14 +222,14 @@ fun CompareScreen(deviceId: String) {
         val ia = a; val ib = b
         if (ia != null && ib != null && ia != ib) item {
             val c = SessionComparison(SessionStats.of(sessions[ia])!!, SessionStats.of(sessions[ib])!!)
-            SectionCard(tr("Résultat", "Result")) {
+            SectionCard(tr(UiStrings.result)) {
                 SignalChart(
                     values = remember(sessions, ib) { downsample(sessions[ib].map { it.rssiSmoothed }, 300) },
                     compare = remember(sessions, ia) { downsample(sessions[ia].map { it.rssiSmoothed }, 300) },
                 )
-                Text(tr("Trait plein : B. Pointillés : A.", "Solid line: B. Dashed: A."), style = MaterialTheme.typography.bodySmall)
-                KeyValue(tr("Écart moyen", "Average difference"), "${(c.meanDeltaDb * 10).toInt() / 10.0} dB")
-                KeyValue(tr("Stabilité", "Stability"), "${(c.stabilityDeltaDb * 10).toInt() / 10.0} dB")
+                Text(tr(UiStrings.solidLineBDashedA), style = MaterialTheme.typography.bodySmall)
+                KeyValue(tr(UiStrings.averageDifference), "${(c.meanDeltaDb * 10).toInt() / 10.0} dB")
+                KeyValue(tr(UiStrings.stability), "${(c.stabilityDeltaDb * 10).toInt() / 10.0} dB")
                 Text(c.verdict(), style = MaterialTheme.typography.titleMedium)
             }
         }

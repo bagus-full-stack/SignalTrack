@@ -126,6 +126,7 @@ class FakeServer(private val clock: FakeClock) {
 }
 
 class FakeApi : ServerApi {
+    override suspend fun googleToken(token: String) {}
     val events = mutableListOf<List<String?>>()
     val acks = mutableListOf<String>()
     val heartbeats = mutableListOf<Int?>()

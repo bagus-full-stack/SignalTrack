@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.ui
 
+import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.ui.screens.HeatmapScreen
 import dev.assami.signaltrack.ui.screens.OverlayScreen
 import androidx.compose.animation.AnimatedContent
@@ -118,10 +119,10 @@ private fun MainScaffold(nav: Navigator, snackbar: SnackbarHostState) {
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (tab != null) NavigationBar {
-                TabItem(Tab.DEVICES, tab, Icons.Outlined.TrackChanges, tr("Appareils", "Devices")) { nav.tab(it) }
-                TabItem(Tab.WIFI, tab, Icons.Outlined.Wifi, tr("Wi-Fi", "Wi-Fi")) { nav.tab(it) }
-                TabItem(Tab.ACTIVITY, tab, Icons.Outlined.History, tr("Activité", "Activity")) { nav.tab(it) }
-                TabItem(Tab.SETTINGS, tab, Icons.Outlined.Settings, tr("Réglages", "Settings")) { nav.tab(it) }
+                TabItem(Tab.DEVICES, tab, Icons.Outlined.TrackChanges, tr(UiStrings.devices)) { nav.tab(it) }
+                TabItem(Tab.WIFI, tab, Icons.Outlined.Wifi, tr(UiStrings.wiFi)) { nav.tab(it) }
+                TabItem(Tab.ACTIVITY, tab, Icons.Outlined.History, tr(UiStrings.activity)) { nav.tab(it) }
+                TabItem(Tab.SETTINGS, tab, Icons.Outlined.Settings, tr(UiStrings.settings)) { nav.tab(it) }
             }
         },
     ) { padding ->
@@ -160,13 +161,12 @@ private fun UpdateRequiredDialog() {
     val platform = LocalPlatformUi.current
     AlertDialog(
         onDismissRequest = {},
-        title = { Text(tr("Mise à jour nécessaire", "Update required")) },
-        text = { Text(tr("Cette version n'est plus prise en charge. Installez la dernière version pour continuer à synchroniser vos appareils.",
-            "This version is no longer supported. Install the latest version to keep syncing your devices.")) },
+        title = { Text(tr(UiStrings.updateRequired)) },
+        text = { Text(tr(UiStrings.thisVersionIsNoLonger)) },
         confirmButton = {
             TextButton(onClick = {
                 platform.openUrl(if (platform.isIos) "itms-apps://apps.apple.com/app/id0" else "market://details?id=dev.assami.signaltrack")
-            }) { Text(tr("Mettre à jour", "Update")) }
+            }) { Text(tr(UiStrings.update)) }
         },
     )
 }

@@ -1,5 +1,7 @@
 package dev.assami.signaltrack.core.demo
 
+import dev.assami.signaltrack.core.CoreStrings
+import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.core.model.Advertisement
 import kotlin.math.PI
 import kotlin.math.sin
@@ -58,11 +60,11 @@ class DemoSignalGenerator(
     }
 
     companion object {
-        val DEFAULT_DEVICES = listOf(
-            DemoDevice("DEMO:00:00:00:00:01", "Clés (démo)", DemoProfile.STABLE, -58),
-            DemoDevice("DEMO:00:00:00:00:02", "Casque (démo)", DemoProfile.DRIFT, -66, 0x0075),
-            DemoDevice("DEMO:00:00:00:00:03", "Capteur salon (démo)", DemoProfile.NOISY, -72, null),
-            DemoDevice("DEMO:00:00:00:00:04", "Tag valise (démo)", DemoProfile.DISAPPEARING, -78, 0x0059),
+        val DEFAULT_DEVICES get() = listOf(
+            DemoDevice("DEMO:00:00:00:00:01", L10n.t(CoreStrings.demoKeys), DemoProfile.STABLE, -58),
+            DemoDevice("DEMO:00:00:00:00:02", L10n.t(CoreStrings.demoHeadset), DemoProfile.DRIFT, -66, 0x0075),
+            DemoDevice("DEMO:00:00:00:00:03", L10n.t(CoreStrings.demoSensor), DemoProfile.NOISY, -72, null),
+            DemoDevice("DEMO:00:00:00:00:04", L10n.t(CoreStrings.demoTag), DemoProfile.DISAPPEARING, -78, 0x0059),
         )
     }
 }

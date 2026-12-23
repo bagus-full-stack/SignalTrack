@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.core.alerts
 
+import dev.assami.signaltrack.core.CoreStrings
 import dev.assami.signaltrack.core.L10n.t
 import dev.assami.signaltrack.core.presence.PresenceConfig
 import dev.assami.signaltrack.core.presence.PresenceEvent
@@ -73,19 +74,19 @@ class AlertPolicy(
 ) {
     fun toNotification(deviceId: String, deviceLabel: String, event: PresenceEvent): AlertNotification? {
         if (isQuiet(event.timestampMs)) return null
-        val name = if (discreet) t("Un appareil suivi", "A tracked device") else deviceLabel
+        val name = if (discreet) t(CoreStrings.aTrackedDevice) else deviceLabel
         return when (event) {
             is PresenceEvent.ThresholdCrossed -> AlertNotification(
-                NotificationKind.THRESHOLD, deviceId, t("Signal faible", "Weak signal"),
-                t("$name s'éloigne (signal sous ${event.thresholdDbm} dBm).", "$name is moving away (signal below ${event.thresholdDbm} dBm)."), event.timestampMs,
+                NotificationKind.THRESHOLD, deviceId, t(CoreStrings.weakSignal),
+                t(CoreStrings.isMovingAwaySignalBelow(name, event.thresholdDbm)), event.timestampMs,
             )
             is PresenceEvent.Lost -> AlertNotification(
-                NotificationKind.LOST, deviceId, t("Appareil hors de portée", "Device out of range"),
-                t("$name n'est plus détecté.", "$name is no longer detected."), event.timestampMs,
+                NotificationKind.LOST, deviceId, t(CoreStrings.deviceOutOfRange),
+                t(CoreStrings.isNoLongerDetected(name)), event.timestampMs,
             )
             is PresenceEvent.Recovered -> AlertNotification(
-                NotificationKind.RECOVERED, deviceId, t("Appareil retrouvé", "Device found"),
-                t("$name est de nouveau à portée.", "$name is back in range."), event.timestampMs,
+                NotificationKind.RECOVERED, deviceId, t(CoreStrings.deviceFound),
+                t(CoreStrings.isBackInRange(name)), event.timestampMs,
             )
         }
     }

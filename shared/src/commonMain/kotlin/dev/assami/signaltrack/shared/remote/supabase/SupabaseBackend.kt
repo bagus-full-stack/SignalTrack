@@ -1,5 +1,8 @@
 package dev.assami.signaltrack.shared.remote.supabase
 
+import dev.assami.signaltrack.shared.SharedStrings
+import dev.assami.signaltrack.core.L10n
+import kotlinx.coroutines.launch
 import io.github.jan.supabase.auth.providers.builtin.OTP
 import dev.assami.signaltrack.shared.remote.Sighting
 import io.github.jan.supabase.postgrest.query.Order
@@ -117,14 +120,14 @@ class SupabaseServerApi(
                 this.method = method
                 header("apikey", client.supabaseKey)
                 if (authenticated) {
-                    val token = client.auth.currentAccessTokenOrNull() ?: throw BackendException(401, "unauthorized", "Session expirée")
+                    val token = client.auth.currentAccessTokenOrNull() ?: throw BackendException(401, "unauthorized", L10n.t(SharedStrings.sessionExpired))
                     header("Authorization", "Bearer $token")
                 }
                 headers.forEach { (k, v) -> header(k, v) }
                 if (body != null) { contentType(ContentType.Application.Json); setBody(body.toString()) }
             }
         } catch (e: IOException) {
-            throw BackendException(0, "network", e.message ?: "Réseau indisponible")
+            throw BackendException(0, "network", e.message ?: L10n.t(SharedStrings.networkUnavailable))
         }
         val text = response.bodyAsText()
         if (response.status.value !in 200..299) {
@@ -183,6 +186,10 @@ class SupabaseServerApi(
         return VersionPolicy(r["min_supported"]!!.jsonPrimitive.content, r["latest"]!!.jsonPrimitive.content)
     }
 
+    override suspend fun googleToken(token: String) {
+        call("apple-token", body = buildJsonObject { put("provider", "google"); put("token", token) })
+    }
+
     override suspend fun appleToken(authorizationCode: String) {
         call("apple-token", body = buildJsonObject { put("authorization_code", authorizationCode) })
     }
@@ -233,6 +240,16 @@ class SupabaseAuthService(
     private val api: ServerApi,
     scope: CoroutineScope,
 ) : AuthService {
+    init {
+        // Après un parcours navigateur Google, le jeton est confié au serveur (chiffré) pour pouvoir le révoquer.
+        scope.launch {
+            client.auth.sessionStatus.map { (it as? SessionStatus.Authenticated)?.session }.collect { session ->
+                val token = session?.providerRefreshToken ?: return@collect
+                if (session.user?.identities?.any { it.provider == "google" } == true) runCatching { api.googleToken(token) }
+            }
+        }
+    }
+
     override val state: StateFlow<AuthState> = client.auth.sessionStatus.map { s ->
         when (s) {
             is SessionStatus.Authenticated -> {
@@ -264,7 +281,11 @@ class SupabaseAuthService(
     /** Parcours navigateur (iOS → Google, et repli quand la connexion native n'est pas disponible). */
     override suspend fun signInWith(provider: SocialProvider) = mapErrors {
         when (provider) {
-            SocialProvider.GOOGLE -> client.auth.signInWith(Google)
+            // Accès hors ligne : le jeton d'actualisation permet la révocation à la suppression (F-ACC-10).
+            SocialProvider.GOOGLE -> client.auth.signInWith(Google) {
+                queryParams["access_type"] = "offline"
+                queryParams["prompt"] = "consent"
+            }
             SocialProvider.APPLE -> client.auth.signInWith(Apple)
         }
     }
@@ -305,19 +326,21 @@ class SupabaseAuthService(
         runCatching { client.auth.signOut() }
     }
 
+    override suspend fun storeGoogleToken(token: String) = api.googleToken(token)
+
     override fun accessToken(): String? = client.auth.currentAccessTokenOrNull()
 }
 
 internal suspend fun <T> mapErrors(block: suspend () -> T): T = try {
     block()
 } catch (e: RestException) {
-    throw BackendException(e.statusCode, e.error, e.description ?: e.message ?: "Erreur serveur")
+    throw BackendException(e.statusCode, e.error, e.description ?: e.message ?: L10n.t(SharedStrings.serverError))
 } catch (e: BackendException) {
     throw e
 } catch (e: IOException) {
-    throw BackendException(0, "network", e.message ?: "Réseau indisponible")
+    throw BackendException(0, "network", e.message ?: L10n.t(SharedStrings.networkUnavailable))
 } catch (e: kotlinx.coroutines.CancellationException) {
     throw e
 } catch (e: Exception) {
-    throw BackendException(0, "network", e.message ?: "Réseau indisponible")
+    throw BackendException(0, "network", e.message ?: L10n.t(SharedStrings.networkUnavailable))
 }

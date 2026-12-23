@@ -1,0 +1,2 @@
+"NSBluetoothAlwaysUsageDescription" = "SignalTrack détecte vos appareils Bluetooth à proximité pour indiquer leur distance et vous prévenir en cas d'oubli. Aucune connexion n'est ouverte sans votre demande.";
+"NSLocationWhenInUseUsageDescription" = "iOS exige l'accès à la position pour afficher le nom du réseau Wi-Fi connecté. Votre position n'est ni enregistrée ni envoyée.";

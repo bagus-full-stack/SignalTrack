@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.ui.screens
 
+import dev.assami.signaltrack.ui.i18n.UiStrings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -41,8 +42,8 @@ fun HeatmapScreen() {
     LaunchedEffect(Unit) { points = graph.heatPoints() }
     fun save(next: List<HeatPoint>) { points = next; act { graph.saveHeatPoints(next) } }
 
-    Screen(tr("Carte de couverture", "Coverage map"), back = true) {
-        item { Text(tr("Placez-vous dans une pièce, touchez le plan à cet endroit et nommez le point.", "Stand in a room, tap the plan there and name the point.")) }
+    Screen(tr(UiStrings.coverageMap), back = true) {
+        item { Text(tr(UiStrings.standInARoomTap)) }
         item {
             Canvas(
                 Modifier.fillMaxWidth().aspectRatio(1f).border(1.dp, MaterialTheme.colorScheme.outline)
@@ -58,12 +59,12 @@ fun HeatmapScreen() {
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("${p.name} · ${signalText(p.rssi)}", Modifier.weight(1f))
-                    TextButton(onClick = { save(points - p) }) { Text(tr("Retirer", "Remove")) }
+                    TextButton(onClick = { save(points - p) }) { Text(tr(UiStrings.remove)) }
                 }
             }
         }
         if (points.isNotEmpty()) item {
-            TextButton(onClick = { act { graph.shareImage("signaltrack-carte.svg", heatmapSvg(points)) } }) { Text(tr("Exporter l'image", "Export image")) }
+            TextButton(onClick = { act { graph.shareImage("signaltrack-carte.svg", heatmapSvg(points)) } }) { Text(tr(UiStrings.exportImage)) }
         }
     }
 
@@ -71,7 +72,7 @@ fun HeatmapScreen() {
         var name by remember(at) { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { pending = null },
-            title = { Text(tr("Nom du point", "Point name")) },
+            title = { Text(tr(UiStrings.pointName)) },
             text = { OutlinedTextField(name, { name = it.take(30) }, singleLine = true) },
             confirmButton = {
                 TextButton(enabled = name.isNotBlank(), onClick = {
@@ -80,9 +81,9 @@ fun HeatmapScreen() {
                         val rssi = graph.wifi.sample()?.rssi ?: error("RSSI")
                         save(points + HeatPoint(at.x, at.y, rssi, name.trim()))
                     }
-                }) { Text(tr("Mesurer ici", "Measure here")) }
+                }) { Text(tr(UiStrings.measureHere)) }
             },
-            dismissButton = { TextButton(onClick = { pending = null }) { Text(tr("Annuler", "Cancel")) } },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text(tr(UiStrings.cancel)) } },
         )
     }
 }
