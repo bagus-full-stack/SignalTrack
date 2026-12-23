@@ -80,7 +80,8 @@ jobs:
       - name: Deno lint, check et tests
         working-directory: supabase/functions
         run: |
-          deno lint
+          # Les doublures de test implémentent des interfaces asynchrones sans attente.
+          deno lint --rules-exclude=require-await
           deno check */index.ts
           deno test --allow-env _tests/
       - name: Base locale et tests pgTAP
@@ -92,6 +93,10 @@ jobs:
   secrets:
     name: Recherche de secrets
     runs-on: ubuntu-24.04
+    # gitleaks liste les commits de la PR.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
