@@ -1,0 +1,175 @@
+package dev.assami.signaltrack.ui
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.TrackChanges
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import dev.assami.signaltrack.shared.AppGraph
+import dev.assami.signaltrack.shared.model.UserSettings
+import dev.assami.signaltrack.ui.i18n.Lang
+import dev.assami.signaltrack.ui.i18n.LocalLang
+import dev.assami.signaltrack.ui.i18n.tr
+import dev.assami.signaltrack.ui.screens.AccountScreen
+import dev.assami.signaltrack.ui.screens.ActivityScreen
+import dev.assami.signaltrack.ui.screens.CompareScreen
+import dev.assami.signaltrack.ui.screens.DeviceDetailScreen
+import dev.assami.signaltrack.ui.screens.DevicesScreen
+import dev.assami.signaltrack.ui.screens.LineReportScreen
+import dev.assami.signaltrack.ui.screens.OnboardingScreen
+import dev.assami.signaltrack.ui.screens.ScanScreen
+import dev.assami.signaltrack.ui.screens.SentinelScreen
+import dev.assami.signaltrack.ui.screens.SettingsScreen
+import dev.assami.signaltrack.ui.screens.WifiScreen
+import dev.assami.signaltrack.ui.theme.SignalTheme
+import kotlinx.coroutines.launch
+
+enum class Tab { DEVICES, WIFI, ACTIVITY, SETTINGS }
+
+sealed class Route {
+    data class Tabs(val tab: Tab) : Route()
+    data object Scan : Route()
+    data class Device(val id: String) : Route()
+    data class Compare(val deviceId: String) : Route()
+    data object Account : Route()
+    data object Sentinels : Route()
+    data object LineReport : Route()
+}
+
+/** Navigation simple par pile : chaque écran sait revenir en arrière, aucune bibliothèque requise. */
+class Navigator(start: Route) {
+    val stack = mutableStateListOf(start)
+    val current: Route get() = stack.last()
+    fun go(route: Route) { stack.add(route) }
+    fun back(): Boolean = if (stack.size > 1) { stack.removeAt(stack.lastIndex); true } else false
+    fun tab(tab: Tab) { stack.clear(); stack.add(Route.Tabs(tab)) }
+}
+
+val LocalGraph = staticCompositionLocalOf<AppGraph> { error("AppGraph non fourni") }
+val LocalNav = staticCompositionLocalOf<Navigator> { error("Navigator non fourni") }
+val LocalSnackbar = staticCompositionLocalOf<SnackbarHostState> { error("Snackbar non fourni") }
+
+@Composable
+fun App(graph: AppGraph, platform: PlatformUi, systemLanguage: String, deepLinkDeviceId: String? = null) {
+    val settings by graph.store.observeSettings().collectAsState(UserSettings())
+    val status by graph.status.collectAsState()
+    val lang = when (settings.language ?: systemLanguage.take(2)) { "en" -> Lang.EN; else -> Lang.FR }
+    val nav = remember { Navigator(Route.Tabs(Tab.DEVICES)) }
+    val snackbar = remember { SnackbarHostState() }
+
+    remember(deepLinkDeviceId) { deepLinkDeviceId?.let { nav.go(Route.Device(it)) }; 0 }
+
+    CompositionLocalProvider(
+        LocalLang provides lang,
+        LocalGraph provides graph,
+        LocalNav provides nav,
+        LocalPlatformUi provides platform,
+        LocalSnackbar provides snackbar,
+    ) {
+        SignalTheme(settings.theme) {
+            when {
+                !status.ready -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                !status.onboardingDone -> OnboardingScreen()
+                else -> MainScaffold(nav, snackbar)
+            }
+            if (status.updateRequired) UpdateRequiredDialog()
+        }
+    }
+}
+
+@Composable
+private fun MainScaffold(nav: Navigator, snackbar: SnackbarHostState) {
+    val current = nav.current
+    PlatformBackHandler(enabled = nav.stack.size > 1) { nav.back() }
+    val tab = (current as? Route.Tabs)?.tab
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            if (tab != null) NavigationBar {
+                TabItem(Tab.DEVICES, tab, Icons.Outlined.TrackChanges, tr("Appareils", "Devices")) { nav.tab(it) }
+                TabItem(Tab.WIFI, tab, Icons.Outlined.Wifi, tr("Wi-Fi", "Wi-Fi")) { nav.tab(it) }
+                TabItem(Tab.ACTIVITY, tab, Icons.Outlined.History, tr("Activité", "Activity")) { nav.tab(it) }
+                TabItem(Tab.SETTINGS, tab, Icons.Outlined.Settings, tr("Réglages", "Settings")) { nav.tab(it) }
+            }
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            AnimatedContent(current, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "route") { route ->
+                when (route) {
+                    is Route.Tabs -> when (route.tab) {
+                        Tab.DEVICES -> DevicesScreen()
+                        Tab.WIFI -> WifiScreen()
+                        Tab.ACTIVITY -> ActivityScreen()
+                        Tab.SETTINGS -> SettingsScreen()
+                    }
+                    Route.Scan -> ScanScreen()
+                    is Route.Device -> DeviceDetailScreen(route.id)
+                    is Route.Compare -> CompareScreen(route.deviceId)
+                    Route.Account -> AccountScreen()
+                    Route.Sentinels -> SentinelScreen()
+                    Route.LineReport -> LineReportScreen()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.TabItem(
+    tab: Tab, selected: Tab, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onSelect: (Tab) -> Unit,
+) {
+    NavigationBarItem(selected = tab == selected, onClick = { onSelect(tab) }, icon = { Icon(icon, null) }, label = { Text(label) })
+}
+
+@Composable
+private fun UpdateRequiredDialog() {
+    val platform = LocalPlatformUi.current
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text(tr("Mise à jour nécessaire", "Update required")) },
+        text = { Text(tr("Cette version n'est plus prise en charge. Installez la dernière version pour continuer à synchroniser vos appareils.",
+            "This version is no longer supported. Install the latest version to keep syncing your devices.")) },
+        confirmButton = {
+            TextButton(onClick = {
+                platform.openUrl(if (platform.isIos) "itms-apps://apps.apple.com/app/id0" else "market://details?id=dev.assami.signaltrack")
+            }) { Text(tr("Mettre à jour", "Update")) }
+        },
+    )
+}
+
+/** Lance une action asynchrone et affiche l'erreur dans la barre de message. */
+@Composable
+fun rememberAction(): (suspend () -> Unit) -> Unit {
+    val scope = rememberCoroutineScope()
+    val snackbar = LocalSnackbar.current
+    return remember(scope, snackbar) {
+        { block -> scope.launch { runCatching { block() }.onFailure { snackbar.showSnackbar(it.message ?: "Erreur") } } }
+    }
+}

@@ -1,0 +1,28 @@
+domaine;fonctionnalité;version cahier des charges;code principal;tests
+Scan;Liste des appareils détectés, recherche, filtres, tri;1.0;core/scan/ScanRegistry.kt; ui/screens/DevicesScreen.kt (ScanScreen);core DataTest; shared TrackingEngineTest
+Suivi;Suivi d'un appareil, proximité lissée, hystérésis;1.0;core/signal/*; shared/engine/TrackingEngine.kt;core SignalTest; shared TrackingEngineTest
+Suivi;Mode chaud / froid, écran maintenu allumé;1.0;ui/screens/DeviceDetailScreen.kt;parcours manuel (RELEASE.md)
+Suivi;Calibration à 1 mètre;1.0;core/signal/Proximity.kt (calibrate); store/Repository.calibrate;core SignalTest
+Alertes;Perte (délai 10 s–10 min) et seuil;1.0;core/presence/*; core/alerts/AlertPolicy.kt; shared/engine/TrackingEngine.kt;core PresenceTest; shared TrackingEngineTest
+Alertes;Heures calmes, notifications discrètes;1.0;core/alerts/AlertPolicy.kt;shared TrackingEngineTest.quietHoursSilenceButStillLog
+Historique;Mesures locales, agrégats minute, rétention et purge;1.0;shared/engine/TrackingEngine.kt (MinuteAccumulator); store/*; supabase private.purge_expired;shared TrackingEngineTest; SQL 003
+Historique;Journal des événements;1.1;shared/model/Records.kt (JournalType); ui/screens/ActivityScreen.kt;shared TrackingEngineTest; Codecs
+Historique;Comparaison de deux sessions;1.1;core/stats/SessionStats.kt; ui/screens/ActivityScreen.kt (CompareScreen);core AnalysisTest
+Export;CSV, JSON, PDF;1.0;core/export/Exporters.kt; shared/engine/ExportService.kt; PdfRenderer Android / iOS;core DataTest; shared OtherServicesTest.exportsAndShareLink
+Partage;Lien temporaire signé, révocation;1.1;shared/engine/ExportService.kt; functions share-link;shared OtherServicesTest; Deno handlers_test
+Wi-Fi;Réseau connecté, RSSI (Android), SSID (iOS), voisins, canaux;1.0;shared/platform/android/AndroidPlatform.kt; iosApp/Platform/Services.swift; core/wifi/WifiAnalysis.kt;core WifiTest
+Wi-Fi;Assistant de dépannage, avant / après;1.2;core/wifi/WifiAnalysis.kt (WifiAdvisor); shared/engine/WifiAssistantService.kt;core WifiTest; shared OtherServicesTest.wifiAssistantComparesBeforeAfter
+Ligne;Surveillance planifiée, épisodes, cible témoin, rapport, budget de données;1.2;core/line/LineMonitor.kt; shared/engine/LineMonitorService.kt; AndroidScheduler; BackgroundScheduler.swift;core AnalysisTest; shared LineMonitorServiceTest
+Comptes;E-mail, Google, Apple, réinitialisation, suppression;1.1;shared/remote/supabase/SupabaseBackend.kt; MainActivity (Credential Manager); SignInCoordinator.swift; functions account-delete apple-token web;Deno handlers_test; SQL 001
+Synchronisation;File d'envoi, dernière modification gagnante, curseur;1.1;core/sync/SyncRules.kt; shared/sync/SyncEngine.kt; RPC sync_push / sync_pull;core DataTest; shared SyncEngineTest; SQL 002
+Sentinelle;Rôle sentinelle, événements idempotents, file hors ligne, battement, batterie faible;1.1;shared/engine/SentinelCoordinator.kt; functions sentinel-event heartbeat;shared SentinelCoordinatorTest; Deno handlers_test
+Sentinelle;Push FCM / APNs, confirmation, repli e-mail;1.1;functions notify (push.ts, email.ts); PushService.kt; NotificationService.swift; shared/engine/PushHandler.kt;Deno push_test handlers_test; shared OtherServicesTest.pushIsAcknowledged
+Sentinelle;Sentinelle hors ligne (détection serveur);1.1;supabase private.detect_silent_sentinels + cron;SQL 003
+Pièces;Pièce probable, confiance, calibration « je suis ici »;1.2;core/rooms/RoomEstimator.kt; shared/engine/RoomService.kt; ui SentinelScreen;core AnalysisTest; shared OtherServicesTest.roomEstimateAndLastSeen
+Pièces;Dernière détection tous téléphones confondus;1.2;shared/engine/RoomService.kt; table device_sighting;shared OtherServicesTest
+Sécurité;Alerte d'appareil inconnu qui vous suit;1.2;core/tracking/UnknownDeviceDetector.kt; shared/engine/UnknownDeviceService.kt;core DataTest; shared UnknownDeviceServiceTest
+Batterie;Lecture GATT 0x180F en lecture seule;1.1;core/sentinel/SentinelRules.kt (BleBattery); platform/kable/KableBleScanner.kt;core DataTest
+Widgets;Widget Android (Glance) et iOS (WidgetKit);1.1;android/widget/SignalWidget.kt; iosApp/SignalWidget;parcours manuel
+Démo;Mode démo reproductible;1.0;core/demo/*; shared/demo/DemoPlatform.kt;core DataTest; ParcoursTest (UI)
+Expérience;Accueil en 3 étapes, autorisations expliquées, FR / EN, thème, accessibilité;1.0;ui/screens/OnboardingScreen.kt; ui/i18n/Tr.kt; ui/components/Components.kt;ParcoursTest (UI)
+Exploitation;Version minimale, drapeaux, pages légales, CI/CD;1.0;functions min-version web; AppGraph.checkVersion; .github/workflows/*;Deno handlers_test

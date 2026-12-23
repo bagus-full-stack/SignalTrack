@@ -1,0 +1,151 @@
+package dev.assami.signaltrack.shared.platform.ios
+
+import dev.assami.signaltrack.shared.AppGraph
+import dev.assami.signaltrack.shared.BackgroundScheduler
+import dev.assami.signaltrack.shared.PlatformServices
+import dev.assami.signaltrack.shared.platform.DeviceInfo
+import dev.assami.signaltrack.shared.platform.FileSharer
+import dev.assami.signaltrack.shared.platform.NetworkStatus
+import dev.assami.signaltrack.shared.platform.Notifier
+import dev.assami.signaltrack.shared.platform.PdfRenderer
+import dev.assami.signaltrack.shared.platform.RandomIds
+import dev.assami.signaltrack.shared.platform.SecureStore
+import dev.assami.signaltrack.shared.platform.WidgetBridge
+import dev.assami.signaltrack.shared.platform.WifiProvider
+import dev.assami.signaltrack.shared.platform.kable.KableBleScanner
+import dev.assami.signaltrack.shared.platform.ktor.KtorProber
+import dev.assami.signaltrack.shared.remote.supabase.BackendConfig
+import dev.assami.signaltrack.shared.remote.supabase.SupabaseAuthService
+import dev.assami.signaltrack.shared.remote.supabase.SupabaseRemoteSync
+import dev.assami.signaltrack.shared.remote.supabase.SupabaseServerApi
+import dev.assami.signaltrack.shared.remote.supabase.createBackendClient
+import dev.assami.signaltrack.shared.store.sql.SqlDelightLocalStore
+import dev.assami.signaltrack.shared.auth.AuthState
+import dev.assami.signaltrack.shared.auth.SocialProvider
+import io.github.jan.supabase.auth.handleDeeplinks
+import io.ktor.client.HttpClient
+import platform.Foundation.NSURL
+import io.ktor.client.engine.darwin.Darwin
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.SupervisorJob
+
+/**
+ * Point d'entrée appelé depuis Swift : les services propres à iOS (Keychain, Wi-Fi, notifications,
+ * partage, PDF, widgets, BGTaskScheduler) sont implémentés en Swift et passés ici.
+ */
+object IosBootstrap {
+    lateinit var graph: AppGraph
+        private set
+    val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    fun start(
+        backendUrl: String,
+        anonKey: String,
+        secure: SecureStore,
+        databaseHexKey: String,
+        wifi: WifiProvider,
+        network: NetworkStatus,
+        notifier: Notifier,
+        info: DeviceInfo,
+        sharer: FileSharer,
+        pdf: PdfRenderer,
+        widgets: WidgetBridge,
+        scheduler: BackgroundScheduler,
+    ): AppGraph {
+        if (::graph.isInitialized) return graph
+        val clock = IosClock()
+        val configured = backendUrl.startsWith("https://") && !backendUrl.contains("example.invalid")
+        val client = if (configured) createBackendClient(BackendConfig(backendUrl, anonKey, googleServerClientId = null)) else null
+        val api = client?.let { SupabaseServerApi(it, "$backendUrl/functions/v1") }
+        val http = HttpClient(Darwin)
+        graph = AppGraph(
+            PlatformServices(
+                clock = clock,
+                ble = KableBleScanner(clock, scope),
+                wifi = wifi,
+                prober = KtorProber(KtorProber.client(http), network),
+                notifier = notifier,
+                info = info,
+                secure = secure,
+                ids = RandomIds(),
+                sharer = sharer,
+                pdf = pdf,
+                widgets = widgets,
+                scheduler = scheduler,
+                store = SqlDelightLocalStore(IosDatabaseFactory.driver(databaseHexKey)),
+                auth = if (client != null && api != null) SupabaseAuthService(client, api, scope) else null,
+                api = api,
+                remote = client?.let { SupabaseRemoteSync(it) },
+                pingUrlHost = if (configured) backendUrl.removePrefix("https://").substringBefore('/') else null,
+            ),
+        )
+        graph.start(scope)
+        // Jeton APNs reçu avant la connexion : enregistré dès qu'un compte est connecté.
+        graph.auth?.let { auth ->
+            scope.launch {
+                auth.state.collect { st -> if (st is AuthState.SignedIn) pushToken?.let { registerPushToken(it) } }
+            }
+        }
+        return graph
+    }
+
+    private var pushToken: String? = null
+
+    /** Retour OAuth par lien profond (signaltrack://auth#access_token=…). */
+    fun handleDeepLink(url: String) {
+        val auth = graph.auth as? SupabaseAuthService ?: return
+        NSURL.URLWithString(url)?.let { auth.client.handleDeeplinks(it) }
+    }
+
+    /** Connexion native Apple (AuthenticationServices) : jeton, nonce brut et code d'autorisation. */
+    fun signInWithApple(idToken: String, rawNonce: String, authorizationCode: String?, completion: (String?) -> Unit) {
+        val auth = graph.auth ?: return completion("Aucun serveur configuré")
+        scope.launch {
+            val error = runCatching { auth.signInWithIdToken(SocialProvider.APPLE, idToken, rawNonce, authorizationCode) }.exceptionOrNull()
+            completion(error?.message)
+        }
+    }
+
+    /** Google sur iOS : parcours navigateur (ASWebAuthenticationSession géré par supabase-kt). */
+    fun signInWithGoogleBrowser(completion: (String?) -> Unit) {
+        val auth = graph.auth ?: return completion("Aucun serveur configuré")
+        scope.launch { completion(runCatching { auth.signInWith(SocialProvider.GOOGLE) }.exceptionOrNull()?.message) }
+    }
+
+    /** Jeton de session partagé avec l'extension de notification (confirmation de réception hors application). */
+    fun currentAccessToken(): String? = graph.auth?.accessToken()
+
+    /** Réception APNs (AppDelegate / Notification Service Extension). */
+    fun onPush(data: Map<String, String>, title: String?, body: String?, showLocally: Boolean, completion: (Boolean) -> Unit) {
+        val handler = graph.push ?: return completion(false)
+        scope.launchAndComplete(completion) { handler.onMessage(data, title, body, showLocally) }
+    }
+
+    fun registerPushToken(token: String) {
+        pushToken = token
+        scope.launchSafe {
+            val api = graph.platform.api ?: return@launchSafe
+            if (graph.isSignedIn()) api.registerPushToken(graph.thisDevice().id, "ios", token)
+        }
+    }
+
+    /** BGAppRefreshTask / BGProcessingTask : synchronisation et sonde de ligne, en moins de 30 s. */
+    fun runBackgroundRefresh(completion: (Boolean) -> Unit) {
+        scope.launchAndComplete(completion) {
+            runCatching { graph.sync?.syncOnce() }
+            runCatching { graph.sentinel?.onMinute() }
+            if (graph.store.settings().lineMonitoring) runCatching { graph.line.runOnce() }
+            true
+        }
+    }
+}
+
+private fun CoroutineScope.launchSafe(block: suspend () -> Unit) {
+    launch { runCatching { block() } }
+}
+
+private fun CoroutineScope.launchAndComplete(completion: (Boolean) -> Unit, block: suspend () -> Boolean) {
+    launch { completion(runCatching { block() }.getOrDefault(false)) }
+}

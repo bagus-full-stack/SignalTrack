@@ -1,0 +1,33 @@
+name: CI (main)
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v5
+      - run: ./gradlew :core:jvmTest :shared:testDebugUnitTest koverVerify :composeApp:bundleRelease
+        env:
+          SIGNALTRACK_SUPABASEURL: ${{ vars.SUPABASE_STAGING_URL }}
+          SIGNALTRACK_SUPABASEANONKEY: ${{ secrets.SUPABASE_STAGING_ANON_KEY }}
+          SIGNALTRACK_GOOGLEWEBCLIENTID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+          SIGNALTRACK_WEBBASEURL: ${{ vars.WEB_BASE_URL_STAGING }}
+          VERSION_CODE: ${{ github.run_number }}
+      - uses: actions/upload-artifact@v5
+        with: { name: aab-staging, path: composeApp/build/outputs/bundle/release/*.aab, retention-days: 14 }
+
+  backend-staging:
+    needs: build
+    uses: ./.github/workflows/backend-deploy.yml
+    with: { environment: staging }
+    secrets: inherit

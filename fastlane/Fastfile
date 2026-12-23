@@ -1,0 +1,34 @@
+# Publication : Google Play (piste interne) et TestFlight. La promotion en production reste manuelle,
+# avec un déploiement progressif (10 % → 50 % → 100 %) décrit dans docs/RELEASE.md.
+
+platform :android do
+  lane :internal do
+    upload_to_play_store(
+      track: "internal",
+      aab: Dir["composeApp/build/outputs/bundle/release/*.aab"].first,
+      skip_upload_metadata: true, skip_upload_images: true, skip_upload_screenshots: true,
+      release_status: "completed"
+    )
+  end
+
+  lane :promote do |options|
+    upload_to_play_store(track: "internal", track_promote_to: "production",
+                         rollout: (options[:rollout] || "0.1"), skip_upload_aab: true)
+  end
+end
+
+platform :ios do
+  lane :beta do
+    api_key = app_store_connect_api_key(
+      key_id: ENV["ASC_KEY_ID"], issuer_id: ENV["ASC_ISSUER_ID"], key_content: ENV["ASC_KEY_P8"], is_key_content_base64: true
+    )
+    setup_ci
+    match(type: "appstore", readonly: true, api_key: api_key,
+          app_identifier: ["dev.assami.signaltrack", "dev.assami.signaltrack.widget", "dev.assami.signaltrack.notifications"])
+    increment_build_number(xcodeproj: "iosApp/SignalTrack.xcodeproj", build_number: ENV["GITHUB_RUN_NUMBER"])
+    build_app(project: "iosApp/SignalTrack.xcodeproj", scheme: "SignalTrack", export_method: "app-store",
+              xcargs: "SIGNALTRACK_TEAM_ID=#{ENV['SIGNALTRACK_TEAM_ID']} SIGNALTRACK_SUPABASE_URL=#{ENV['SIGNALTRACK_SUPABASE_URL']} " \
+                      "SIGNALTRACK_SUPABASE_ANON_KEY=#{ENV['SIGNALTRACK_SUPABASE_ANON_KEY']} SIGNALTRACK_WEB_BASE_URL=#{ENV['SIGNALTRACK_WEB_BASE_URL']}")
+    upload_to_testflight(api_key: api_key, skip_waiting_for_build_processing: true)
+  end
+end

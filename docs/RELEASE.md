@@ -1,0 +1,40 @@
+# Publication
+
+## Secrets et variables GitHub (environnements `staging` et `production`)
+
+| Nom | Type | Usage |
+|---|---|---|
+| `SUPABASE_URL`, `SUPABASE_STAGING_URL` | variable | URL publique de Supabase |
+| `SUPABASE_ANON_KEY`, `SUPABASE_STAGING_ANON_KEY` | secret | clé anon (protégée par RLS) |
+| `GOOGLE_WEB_CLIENT_ID` | variable | client OAuth « Web » (audience du jeton Google natif) |
+| `WEB_BASE_URL`, `WEB_BASE_URL_STAGING` | variable | pages confidentialité / suppression de compte |
+| `DATABASE_URL` | secret | connexion Postgres pour migrations et sauvegarde |
+| `DEPLOY_HOST`, `FUNCTIONS_ROOT` | secret / variable | serveur et dossier des Edge Functions |
+| `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | secrets | signature Android |
+| `GOOGLE_SERVICES_JSON` | secret | configuration Firebase (FCM uniquement) |
+| `PLAY_JSON_KEY` | secret | compte de service Google Play |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` | secrets | clé API App Store Connect |
+| `MATCH_GIT_URL`, `MATCH_PASSWORD` | secrets | certificats iOS (fastlane match) |
+| `APPLE_TEAM_ID` | variable | équipe Apple |
+
+L'environnement `production` exige une approbation manuelle.
+
+## Étapes
+
+1. Mettre à jour `app_version_policy.latest` si besoin ; `min_supported` seulement pour bloquer une version.
+2. `git tag v1.0.0 && git push origin v1.0.0`.
+3. La release publie sur la piste interne Google Play et sur TestFlight, puis migre le backend.
+4. Tester sur appareils réels (liste de contrôle ci-dessous), puis promouvoir :
+   `bundle exec fastlane android promote rollout:0.1` puis `0.5`, puis `1.0` après 48 h sans anomalie.
+5. Retour arrière backend : rebasculer le lien `current` vers la version précédente des fonctions ;
+   restaurer la sauvegarde `backup.dump` (artefact du workflow) en cas de migration fautive.
+
+## Contrôle sur appareils réels (avant promotion)
+
+- Scan, suivi, mode chaud / froid, calibration à 1 m, lecture batterie (Android et iPhone).
+- Perte d'un appareil écran éteint (Android, service actif) et notification.
+- Sentinelle Android → alerte sur iPhone (APNs) et inversement (FCM) ; e-mail de repli en coupant le réseau du récepteur.
+- Wi-Fi : SSID iOS avec la permission de localisation ; canaux Android.
+- Surveillance de ligne pendant une nuit ; rapport sans fausse coupure.
+- Connexion Google (Android natif, iOS navigateur) et Apple (iOS natif) ; suppression de compte.
+- Widgets Android et iOS.

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDisplayName</key><string>SignalTrack</string>
+  <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+  <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+  <key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
+  <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
+  <key>CFBundleDevelopmentRegion</key><string>fr</string>
+  <key>CFBundleLocalizations</key><array><string>fr</string><string>en</string></array>
+  <key>LSRequiresIPhoneOS</key><true/>
+  <key>UILaunchScreen</key><dict/>
+  <key>UIApplicationSupportsIndirectInputEvents</key><true/>
+  <key>CADisableMinimumFrameDurationOnPhone</key><true/>
+  <key>ITSAppUsesNonExemptEncryption</key><false/>
+  <key>NSBluetoothAlwaysUsageDescription</key>
+  <string>SignalTrack détecte vos appareils Bluetooth à proximité pour indiquer leur distance et vous prévenir en cas d'oubli. Aucune connexion n'est ouverte sans votre demande.</string>
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>iOS exige l'accès à la position pour afficher le nom du réseau Wi-Fi connecté. Votre position n'est ni enregistrée ni envoyée.</string>
+  <key>UIBackgroundModes</key>
+  <array>
+    <string>bluetooth-central</string>
+    <string>fetch</string>
+    <string>processing</string>
+    <string>remote-notification</string>
+  </array>
+  <key>BGTaskSchedulerPermittedIdentifiers</key>
+  <array>
+    <string>dev.assami.signaltrack.refresh</string>
+    <string>dev.assami.signaltrack.line</string>
+  </array>
+  <key>CFBundleURLTypes</key>
+  <array><dict>
+    <key>CFBundleURLName</key><string>auth</string>
+    <key>CFBundleURLSchemes</key><array><string>signaltrack</string></array>
+  </dict></array>
+  <key>SupabaseURL</key><string>$(SUPABASE_URL)</string>
+  <key>SupabaseAnonKey</key><string>$(SUPABASE_ANON_KEY)</string>
+  <key>WebBaseURL</key><string>$(WEB_BASE_URL)</string>
+  <key>AppGroup</key><string>group.dev.assami.signaltrack</string>
+  <key>AppIdentifierPrefix</key><string>$(AppIdentifierPrefix)</string>
+</dict>
+</plist>

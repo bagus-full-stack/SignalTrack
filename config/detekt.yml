@@ -1,0 +1,27 @@
+build:
+  maxIssues: 0
+complexity:
+  LongMethod:
+    threshold: 120
+    excludes: ["**/ui/**"]          # écrans Compose : fonctions longues mais linéaires
+  LongParameterList:
+    functionThreshold: 8
+    constructorThreshold: 12
+  TooManyFunctions:
+    thresholdInFiles: 40
+    thresholdInClasses: 40
+    thresholdInInterfaces: 60
+  CyclomaticComplexMethod:
+    threshold: 20
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ["Composable"]
+style:
+  MagicNumber:
+    active: false
+  MaxLineLength:
+    maxLineLength: 160
+  WildcardImport:
+    active: true
+  ReturnCount:
+    max: 4

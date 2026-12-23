@@ -1,0 +1,42 @@
+plugins {
+    alias(libs.plugins.kotlinMultiplatform) apply false
+    alias(libs.plugins.kotlinSerialization) apply false
+    alias(libs.plugins.composeMultiplatform) apply false
+    alias(libs.plugins.composeCompiler) apply false
+    alias(libs.plugins.androidApplication) apply false
+    alias(libs.plugins.androidLibrary) apply false
+    alias(libs.plugins.sqldelight) apply false
+    alias(libs.plugins.googleServices) apply false
+    alias(libs.plugins.detekt)
+    alias(libs.plugins.kover)
+}
+
+dependencies {
+    kover(project(":core"))
+    kover(project(":shared"))
+}
+
+kover {
+    reports {
+        verify {
+            // Seuils du cahier des charges, section 11.1 : 80 % sur la logique partagée.
+            rule { minBound(80) }
+        }
+        filters {
+            excludes {
+                classes("*.BuildConfig", "*.ComposableSingletons*", "*_Factory", "*.db.*Queries*")
+                packages("dev.assami.signaltrack.shared.platform.android", "dev.assami.signaltrack.shared.platform.ios", "dev.assami.signaltrack.shared.remote")
+            }
+        }
+    }
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom(files("config/detekt.yml"))
+    source.setFrom(
+        "core/src/commonMain/kotlin",
+        "shared/src/commonMain/kotlin",
+        "composeApp/src/commonMain/kotlin",
+    )
+}

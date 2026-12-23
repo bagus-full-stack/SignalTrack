@@ -1,0 +1,161 @@
+package dev.assami.signaltrack.android
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.collectAsState
+import androidx.core.content.ContextCompat
+import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.lifecycle.lifecycleScope
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.firebase.messaging.FirebaseMessaging
+import dev.assami.signaltrack.BuildConfig
+import dev.assami.signaltrack.shared.auth.AuthState
+import dev.assami.signaltrack.shared.auth.SocialProvider
+import dev.assami.signaltrack.shared.remote.supabase.SupabaseAuthService
+import dev.assami.signaltrack.ui.App
+import dev.assami.signaltrack.ui.PermissionKind
+import dev.assami.signaltrack.ui.Permissions
+import dev.assami.signaltrack.ui.PlatformUi
+import io.github.jan.supabase.auth.handleDeeplinks
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Locale
+import java.util.TimeZone
+
+class MainActivity : ComponentActivity(), PlatformUi {
+    private val perms = MutableStateFlow(Permissions())
+    override val permissions: StateFlow<Permissions> = perms
+    private val deepLinkDevice = MutableStateFlow<String?>(null)
+
+    private val requestMany = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh() }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        handleIntent(intent)
+        refresh()
+        setContent {
+            val device = deepLinkDevice.collectAsState().value
+            App(graph, this, Locale.getDefault().language, device)
+        }
+        // Jeton FCM enregistré dès qu'un compte est connecté.
+        lifecycleScope.launch {
+            graph.auth?.state?.collect { st ->
+                if (st is AuthState.SignedIn) runCatching {
+                    FirebaseMessaging.getInstance().token.addOnSuccessListener { t ->
+                        lifecycleScope.launch { PushService.registerToken(application as SignalTrackApp, t) }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refresh()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        lifecycleScope.launch { graph.tracking.flush() }
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        intent ?: return
+        (graph.auth as? SupabaseAuthService)?.client?.handleDeeplinks(intent)
+        intent.getStringExtra("device_id")?.let { deepLinkDevice.value = it }
+    }
+
+    private fun granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+
+    private fun bluetoothPerms() = if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+    else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+
+    private fun wifiPerms() = if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.NEARBY_WIFI_DEVICES) else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+
+    private fun refresh() {
+        val pm = getSystemService(PowerManager::class.java)
+        perms.value = Permissions(
+            bluetooth = bluetoothPerms().all(::granted),
+            notifications = Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS),
+            wifiDetails = wifiPerms().all(::granted),
+            background = pm.isIgnoringBatteryOptimizations(packageName),
+            bluetoothAsked = true,
+        )
+    }
+
+    override fun request(kind: PermissionKind) {
+        when (kind) {
+            PermissionKind.BLUETOOTH -> requestMany.launch(bluetoothPerms())
+            PermissionKind.NOTIFICATIONS -> if (Build.VERSION.SDK_INT >= 33) requestMany.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+            PermissionKind.WIFI_DETAILS -> requestMany.launch(wifiPerms())
+            PermissionKind.BACKGROUND -> runCatching {
+                // Exemption d'optimisation batterie : justifiée pour une sentinelle (politique Google Play « appareil connecté »).
+                startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+            }
+        }
+    }
+
+    override fun openAppSettings() {
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+    }
+
+    override fun openUrl(url: String) {
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    }
+
+    override fun shareText(text: String) {
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
+    }
+
+    override fun keepScreenOn(on: Boolean) {
+        if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    override fun utcOffsetMinutes(): Int = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60_000
+    override val webBaseUrl: String = BuildConfig.WEB_BASE_URL
+    override val isIos = false
+
+    /** Google : Credential Manager, jeton d'identité avec nonce ; Apple : navigateur (pas d'API native sur Android). */
+    override fun nativeSignIn(provider: SocialProvider, onError: (String) -> Unit): Boolean {
+        if (provider != SocialProvider.GOOGLE || BuildConfig.GOOGLE_WEB_CLIENT_ID.isBlank()) return false
+        val auth = graph.auth ?: return false
+        val rawNonce = ByteArray(24).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+        val hashed = MessageDigest.getInstance("SHA-256").digest(rawNonce.toByteArray()).joinToString("") { "%02x".format(it) }
+        val option = GetSignInWithGoogleOption.Builder(BuildConfig.GOOGLE_WEB_CLIENT_ID).setNonce(hashed).build()
+        lifecycleScope.launch {
+            try {
+                val result = CredentialManager.create(this@MainActivity).getCredential(this@MainActivity, GetCredentialRequest(listOf(option)))
+                val token = GoogleIdTokenCredential.createFrom(result.credential.data).idToken
+                auth.signInWithIdToken(SocialProvider.GOOGLE, token, rawNonce, null)
+            } catch (_: GetCredentialCancellationException) {
+                // L'utilisateur a fermé la fenêtre : rien à signaler.
+            } catch (e: Exception) {
+                onError(e.message ?: "Connexion Google impossible")
+            }
+        }
+        return true
+    }
+}

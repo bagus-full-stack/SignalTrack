@@ -1,0 +1,41 @@
+# Build
+.gradle/
+build/
+.kotlin/
+*.iml
+.idea/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+
+# iOS
+iosApp/SignalTrack.xcodeproj/
+iosApp/build/
+xcuserdata/
+DerivedData/
+*.xcworkspace/xcuserdata/
+
+# Secrets : jamais dans le dépôt (cahier des charges 9.4)
+google-services.json
+GoogleService-Info.plist
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+.env
+.env.*
+supabase/.env
+supabase/.temp/
+fastlane/report.xml
+fastlane/README.md
+
+# Divers
+.DS_Store
+node_modules/
+
+# Sorties d'outils locaux
+graphify-out/
+.token-optimizer-audit-*/
+.serena/

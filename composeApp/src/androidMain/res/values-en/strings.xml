@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">My devices</string>
+    <string name="widget_description">Proximity of your tracked devices</string>
+    <string name="service_title">Monitoring active</string>
+    <string name="service_text">Your devices are monitored in the background.</string>
+</resources>

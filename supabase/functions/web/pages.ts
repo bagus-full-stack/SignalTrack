@@ -1,0 +1,87 @@
+// Pages publiques : /privacy, /terms, /delete-account (lien exigé par Google Play).
+// Les textes juridiques sont des trames à faire valider par un juriste avant publication.
+
+const STYLE = `
+:root{color-scheme:light dark;--bg:#f7f8fa;--fg:#14171c;--muted:#5b6472;--card:#fff;--line:#dfe3ea;--accent:#1f6feb}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1216;--fg:#e8ebf0;--muted:#9aa4b2;--card:#171b21;--line:#2a313b;--accent:#5b9cff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:32px 16px 64px}h1{font-size:1.6rem;margin:0 0 8px}h2{font-size:1.15rem;margin:28px 0 8px}
+p,li{color:var(--fg)}.muted{color:var(--muted)}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-top:20px}
+label{display:block;font-weight:600;margin-bottom:6px}input{width:100%;padding:12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font-size:16px}
+button{margin-top:14px;padding:12px 18px;border:0;border-radius:8px;background:#c62828;color:#fff;font-weight:600;font-size:16px;cursor:pointer}
+a{color:var(--accent)}nav{display:flex;gap:16px;margin-bottom:24px;font-size:.95rem}`;
+
+export function page(title: string, body: string): Response {
+  const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title} · SignalTrack</title><style>${STYLE}</style></head><body><main>
+<nav><a href="/privacy">Confidentialité</a><a href="/terms">Conditions</a><a href="/delete-account">Supprimer mon compte</a></nav>
+${body}</main></body></html>`;
+  return new Response(html, {
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+    },
+  });
+}
+
+export const privacy = () => page("Politique de confidentialité", `
+<h1>Politique de confidentialité</h1><p class="muted">Trame à valider par un juriste. Dernière mise à jour : à compléter.</p>
+<h2>Qui est responsable ?</h2><p>L'éditeur de SignalTrack (identité, adresse et contact à compléter) est responsable des traitements décrits ici.</p>
+<h2>Sans compte, rien ne quitte votre téléphone</h2><p>Les mesures Bluetooth et Wi-Fi, l'historique et les réglages restent sur votre téléphone. L'éditeur n'y a pas accès.</p>
+<h2>Avec un compte</h2><ul>
+<li><strong>Compte</strong> : adresse e-mail, identifiant, méthode de connexion (e-mail, Google ou Apple), nom de profil.</li>
+<li><strong>Synchronisation</strong>, après votre accord explicite et retirable : noms de vos appareils, règles d'alerte, réglages, mesures agrégées par minute, notes, journal. Jamais l'adresse Bluetooth de vos appareils ni les mesures brutes.</li>
+<li><strong>Sentinelle</strong>, après un accord dédié : jeton de notification, signal de présence des téléphones, événements de perte et de retour, dernière détection (heure et pièce, jamais de position GPS).</li>
+<li><strong>Diagnostic de la ligne</strong> : agrégats de latence, de perte et de gigue.</li>
+<li><strong>Rapports partagés</strong> : uniquement le contenu que vous choisissez, pour la durée choisie.</li></ul>
+<h2>Destinataires</h2><p>Hébergeur du serveur (Union européenne), fournisseur d'e-mails (Union européenne), Google (Firebase Cloud Messaging, connexion Google), Apple (notifications, connexion Apple). Garanties de transfert hors de l'UE : à préciser par le juriste.</p>
+<h2>Durées de conservation</h2><p>Mesures : 30 jours par défaut, réglable. Événements et statuts de notification : 30 jours. Compte : jusqu'à sa suppression. Sauvegardes : 30 jours glissants.</p>
+<h2>Vos droits</h2><p>Accès, rectification, effacement (dans l'application ou sur <a href="/delete-account">cette page</a>), portabilité (export CSV et JSON), opposition. Réponse sous un mois. Réclamation possible auprès de la CNIL.</p>
+<h2>Âge minimal</h2><p>La création d'un compte est réservée aux personnes de 15 ans ou plus.</p>
+<h2>Aucun traceur publicitaire</h2><p>L'application ne contient ni publicité ni outil de pistage.</p>`);
+
+export const terms = () => page("Conditions d'utilisation", `
+<h1>Conditions d'utilisation</h1><p class="muted">Trame à valider par un juriste.</p>
+<h2>Usage autorisé</h2><p>SignalTrack sert à suivre vos propres appareils, ou ceux dont le propriétaire est d'accord, et à mesurer votre propre réseau.</p>
+<h2>Usages interdits</h2><ul><li>Pister une personne à son insu.</li><li>Scanner des réseaux ou des machines de tiers.</li><li>Contourner les limites techniques du service.</li></ul>
+<h2>Nature des mesures</h2><p>La force du signal (RSSI) est une estimation bruitée. L'application n'est ni un outil de sécurité ni un dispositif de localisation précise.</p>
+<h2>Disponibilité</h2><p>Le service est fourni sans garantie de disponibilité continue ; l'application reste utilisable hors ligne.</p>
+<h2>Compte</h2><p>Réservé aux personnes de 15 ans ou plus. Vous pouvez le supprimer à tout moment.</p>
+<h2>Responsabilité, droit applicable et médiation</h2><p>À rédiger par le juriste selon le statut de l'éditeur.</p>`);
+
+export const deletionForm = () => page("Supprimer mon compte", `
+<h1>Supprimer mon compte SignalTrack</h1>
+<p>Vous pouvez supprimer votre compte depuis l'application (Réglages, Compte, Supprimer mon compte) ou avec ce formulaire, sans réinstaller l'application.</p>
+<p>Seront supprimés : votre compte, vos appareils, règles, mesures synchronisées, événements, rapports partagés et jetons de notification. Les sauvegardes du serveur sont effacées à leur rotation, sous 30 jours. Les données restées sur vos téléphones ne sont pas concernées.</p>
+<div class="card"><form id="f"><label for="email">Adresse e-mail du compte</label>
+<input id="email" name="email" type="email" required autocomplete="email">
+<button type="submit">Recevoir le lien de confirmation</button></form><p id="msg" class="muted" role="status"></p></div>
+<script>
+document.getElementById('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('msg');
+  msg.textContent = 'Envoi…';
+  const r = await fetch('/delete-account', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({email: document.getElementById('email').value})});
+  msg.textContent = r.status === 202
+    ? 'Si un compte existe avec cette adresse, un e-mail de confirmation vient d’être envoyé. Le lien est valable 24 heures.'
+    : 'La demande n’a pas pu être envoyée. Réessayez plus tard.';
+});
+</script>`);
+
+export const deletionConfirm = (token: string) => page("Confirmer la suppression", `
+<h1>Confirmer la suppression du compte</h1>
+<p>Cette action est définitive : votre compte et toutes les données associées seront supprimés.</p>
+<div class="card"><button id="b" type="button">Supprimer définitivement mon compte</button><p id="msg" class="muted" role="status"></p></div>
+<script>
+const token = ${JSON.stringify(token).replace(/</g, "\\u003c")};
+document.getElementById('b').addEventListener('click', async () => {
+  const msg = document.getElementById('msg');
+  msg.textContent = 'Suppression…';
+  const r = await fetch('/delete-account', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({token})});
+  msg.textContent = r.ok ? 'Votre compte et les données associées ont été supprimés.' : 'Lien invalide ou expiré : refaites une demande.';
+  document.getElementById('b').disabled = true;
+});
+</script>`);

@@ -1,0 +1,7 @@
+# Copier en local.properties (non versionné). Valeurs publiques côté client uniquement :
+# la clé « anon » est protégée par les politiques RLS ; aucun secret serveur ici.
+sdk.dir=/chemin/vers/Android/sdk
+signaltrack.supabaseUrl=https://supabase.mondomaine.fr
+signaltrack.supabaseAnonKey=eyJ...
+signaltrack.googleWebClientId=1234567890-xxxx.apps.googleusercontent.com
+signaltrack.webBaseUrl=https://supabase.mondomaine.fr/functions/v1/web

@@ -1,0 +1,65 @@
+# SignalTrack
+
+Application Android et iOS (Kotlin Multiplatform + Compose Multiplatform) pour suivre la proximité de
+ses appareils Bluetooth, diagnostiquer son Wi-Fi et surveiller sa connexion internet. Backend :
+Supabase auto-hébergé (Auth, Postgres avec RLS, Edge Functions, Storage).
+
+Toutes les fonctionnalités du cahier des charges (versions 1.0, 1.1 et 1.2) sont livrées dans une
+seule version : suivi et recherche « chaud / froid », alertes d'oubli et de seuil, journal,
+comparaison de sessions, export CSV / JSON / PDF et lien de partage, comptes (e-mail, Google, Apple),
+synchronisation, sentinelles avec push FCM / APNs et repli e-mail, sentinelles par pièce, dernière
+détection, alerte d'appareil inconnu, batterie GATT, assistant Wi-Fi, surveillance planifiée de la
+ligne, widgets Android et iOS, mode démo, FR / EN.
+
+## Structure
+
+| Dossier | Contenu |
+|---|---|
+| `core/` | Logique métier pure Kotlin, sans dépendance : lissage, proximité, présence, alertes, pièces, ligne, Wi-Fi, empreintes, synchronisation, exports. |
+| `shared/` | Données et services : base SQLDelight + SQLCipher, dépôts, moteur de synchronisation, moteur de suivi, sentinelle, ligne, appareil inconnu, assistant Wi-Fi, exports, client Supabase, scan Kable. |
+| `composeApp/` | Interface Compose commune, application Android (service de premier plan, WorkManager, FCM, widget Glance) et framework iOS. |
+| `iosApp/` | Application iOS (SwiftUI hôte, Keychain, Wi-Fi, BGTaskScheduler, Sign in with Apple, widget WidgetKit, extension de notification). Projet généré par XcodeGen. |
+| `supabase/` | Migration SQL (schéma, RLS, RPC, purge, cron), tests pgTAP, Edge Functions Deno et leurs tests. |
+| `.github/workflows/` | CI des pull requests, CI de `main`, nightly, release, déploiement backend, rappels. |
+| `docs/` | Architecture, tests, publication, matrice de traçabilité. |
+
+## Démarrer
+
+Prérequis : JDK 17, Android Studio (Narwhal ou plus récent), Xcode 26 sur Mac pour iOS, Deno 2 et la CLI
+Supabase pour le backend.
+
+```bash
+cp local.properties.example local.properties     # renseigner l'URL et la clé anon Supabase
+./gradlew :composeApp:installDebug               # Android
+cd iosApp && xcodegen generate && open SignalTrack.xcodeproj   # iOS
+```
+
+Sans URL Supabase, l'application fonctionne en mode local (sans compte) ; le mode démo permet de tout
+essayer sans appareil Bluetooth.
+
+### Backend
+
+```bash
+cp supabase/.env.example supabase/.env           # secrets des fonctions, jamais versionnés
+supabase db push --db-url "$DATABASE_URL"        # migration
+supabase test db                                 # tests pgTAP
+cd supabase/functions && deno test --allow-env _tests/
+```
+
+En base, définir `app.notify_url` et `app.notify_secret` (voir la migration) pour l'envoi des alertes,
+puis la politique de version dans `app_version_policy`.
+
+## Tests
+
+```bash
+./gradlew :core:jvmTest :shared:testDebugUnitTest koverVerify   # logique partagée (seuil 80 %)
+./gradlew :shared:iosSimulatorArm64Test                          # mêmes tests sur simulateur iOS
+./gradlew :composeApp:connectedDebugAndroidTest                  # parcours UI (émulateur)
+```
+
+Détails et résultats : [docs/TESTING.md](docs/TESTING.md).
+
+## Publication
+
+Une étiquette `vX.Y.Z` lance la release : AAB signé vers la piste interne Google Play, build TestFlight,
+migration et fonctions en production (après approbation). Voir [docs/RELEASE.md](docs/RELEASE.md).

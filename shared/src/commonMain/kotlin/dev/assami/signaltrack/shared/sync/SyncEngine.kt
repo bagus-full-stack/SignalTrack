@@ -1,0 +1,218 @@
+package dev.assami.signaltrack.shared.sync
+
+import dev.assami.signaltrack.core.sync.Backoff
+import dev.assami.signaltrack.core.sync.ConflictResolver
+import dev.assami.signaltrack.core.sync.Outbox
+import dev.assami.signaltrack.core.sync.OutboxOp
+import dev.assami.signaltrack.core.sync.needsFullResync
+import dev.assami.signaltrack.shared.platform.Clock
+import dev.assami.signaltrack.shared.remote.BackendException
+import dev.assami.signaltrack.shared.remote.RemoteSync
+import dev.assami.signaltrack.shared.store.LocalStore
+import dev.assami.signaltrack.shared.sync.Codecs.str
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+
+sealed class SyncStatus {
+    data object Idle : SyncStatus()
+    data object Running : SyncStatus()
+    data class Done(val atMs: Long, val pushed: Int, val pulled: Int) : SyncStatus()
+    data class Failed(val atMs: Long, val message: String, val nextRetryMs: Long) : SyncStatus()
+    data object SignedOut : SyncStatus()
+}
+
+data class SyncReport(val pushed: Int, val pulled: Int, val uploadedMinutes: Int, val uploadedProbes: Int)
+
+/**
+ * Synchronisation (annexe A.2) :
+ * 1. envoi de la file compactée par lots de 100, dans l'ordre parents → enfants ;
+ * 2. envoi des agrégats minute et des sondes (upsert, ajout seul) ;
+ * 3. reprise par pages avec curseur (updated_at, id), fusion « la dernière modification gagne ».
+ */
+class SyncEngine(
+    private val store: LocalStore,
+    private val remote: RemoteSync,
+    private val clock: Clock,
+) {
+    private val mutex = Mutex()
+    private val _status = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
+    val status: StateFlow<SyncStatus> = _status.asStateFlow()
+    private var failures = 0
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /** Délai conseillé avant le prochain essai après une erreur. */
+    fun nextRetryDelayMs(): Long = Backoff.delayMs(failures)
+
+    suspend fun syncOnce(): SyncReport = mutex.withLock {
+        _status.value = SyncStatus.Running
+        try {
+            val now = clock.nowMs()
+            val last = store.meta(META_LAST_SYNC)?.toLongOrNull()
+            if (needsFullResync(last, now)) {
+                for (t in Codecs.PULL_ORDER) store.saveSyncCursor(t, null, null)
+            }
+            val pushed = pushOutbox()
+            val minutes = pushMinutes()
+            val probes = pushProbes()
+            var pulled = 0
+            for (t in Codecs.PULL_ORDER) pulled += pullTable(t)
+            store.putMeta(META_LAST_SYNC, now.toString())
+            failures = 0
+            _status.value = SyncStatus.Done(clock.nowMs(), pushed, pulled)
+            SyncReport(pushed, pulled, minutes, probes)
+        } catch (e: BackendException) {
+            fail(e.message ?: e.code); throw e
+        } catch (e: Exception) {
+            fail(e.message ?: "erreur réseau"); throw e
+        }
+    }
+
+    private fun fail(message: String) {
+        failures++
+        _status.value = SyncStatus.Failed(clock.nowMs(), message, clock.nowMs() + Backoff.delayMs(failures))
+    }
+
+    internal suspend fun pushOutbox(): Int {
+        var total = 0
+        val entries = Outbox.compact(store.outbox(5_000))
+        val byTable = entries.groupBy { it.table }
+        for (table in Codecs.PUSH_ORDER) {
+            val list = byTable[table] ?: continue
+            for (batch in list.chunked(100)) {
+                val rows = JsonArray(batch.map { e ->
+                    val obj = json.parseToJsonElement(e.payload).jsonObject
+                    if (e.op == OutboxOp.DELETE && obj["deleted_at"] == null) {
+                        JsonObject(obj + ("deleted_at" to Codecs.primitive(dev.assami.signaltrack.shared.util.IsoTime.format(e.createdMs))))
+                    } else obj
+                })
+                try {
+                    total += remote.push(table, rows)
+                    // Toutes les entrées de cette ligne, y compris les états intermédiaires compactés.
+                    val ids = store.outbox(5_000).filter { o -> o.table == table && batch.any { it.rowId == o.rowId && o.id <= it.id } }.map { it.id }
+                    store.removeOutbox(ids)
+                } catch (e: BackendException) {
+                    store.bumpOutboxAttempts(batch.map { it.id })
+                    if (e.retryable) throw e
+                    // Ligne refusée définitivement (contrainte) : on l'écarte pour ne pas bloquer la file.
+                    store.removeOutbox(batch.map { it.id })
+                }
+            }
+        }
+        return total
+    }
+
+    internal suspend fun pushMinutes(): Int {
+        var n = 0
+        while (true) {
+            val pending = store.pendingMinutes(500)
+            if (pending.isEmpty()) break
+            val known = store.trackedDevices(includeDeleted = true).filter { it.deletedMs == null }.map { it.id }.toSet()
+            val sendable = pending.filter { it.deviceId in known }
+            if (sendable.isNotEmpty()) {
+                remote.upsert(Codecs.MEASUREMENT_MINUTE, JsonArray(sendable.map(Codecs::encodeMinute)), "tracked_device_id,minute")
+            }
+            store.markMinutesUploaded(pending)
+            n += sendable.size
+            if (pending.size < 500) break
+        }
+        return n
+    }
+
+    internal suspend fun pushProbes(): Int {
+        val pending = store.pendingProbes(500)
+        if (pending.isEmpty()) return 0
+        remote.upsert(Codecs.LINE_PROBE, JsonArray(pending.map(Codecs::encodeProbe)), "id")
+        store.markProbesUploaded(pending.map { it.id })
+        return pending.size
+    }
+
+    internal suspend fun pullTable(table: String): Int {
+        var count = 0
+        while (true) {
+            val (afterTs, afterId) = store.syncCursor(table)
+            val page = remote.pull(table, afterTs, afterId, PAGE)
+            if (page.isEmpty()) break
+            val pendingIds = store.outbox(5_000).filter { it.table == table }.map { it.rowId }.toSet()
+            for (row in page) {
+                apply(table, row, pendingIds)
+                count++
+            }
+            val last = page.last()
+            store.saveSyncCursor(table, last.str("updated_at"), last.str("_cursor_id"))
+            if (page.size < PAGE) break
+        }
+        return count
+    }
+
+    /**
+     * Sans modification locale en attente, la version du serveur fait foi : il a déjà tranché
+     * les conflits (et borné les horloges en avance). Avec une modification en attente, la plus
+     * récente gagne, l'horodatage local étant borné par l'heure du serveur.
+     */
+    private fun remoteWins(localModified: Long?, remoteModified: Long, pending: Boolean, serverTs: Long?): Boolean {
+        if (localModified == null || !pending) return true
+        val local = serverTs?.let { ConflictResolver.clamp(localModified, it) } ?: localModified
+        return remoteModified >= local
+    }
+
+    private suspend fun apply(table: String, row: JsonObject, pendingIds: Set<String>) {
+        val serverTs = row.str("updated_at")?.let { dev.assami.signaltrack.shared.util.IsoTime.parse(it) }
+        fun pending(id: String) = id in pendingIds
+        when (table) {
+            Codecs.USER_SETTING -> {
+                val r = Codecs.decodeSettings(row)
+                val local = store.settings()
+                if (remoteWins(local.modifiedMs.takeIf { it > 0 }, r.modifiedMs, pending("me"), serverTs)) {
+                    // Le sel d'empreinte n'est jamais effacé par une version qui n'en a pas.
+                    store.saveSettings(r.copy(fingerprintSalt = r.fingerprintSalt ?: local.fingerprintSalt))
+                }
+            }
+            Codecs.APP_DEVICE -> {
+                val r = Codecs.decodeAppDevice(row)
+                val local = store.appDevices().firstOrNull { it.id == r.id }
+                val merged = if (local == null || remoteWins(local.modifiedMs, r.modifiedMs, pending(r.id), serverTs)) r
+                // Les champs tenus par le serveur (battement, batterie) sont toujours repris.
+                else local.copy(lastHeartbeatMs = r.lastHeartbeatMs, batteryPercent = r.batteryPercent, charging = r.charging)
+                store.upsertAppDevice(merged)
+            }
+            Codecs.TRACKED_DEVICE -> {
+                val local = store.trackedDevice(row.str("id") ?: return)
+                val r = Codecs.decodeTracked(row, local)
+                if (remoteWins(local?.modifiedMs, r.modifiedMs, pending(r.id), serverTs)) store.upsertTrackedDevice(r)
+            }
+            Codecs.ALERT_RULE -> {
+                val r = Codecs.decodeRule(row)
+                val local = store.alertRules().firstOrNull { it.id == r.id }
+                if (remoteWins(local?.modifiedMs, r.modifiedMs, pending(r.id), serverTs)) store.upsertAlertRule(r)
+            }
+            Codecs.JOURNAL_EVENT -> {
+                val r = Codecs.decodeJournal(row) ?: return
+                val local = store.journal().firstOrNull { it.id == r.id }
+                if (remoteWins(local?.modifiedMs, r.modifiedMs, pending(r.id), serverTs)) store.upsertJournal(r)
+            }
+            Codecs.SESSION_NOTE -> {
+                val r = Codecs.decodeNote(row)
+                val local = store.sessionNotes().firstOrNull { it.id == r.id }
+                if (remoteWins(local?.modifiedMs, r.modifiedMs, pending(r.id), serverTs)) store.upsertSessionNote(r)
+            }
+            Codecs.LINE_EPISODE -> {
+                val r = Codecs.decodeEpisode(row)
+                val local = store.lineEpisodes().firstOrNull { it.id == r.id }
+                if (remoteWins(local?.modifiedMs, r.modifiedMs, pending(r.id), serverTs)) store.upsertLineEpisode(r)
+            }
+            Codecs.DEVICE_SIGHTING -> store.upsertSighting(Codecs.decodeSighting(row))
+        }
+    }
+
+    companion object {
+        const val PAGE = 500
+        const val META_LAST_SYNC = "last_sync_ms"
+    }
+}

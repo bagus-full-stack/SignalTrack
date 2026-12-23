@@ -1,0 +1,48 @@
+package dev.assami.signaltrack.shared.auth
+
+import kotlinx.coroutines.flow.StateFlow
+
+data class Account(val userId: String, val email: String?, val providers: List<String>)
+
+sealed class AuthState {
+    data object Loading : AuthState()
+    /** Utilisation sans compte : tout reste sur le téléphone (F-ACC-01). */
+    data object Guest : AuthState()
+    data class SignedIn(val account: Account) : AuthState()
+}
+
+enum class SocialProvider { GOOGLE, APPLE }
+
+/**
+ * Comptes (section 5.9) : e-mail + mot de passe, Google, Apple. Les liaisons de comptes sont
+ * manuelles côté serveur (config.toml) ; la suppression révoque aussi le jeton Apple (TN3194).
+ */
+interface AuthService {
+    val state: StateFlow<AuthState>
+    suspend fun signInWithEmail(email: String, password: String)
+    suspend fun signUpWithEmail(email: String, password: String)
+    suspend fun sendPasswordReset(email: String)
+    /** Connexion par le navigateur (OAuth + lien profond) : repli universel. */
+    suspend fun signInWith(provider: SocialProvider)
+    /**
+     * Connexion native : jeton d'identité obtenu par Credential Manager (Google, Android) ou
+     * AuthenticationServices (Apple, iOS). Pour Apple, le code d'autorisation est envoyé au serveur
+     * afin de pouvoir révoquer l'accès lors de la suppression du compte (TN3194).
+     */
+    suspend fun signInWithIdToken(provider: SocialProvider, idToken: String, rawNonce: String?, authorizationCode: String?)
+    suspend fun signOut()
+    suspend fun deleteAccount()
+    fun accessToken(): String?
+}
+
+object PasswordRules {
+    const val MIN_LENGTH = 10
+
+    fun problems(password: String): List<String> = buildList {
+        if (password.length < MIN_LENGTH) add("Au moins $MIN_LENGTH caractères")
+        if (password.none { it.isDigit() }) add("Au moins un chiffre")
+        if (password.none { it.isLetter() }) add("Au moins une lettre")
+    }
+
+    fun isValidEmail(email: String) = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$").matches(email.trim())
+}

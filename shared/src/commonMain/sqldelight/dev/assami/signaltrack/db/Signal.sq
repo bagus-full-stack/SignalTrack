@@ -1,0 +1,275 @@
+-- Base locale chiffrée (SQLCipher). Les adresses BLE et mesures brutes ne quittent jamais le téléphone.
+
+CREATE TABLE tracked_device (
+  id TEXT NOT NULL PRIMARY KEY,
+  platform_id TEXT,
+  display_name TEXT NOT NULL,
+  detected_name TEXT,
+  fingerprint_hash TEXT,
+  rssi_at_one_meter INTEGER,
+  first_seen_ms INTEGER NOT NULL,
+  last_seen_ms INTEGER,
+  last_rssi INTEGER,
+  modified_ms INTEGER NOT NULL,
+  deleted_ms INTEGER
+);
+CREATE INDEX tracked_device_platform ON tracked_device(platform_id);
+
+CREATE TABLE app_device (
+  id TEXT NOT NULL PRIMARY KEY,
+  platform TEXT NOT NULL,
+  role TEXT NOT NULL,
+  name TEXT NOT NULL,
+  room TEXT,
+  room_offset_db REAL NOT NULL DEFAULT 0,
+  last_heartbeat_ms INTEGER,
+  battery_percent INTEGER,
+  charging INTEGER,
+  app_version TEXT,
+  modified_ms INTEGER NOT NULL,
+  deleted_ms INTEGER
+);
+
+CREATE TABLE alert_rule (
+  id TEXT NOT NULL PRIMARY KEY,
+  device_id TEXT NOT NULL,
+  type TEXT NOT NULL,
+  threshold_dbm INTEGER,
+  loss_delay_s INTEGER,
+  enabled INTEGER NOT NULL,
+  modified_ms INTEGER NOT NULL,
+  deleted_ms INTEGER
+);
+
+CREATE TABLE journal_event (
+  id TEXT NOT NULL PRIMARY KEY,
+  device_id TEXT,
+  type TEXT NOT NULL,
+  occurred_ms INTEGER NOT NULL,
+  detail TEXT NOT NULL,
+  modified_ms INTEGER NOT NULL,
+  deleted_ms INTEGER
+);
+CREATE INDEX journal_time ON journal_event(occurred_ms);
+
+CREATE TABLE session_note (
+  id TEXT NOT NULL PRIMARY KEY,
+  device_id TEXT NOT NULL,
+  started_ms INTEGER NOT NULL,
+  ended_ms INTEGER,
+  note TEXT NOT NULL,
+  modified_ms INTEGER NOT NULL,
+  deleted_ms INTEGER
+);
+
+CREATE TABLE measurement (
+  device_id TEXT NOT NULL,
+  timestamp_ms INTEGER NOT NULL,
+  rssi_raw INTEGER NOT NULL,
+  rssi_smoothed REAL NOT NULL,
+  PRIMARY KEY (device_id, timestamp_ms)
+);
+CREATE INDEX measurement_time ON measurement(timestamp_ms);
+
+CREATE TABLE measurement_minute (
+  device_id TEXT NOT NULL,
+  minute_ms INTEGER NOT NULL,
+  rssi_avg REAL NOT NULL,
+  rssi_min INTEGER NOT NULL,
+  rssi_max INTEGER NOT NULL,
+  samples INTEGER NOT NULL,
+  uploaded INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (device_id, minute_ms)
+);
+
+CREATE TABLE sighting (
+  device_id TEXT NOT NULL,
+  sentinel_id TEXT NOT NULL,
+  seen_ms INTEGER NOT NULL,
+  rssi_smoothed REAL,
+  proximity INTEGER,
+  PRIMARY KEY (device_id, sentinel_id)
+);
+
+CREATE TABLE line_probe (
+  id TEXT NOT NULL PRIMARY KEY,
+  app_device_id TEXT NOT NULL,
+  probed_ms INTEGER NOT NULL,
+  median_ms REAL,
+  loss_pct REAL NOT NULL,
+  jitter_ms REAL,
+  network_type TEXT NOT NULL,
+  rssi INTEGER,
+  control_reachable INTEGER,
+  uploaded INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX line_probe_time ON line_probe(probed_ms);
+
+CREATE TABLE line_episode (
+  id TEXT NOT NULL PRIMARY KEY,
+  app_device_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  cause TEXT,
+  started_ms INTEGER NOT NULL,
+  ended_ms INTEGER,
+  modified_ms INTEGER NOT NULL
+);
+
+CREATE TABLE observation (
+  fingerprint TEXT NOT NULL PRIMARY KEY,
+  first_seen_ms INTEGER NOT NULL,
+  last_seen_ms INTEGER NOT NULL,
+  context_changes INTEGER NOT NULL,
+  status TEXT NOT NULL,
+  alerted_at_ms INTEGER,
+  last_context_id INTEGER NOT NULL
+);
+
+CREATE TABLE kv (
+  key TEXT NOT NULL PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+CREATE TABLE sync_cursor (
+  table_name TEXT NOT NULL PRIMARY KEY,
+  after_ts TEXT,
+  after_id TEXT
+);
+
+CREATE TABLE outbox (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  table_name TEXT NOT NULL,
+  row_id TEXT NOT NULL,
+  op TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  created_ms INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0
+);
+
+-- Appareils suivis -----------------------------------------------------------------------------
+selectTracked:
+SELECT * FROM tracked_device WHERE deleted_ms IS NULL ORDER BY display_name COLLATE NOCASE;
+selectTrackedAll:
+SELECT * FROM tracked_device ORDER BY display_name COLLATE NOCASE;
+selectTrackedById:
+SELECT * FROM tracked_device WHERE id = ?;
+upsertTracked:
+INSERT OR REPLACE INTO tracked_device VALUES ?;
+updateLastSeen:
+UPDATE tracked_device SET last_seen_ms = ?, last_rssi = ? WHERE id = ?;
+
+-- Téléphones -------------------------------------------------------------------------------------
+selectAppDevices:
+SELECT * FROM app_device WHERE deleted_ms IS NULL ORDER BY name;
+upsertAppDevice:
+INSERT OR REPLACE INTO app_device VALUES ?;
+
+-- Règles ----------------------------------------------------------------------------------------
+selectRules:
+SELECT * FROM alert_rule WHERE deleted_ms IS NULL;
+upsertRule:
+INSERT OR REPLACE INTO alert_rule VALUES ?;
+
+-- Journal et notes ------------------------------------------------------------------------------
+selectJournal:
+SELECT * FROM journal_event WHERE deleted_ms IS NULL ORDER BY occurred_ms DESC LIMIT ?;
+selectJournalById:
+SELECT * FROM journal_event WHERE id = ?;
+upsertJournal:
+INSERT OR REPLACE INTO journal_event VALUES ?;
+selectNotesForDevice:
+SELECT * FROM session_note WHERE device_id = ? AND deleted_ms IS NULL ORDER BY started_ms DESC;
+selectNotes:
+SELECT * FROM session_note WHERE deleted_ms IS NULL;
+upsertNote:
+INSERT OR REPLACE INTO session_note VALUES ?;
+
+-- Mesures ---------------------------------------------------------------------------------------
+insertMeasurement:
+INSERT OR REPLACE INTO measurement VALUES ?;
+selectMeasurements:
+SELECT * FROM measurement WHERE device_id = ? AND timestamp_ms BETWEEN ? AND ? ORDER BY timestamp_ms;
+upsertMinute:
+INSERT OR REPLACE INTO measurement_minute VALUES ?;
+selectMinutes:
+SELECT * FROM measurement_minute WHERE device_id = ? AND minute_ms BETWEEN ? AND ? ORDER BY minute_ms;
+selectPendingMinutes:
+SELECT * FROM measurement_minute WHERE uploaded = 0 ORDER BY minute_ms LIMIT ?;
+markMinuteUploaded:
+UPDATE measurement_minute SET uploaded = 1 WHERE device_id = ? AND minute_ms = ?;
+purgeMeasurements:
+DELETE FROM measurement WHERE timestamp_ms < ?;
+purgeMinutes:
+DELETE FROM measurement_minute WHERE minute_ms < ?;
+purgeProbes:
+DELETE FROM line_probe WHERE probed_ms < ?;
+changes:
+SELECT changes();
+
+-- Sentinelles -----------------------------------------------------------------------------------
+upsertSighting:
+INSERT OR REPLACE INTO sighting VALUES ?;
+selectSightingsForDevice:
+SELECT * FROM sighting WHERE device_id = ?;
+selectSightings:
+SELECT * FROM sighting;
+
+-- Ligne -----------------------------------------------------------------------------------------
+insertProbe:
+INSERT OR REPLACE INTO line_probe VALUES ?;
+selectProbes:
+SELECT * FROM line_probe WHERE probed_ms BETWEEN ? AND ? ORDER BY probed_ms;
+selectPendingProbes:
+SELECT * FROM line_probe WHERE uploaded = 0 ORDER BY probed_ms LIMIT ?;
+markProbeUploaded:
+UPDATE line_probe SET uploaded = 1 WHERE id IN ?;
+upsertEpisode:
+INSERT OR REPLACE INTO line_episode VALUES ?;
+selectEpisodes:
+SELECT * FROM line_episode ORDER BY started_ms DESC;
+
+-- Appareils inconnus ----------------------------------------------------------------------------
+selectObservations:
+SELECT * FROM observation;
+deleteObservations:
+DELETE FROM observation;
+insertObservation:
+INSERT OR REPLACE INTO observation VALUES ?;
+
+-- Clé-valeur, curseurs, file d'envoi ------------------------------------------------------------
+selectKv:
+SELECT value FROM kv WHERE key = ?;
+upsertKv:
+INSERT OR REPLACE INTO kv VALUES (?, ?);
+deleteKv:
+DELETE FROM kv WHERE key = ?;
+selectCursor:
+SELECT * FROM sync_cursor WHERE table_name = ?;
+upsertCursor:
+INSERT OR REPLACE INTO sync_cursor VALUES (?, ?, ?);
+insertOutbox:
+INSERT INTO outbox (table_name, row_id, op, payload, created_ms) VALUES (?, ?, ?, ?, ?);
+selectOutbox:
+SELECT * FROM outbox ORDER BY id LIMIT ?;
+deleteOutbox:
+DELETE FROM outbox WHERE id IN ?;
+bumpOutbox:
+UPDATE outbox SET attempts = attempts + 1 WHERE id IN ?;
+
+-- Effacement ------------------------------------------------------------------------------------
+wipeAll {
+  DELETE FROM tracked_device;
+  DELETE FROM app_device;
+  DELETE FROM alert_rule;
+  DELETE FROM journal_event;
+  DELETE FROM session_note;
+  DELETE FROM measurement;
+  DELETE FROM measurement_minute;
+  DELETE FROM sighting;
+  DELETE FROM line_probe;
+  DELETE FROM line_episode;
+  DELETE FROM observation;
+  DELETE FROM kv;
+  DELETE FROM sync_cursor;
+  DELETE FROM outbox;
+}
