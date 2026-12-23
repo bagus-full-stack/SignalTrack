@@ -53,6 +53,7 @@ class RecordingNotifier : Notifier {
 class FakeInfo(var battery: Int? = 80, var charging: Boolean? = true) : DeviceInfo {
     override val platform = Platform.ANDROID
     override val appVersion = "1.0.0"
+    override val language = "fr"
     override val defaultDeviceName = "Pixel test"
     override fun batteryPercent() = battery
     override fun isCharging() = charging

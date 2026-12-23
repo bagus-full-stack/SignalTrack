@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.shared.engine
 
+import dev.assami.signaltrack.core.L10n.t
 import dev.assami.signaltrack.core.line.DataBudget
 import dev.assami.signaltrack.core.line.EpisodeKind
 import dev.assami.signaltrack.core.line.LineEpisode
@@ -122,11 +123,11 @@ class LineMonitorService(
         val previous = _state.value.openOutageSinceMs
         if (openOutage != null && previous == null) {
             repo.log(JournalType.LINE_OUTAGE, null, openOutage.startMs, mapOf("cause" to openOutage.cause.name.lowercase()))
-            notify(NotificationKind.LINE_OUTAGE, "Connexion coupée", "La connexion ne répond plus depuis ${fmtTime(openOutage.startMs, nowMs)}.", nowMs)
+            notify(NotificationKind.LINE_OUTAGE, t("Connexion coupée", "Connection lost"), t("La connexion ne répond plus depuis ${fmtTime(openOutage.startMs, nowMs)}.", "The connection has not responded for ${fmtTime(openOutage.startMs, nowMs)}."), nowMs)
             onLineEvent(true, openOutage.startMs)
         } else if (openOutage == null && previous != null) {
             repo.log(JournalType.LINE_RESTORED, null, nowMs, mapOf("down_s" to ((nowMs - previous) / 1000).toString()))
-            notify(NotificationKind.LINE_RESTORED, "Connexion rétablie", "La connexion fonctionne de nouveau.", nowMs)
+            notify(NotificationKind.LINE_RESTORED, t("Connexion rétablie", "Connection restored"), t("La connexion fonctionne de nouveau.", "The connection works again."), nowMs)
             onLineEvent(false, nowMs)
         }
         _state.value = _state.value.copy(openOutageSinceMs = openOutage?.startMs, enabled = settings.lineMonitoring)

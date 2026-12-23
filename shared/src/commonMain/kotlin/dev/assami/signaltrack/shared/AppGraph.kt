@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.shared
 
+import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.core.scan.DeviceFilter
 import dev.assami.signaltrack.core.scan.SortOrder
 import dev.assami.signaltrack.core.model.Platform
@@ -208,6 +209,7 @@ class AppGraph(val platform: PlatformServices) {
             val device = thisDevice()
             sentinel?.bind(device)
             val settings = store.settings()
+            applyLanguage(settings.language)
             cachedTarget = targetFrom(settings.lineTarget)
             tracking.reload()
             restoreScanFilter()
@@ -221,7 +223,7 @@ class AppGraph(val platform: PlatformServices) {
             checkVersion()
         }
         // Rechargement du moteur à chaque changement des données qui le configurent.
-        scope.launch { store.observeSettings().distinctUntilChanged().collect { s -> cachedTarget = targetFrom(s.lineTarget); tracking.reload() } }
+        scope.launch { store.observeSettings().distinctUntilChanged().collect { s -> applyLanguage(s.language); cachedTarget = targetFrom(s.lineTarget); tracking.reload() } }
         scope.launch { store.observeTrackedDevices().map { l -> l.map { it.id to it.modifiedMs } }.distinctUntilChanged().collect { tracking.reload() } }
         scope.launch { store.observeAlertRules().distinctUntilChanged().collect { tracking.reload() } }
         // Le moteur publie l'état des widgets à chaque changement visible.
@@ -245,6 +247,10 @@ class AppGraph(val platform: PlatformServices) {
                 if (minute % 5 == 0) runCatching { syncNow() }
             }
         }
+    }
+
+    private fun applyLanguage(chosen: String?) {
+        L10n.english = (chosen ?: platform.info.language.take(2)) == "en"
     }
 
     private fun targetFrom(custom: String?): ProbeTarget {

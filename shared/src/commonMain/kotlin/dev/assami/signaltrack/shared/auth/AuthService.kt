@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.shared.auth
 
+import dev.assami.signaltrack.core.L10n.t
 import kotlinx.coroutines.flow.StateFlow
 
 data class Account(val userId: String, val email: String?, val providers: List<String>)
@@ -42,9 +43,9 @@ object PasswordRules {
     const val MIN_LENGTH = 10
 
     fun problems(password: String): List<String> = buildList {
-        if (password.length < MIN_LENGTH) add("Au moins $MIN_LENGTH caractères")
-        if (password.none { it.isDigit() }) add("Au moins un chiffre")
-        if (password.none { it.isLetter() }) add("Au moins une lettre")
+        if (password.length < MIN_LENGTH) add(t("Au moins $MIN_LENGTH caractères", "At least $MIN_LENGTH characters"))
+        if (password.none { it.isDigit() }) add(t("Au moins un chiffre", "At least one digit"))
+        if (password.none { it.isLetter() }) add(t("Au moins une lettre", "At least one letter"))
     }
 
     fun isValidEmail(email: String) = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$").matches(email.trim())

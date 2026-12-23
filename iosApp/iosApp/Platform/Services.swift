@@ -70,6 +70,7 @@ final class DeviceInfoService: NSObject, DeviceInfo {
         DispatchQueue.main.async { UIDevice.current.isBatteryMonitoringEnabled = true }
     }
     var platform: Platform { .ios }
+    var language: String { String((Locale.preferredLanguages.first ?? "fr").prefix(2)) }
     var appVersion: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0" }
     var defaultDeviceName: String { UIDevice.current.model }
 

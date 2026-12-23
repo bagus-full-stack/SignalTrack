@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.core.wifi
 
+import dev.assami.signaltrack.core.L10n.t
 import dev.assami.signaltrack.core.line.LineQuality
 import dev.assami.signaltrack.core.line.ProbeResult
 import dev.assami.signaltrack.core.model.PlatformCapabilities
@@ -104,9 +105,9 @@ object WifiAdvisor {
             if (current != null && best != null && best.channel != connected.channel && current.score - best.score >= 1.0) {
                 out += Advice(
                     AdviceKind.CHANGE_CHANNEL,
-                    "Passer le routeur sur le canal ${best.channel}",
-                    "Le canal ${connected.channel} est partagé avec des réseaux voisins. Le changement se fait dans les réglages de votre box.",
-                    "Charge du canal ${connected.channel} : ${fmt(current.score)} ; canal ${best.channel} : ${fmt(best.score)} (${ctx.nearby.size} réseaux vus).",
+                    t("Passer le routeur sur le canal ${best.channel}", "Move the router to channel ${best.channel}"),
+                    t("Le canal ${connected.channel} est partagé avec des réseaux voisins. Le changement se fait dans les réglages de votre box.", "Channel ${connected.channel} is shared with neighbouring networks. Change it in your router settings."),
+                    t("Charge du canal ${connected.channel} : ${fmt(current.score)} ; canal ${best.channel} : ${fmt(best.score)} (${ctx.nearby.size} réseaux vus).", "Load on channel ${connected.channel}: ${fmt(current.score)}; channel ${best.channel}: ${fmt(best.score)} (${ctx.nearby.size} networks seen)."),
                     if (current.score - best.score >= 2.5) Certainty.HIGH else Certainty.MEDIUM,
                     priority = 2,
                 )
@@ -120,9 +121,9 @@ object WifiAdvisor {
             if (fiveGhz?.rssi != null && fiveGhz.rssi >= -70) {
                 out += Advice(
                     AdviceKind.SWITCH_TO_5GHZ,
-                    "Utiliser la bande 5 GHz",
-                    "Votre réseau émet aussi en 5 GHz, généralement plus rapide et moins encombré à courte distance.",
-                    "Même réseau vu en 5 GHz à ${fiveGhz.rssi} dBm (canal ${fiveGhz.channel}).",
+                    t("Utiliser la bande 5 GHz", "Use the 5 GHz band"),
+                    t("Votre réseau émet aussi en 5 GHz, généralement plus rapide et moins encombré à courte distance.", "Your network also broadcasts on 5 GHz, usually faster and less crowded at short range."),
+                    t("Même réseau vu en 5 GHz à ${fiveGhz.rssi} dBm (canal ${fiveGhz.channel}).", "Same network seen on 5 GHz at ${fiveGhz.rssi} dBm (channel ${fiveGhz.channel})."),
                     Certainty.MEDIUM,
                     priority = 3,
                 )
@@ -133,9 +134,9 @@ object WifiAdvisor {
         if (rssi != null && rssi < -75) {
             out += Advice(
                 AdviceKind.MOVE_CLOSER,
-                "Rapprocher le téléphone ou le routeur",
-                "Le signal est faible à cet endroit. Un répéteur ou un point d'accès supplémentaire peut aussi aider.",
-                "Signal mesuré : $rssi dBm (seuil de confort : -70 dBm).",
+                t("Rapprocher le téléphone ou le routeur", "Move the phone or router closer"),
+                t("Le signal est faible à cet endroit. Un répéteur ou un point d'accès supplémentaire peut aussi aider.", "Signal is weak here. A repeater or extra access point may also help."),
+                t("Signal mesuré : $rssi dBm (seuil de confort : -70 dBm).", "Measured signal: $rssi dBm (comfort threshold: -70 dBm)."),
                 if (rssi < -82) Certainty.HIGH else Certainty.MEDIUM,
                 priority = 1,
             )
@@ -149,9 +150,9 @@ object WifiAdvisor {
             if (bad && goodSignal) {
                 out += Advice(
                     AdviceKind.CHECK_LINE,
-                    "Vérifier la box ou la ligne",
-                    "Le Wi-Fi semble correct mais la connexion répond mal : le problème vient probablement de la box, du câble ou de l'opérateur.",
-                    "Latence médiane ${fmt(probe.medianMs)} ms, perte ${fmt(probe.lossPct)} %" +
+                    t("Vérifier la box ou la ligne", "Check the router or line"),
+                    t("Le Wi-Fi semble correct mais la connexion répond mal : le problème vient probablement de la box, du câble ou de l'opérateur.", "Wi-Fi looks fine but the connection responds badly: the router, cable or provider is the likely cause."),
+                    t("Latence médiane", "Median latency") + " ${fmt(probe.medianMs)} ms, " + t("perte", "loss") + " ${fmt(probe.lossPct)} %" +
                         (rssi?.let { ", signal $it dBm" } ?: "") + ".",
                     if (rssi != null) Certainty.MEDIUM else Certainty.LOW,
                     priority = if (probe.lossPct >= 100.0) 0 else 1,
@@ -162,11 +163,11 @@ object WifiAdvisor {
         if (out.isEmpty()) {
             out += Advice(
                 AdviceKind.NONE,
-                "Aucun problème détecté",
-                "Les mesures disponibles sont dans les valeurs habituelles.",
+                t("Aucun problème détecté", "No problem detected"),
+                t("Les mesures disponibles sont dans les valeurs habituelles.", "Available readings are within usual values."),
                 buildString {
-                    append(if (rssi != null) "Signal $rssi dBm" else "Signal Wi-Fi non mesurable sur cet appareil")
-                    probe?.medianMs?.let { append(", latence ${fmt(it)} ms, perte ${fmt(probe.lossPct)} %") }
+                    append(if (rssi != null) "Signal $rssi dBm" else t("Signal Wi-Fi non mesurable sur cet appareil", "Wi-Fi signal cannot be measured on this device"))
+                    probe?.medianMs?.let { append(t(", latence ${fmt(it)} ms, perte ${fmt(probe.lossPct)} %", ", latency ${fmt(it)} ms, loss ${fmt(probe.lossPct)} %")) }
                     append('.')
                 },
                 Certainty.LOW,
@@ -186,9 +187,9 @@ object WifiAdvisor {
         val parts = mutableListOf<String>()
         if (rssiBefore != null && rssiAfter != null) parts += "signal ${signed(rssiAfter - rssiBefore)} dB"
         if (before.medianMs != null && after.medianMs != null)
-            parts += "latence ${signed((after.medianMs - before.medianMs).toInt())} ms"
-        parts += "perte ${signed((after.lossPct - before.lossPct).toInt())} points"
-        return "Après l'action : " + parts.joinToString(", ") + "."
+            parts += t("latence", "latency") + " ${signed((after.medianMs - before.medianMs).toInt())} ms"
+        parts += t("perte", "loss") + " ${signed((after.lossPct - before.lossPct).toInt())} points"
+        return t("Après l'action : ", "After the action: ") + parts.joinToString(", ") + "."
     }
 
     private fun signed(v: Int) = if (v > 0) "+$v" else v.toString()

@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.android
 
+import dev.assami.signaltrack.core.L10n.t
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -161,7 +162,7 @@ class MainActivity : ComponentActivity(), PlatformUi {
             } catch (_: GetCredentialCancellationException) {
                 // L'utilisateur a fermé la fenêtre : rien à signaler.
             } catch (e: Exception) {
-                onError(e.message ?: "Connexion Google impossible")
+                onError(e.message ?: t("Connexion Google impossible", "Google sign-in failed"))
             }
         }
         return true

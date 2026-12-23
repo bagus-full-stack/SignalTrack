@@ -61,6 +61,8 @@ interface DeviceInfo {
     val platform: Platform
     val appVersion: String
     val defaultDeviceName: String
+    /** Code de langue du système (« fr », « en »…). */
+    val language: String
     fun batteryPercent(): Int?
     fun isCharging(): Boolean?
 }

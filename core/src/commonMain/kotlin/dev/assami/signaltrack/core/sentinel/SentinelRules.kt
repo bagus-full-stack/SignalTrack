@@ -1,5 +1,7 @@
 package dev.assami.signaltrack.core.sentinel
 
+import dev.assami.signaltrack.core.L10n.t
+
 /** Rôle d'un téléphone du compte (F-SEN-01). */
 enum class DeviceRole { SENTINEL, RECEIVER }
 
@@ -36,10 +38,10 @@ data class IosSentinelConditions(
     val allMet: Boolean get() = appInForeground && charging && screenKeptOn && bluetoothOn
 
     fun missing(): List<String> = buildList {
-        if (!bluetoothOn) add("Activer le Bluetooth")
-        if (!charging) add("Brancher le téléphone")
-        if (!appInForeground) add("Garder l'application ouverte")
-        if (!screenKeptOn) add("Laisser l'écran allumé")
+        if (!bluetoothOn) add(t("Activer le Bluetooth", "Turn on Bluetooth"))
+        if (!charging) add(t("Brancher le téléphone", "Plug in the phone"))
+        if (!appInForeground) add(t("Garder l'application ouverte", "Keep the app open"))
+        if (!screenKeptOn) add(t("Laisser l'écran allumé", "Keep the screen on"))
     }
 }
 

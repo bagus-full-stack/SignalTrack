@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.shared.engine
 
+import dev.assami.signaltrack.core.L10n.t
 import dev.assami.signaltrack.core.alerts.AlertNotification
 import dev.assami.signaltrack.core.alerts.NotificationKind
 import dev.assami.signaltrack.core.identity.Fingerprint
@@ -75,8 +76,8 @@ class UnknownDeviceService(
             repo.log(JournalType.UNKNOWN_DEVICE, null, now, mapOf("minutes" to ((o.lastSeenMs - o.firstSeenMs) / 60_000).toString()))
             notifier.show(
                 AlertNotification(
-                    NotificationKind.UNKNOWN_DEVICE, null, "Appareil inconnu à proximité",
-                    "Un appareil Bluetooth inconnu semble se déplacer avec vous depuis ${(o.lastSeenMs - o.firstSeenMs) / 60_000} minutes.",
+                    NotificationKind.UNKNOWN_DEVICE, null, t("Appareil inconnu à proximité", "Unknown device nearby"),
+                    t("Un appareil Bluetooth inconnu semble se déplacer avec vous depuis ${(o.lastSeenMs - o.firstSeenMs) / 60_000} minutes.", "An unknown Bluetooth device seems to have moved with you for ${(o.lastSeenMs - o.firstSeenMs) / 60_000} minutes."),
                     now,
                 ),
             )

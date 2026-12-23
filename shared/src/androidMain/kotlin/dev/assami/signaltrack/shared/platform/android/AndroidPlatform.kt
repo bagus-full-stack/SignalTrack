@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.shared.platform.android
 
+import dev.assami.signaltrack.core.L10n.t
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
@@ -60,6 +61,7 @@ class AndroidClock : Clock {
 }
 
 class AndroidDeviceInfo(private val context: Context, override val appVersion: String) : DeviceInfo {
+    override val language: String get() = java.util.Locale.getDefault().language
     override val platform = Platform.ANDROID
     override val defaultDeviceName: String =
         Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) ?: "${Build.MANUFACTURER} ${Build.MODEL}"
@@ -175,10 +177,10 @@ class AndroidNotifier(private val context: Context, private val launchIntent: ()
         fun createChannels(context: Context) {
             val nm = context.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannels(listOf(
-                NotificationChannel(CHANNEL_ALERTS, "Alertes d'appareils", NotificationManager.IMPORTANCE_HIGH).apply { description = "Appareil hors de portée, seuil franchi, appareil inconnu" },
-                NotificationChannel(CHANNEL_SENTINEL, "Sentinelles", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "Sentinelle hors ligne, batterie faible" },
-                NotificationChannel(CHANNEL_LINE, "Connexion internet", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "Coupures et rétablissements" },
-                NotificationChannel(CHANNEL_SERVICE, "Surveillance en cours", NotificationManager.IMPORTANCE_LOW).apply { description = "Notification permanente du suivi en arrière-plan" },
+                NotificationChannel(CHANNEL_ALERTS, t("Alertes d'appareils", "Device alerts"), NotificationManager.IMPORTANCE_HIGH).apply { description = t("Appareil hors de portée, seuil franchi, appareil inconnu", "Device out of range, threshold crossed, unknown device") },
+                NotificationChannel(CHANNEL_SENTINEL, t("Sentinelles", "Sentinels"), NotificationManager.IMPORTANCE_DEFAULT).apply { description = t("Sentinelle hors ligne, batterie faible", "Sentinel offline, low battery") },
+                NotificationChannel(CHANNEL_LINE, t("Connexion internet", "Internet connection"), NotificationManager.IMPORTANCE_DEFAULT).apply { description = t("Coupures et rétablissements", "Outages and recoveries") },
+                NotificationChannel(CHANNEL_SERVICE, t("Surveillance en cours", "Monitoring active"), NotificationManager.IMPORTANCE_LOW).apply { description = t("Notification permanente du suivi en arrière-plan", "Ongoing notification for background tracking") },
             ))
         }
     }
@@ -241,7 +243,7 @@ class AndroidFileSharer(private val context: Context) : FileSharer {
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(send, "Partager le rapport").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent.createChooser(send, t("Partager le rapport", "Share report")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
 

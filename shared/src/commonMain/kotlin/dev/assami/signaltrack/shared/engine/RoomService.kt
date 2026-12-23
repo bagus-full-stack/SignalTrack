@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.shared.engine
 
+import dev.assami.signaltrack.core.L10n.t
 import dev.assami.signaltrack.core.rooms.Confidence
 import dev.assami.signaltrack.core.rooms.MultiSentinelLoss
 import dev.assami.signaltrack.core.rooms.RoomEstimate
@@ -42,14 +43,14 @@ class RoomService(private val estimator: RoomEstimator = RoomEstimator()) {
             val last = MultiSentinelLoss.lastSeen(mine.associate { it.sentinelId to it.seenMs })
             val local = d.lastSeenMs
             val (by, room, at) = when {
-                local != null && (last == null || local >= last.second) -> Triple("Ce téléphone", null, local)
+                local != null && (last == null || local >= last.second) -> Triple(t("Ce téléphone", "This phone"), null, local)
                 last != null -> {
                     val p = phonesById[last.first]
                     Triple(p?.name ?: "Une sentinelle", p?.room, last.second)
                 }
                 else -> Triple(null, null, null)
             }
-            DeviceWhereabouts(d, estimate, by, room, at).let { w -> if (thisPhoneId != null && last?.first == thisPhoneId) w.copy(lastSeenBy = "Ce téléphone") else w }
+            DeviceWhereabouts(d, estimate, by, room, at).let { w -> if (thisPhoneId != null && last?.first == thisPhoneId) w.copy(lastSeenBy = t("Ce téléphone", "This phone")) else w }
         }
     }
 

@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.android.widget
 
+import dev.assami.signaltrack.core.L10n.t
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -62,7 +63,7 @@ class SignalWidget : GlanceAppWidget() {
         ) {
             Text("SignalTrack", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp, color = GlanceTheme.colors.onSurface))
             Spacer(GlanceModifier.size(6.dp))
-            if (items.isEmpty()) Text("Aucun appareil suivi", style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant))
+            if (items.isEmpty()) Text(t("Aucun appareil suivi", "No tracked device"), style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant))
             items.forEach { item ->
                 Row(GlanceModifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(GlanceModifier.size(10.dp).cornerRadius(5.dp).background(ColorProvider(color(item.proximity)))) {}
@@ -79,8 +80,8 @@ class SignalWidget : GlanceAppWidget() {
     }
 
     private fun label(i: WidgetItem, now: Long): String = when (i.proximity) {
-        "VERY_CLOSE" -> "Tout près"; "CLOSE" -> "Proche"; "FAR" -> "Loin"
-        else -> i.lastSeenMs?.let { val m = (now - it) / 60_000; if (m < 60) "il y a $m min" else "il y a ${m / 60} h" } ?: "—"
+        "VERY_CLOSE" -> t("Tout près", "Very close"); "CLOSE" -> t("Proche", "Close"); "FAR" -> t("Loin", "Far")
+        else -> i.lastSeenMs?.let { val m = (now - it) / 60_000; if (m < 60) t("il y a $m min", "$m min ago") else t("il y a ${m / 60} h", "${m / 60} h ago") } ?: "—"
     }
 }
 
