@@ -86,7 +86,8 @@ export interface Store {
   providerTokens(userId: string): Promise<{ provider: "apple" | "google"; token: string }[]>;
   deleteUserObjects(userId: string): Promise<void>;
   eraseUserData(userId: string): Promise<void>;
-  deleteUser(userId: string): Promise<void>;
+  deleteProviderTokens(userId: string): Promise<void>;
+  endSessions(userId: string): Promise<void>;
   userIdByEmail(email: string): Promise<string | null>;
   createDeletionRequest(email: string, tokenHash: string, expiresAt: string): Promise<void>;
   consumeDeletionRequest(tokenHash: string): Promise<string | null>;

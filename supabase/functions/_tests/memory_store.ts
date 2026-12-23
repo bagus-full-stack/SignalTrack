@@ -15,7 +15,6 @@ export class MemoryStore implements Store {
   links: ShareLink[] = [];
   providerTokenRows: { user_id: string; provider: "apple" | "google"; token: string }[] = [];
   deletionRequests: { email: string; tokenHash: string; expiresAt: string; used: boolean }[] = [];
-  deletedUsers: string[] = [];
   limits = new Map<string, number>();
   now = () => Date.now();
   private seq = 0;
@@ -143,9 +142,12 @@ export class MemoryStore implements Store {
   async eraseUserData(userId: string) {
     this.erasedUsers.push(userId);
   }
-  async deleteUser(userId: string) {
-    this.users.delete(userId);
-    this.deletedUsers.push(userId);
+  async deleteProviderTokens(userId: string) {
+    this.providerTokenRows = this.providerTokenRows.filter((r) => r.user_id !== userId);
+  }
+  endedSessions: string[] = [];
+  async endSessions(userId: string) {
+    this.endedSessions.push(userId);
   }
   async userIdByEmail(email: string) { return [...this.users.values()].find((u) => u.email === email)?.id ?? null; }
   async createDeletionRequest(email: string, tokenHash: string, expiresAt: string) {

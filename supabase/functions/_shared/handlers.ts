@@ -371,8 +371,10 @@ async function revokeProviderTokens(userId: string, d: Deps): Promise<string[]> 
 async function deleteAccount(userId: string, d: Deps) {
   const revokeFailures = await revokeProviderTokens(userId, d);
   await d.store.deleteUserObjects(userId);
-  // La suppression de l'utilisateur efface toutes ses lignes en cascade.
-  await d.store.deleteUser(userId);
+  // L'utilisateur « auth » est commun aux applications du serveur : seules les données SignalTrack sont effacées.
+  await d.store.eraseUserData(userId);
+  await d.store.deleteProviderTokens(userId);
+  await d.store.endSessions(userId);
   return revokeFailures;
 }
 
@@ -397,10 +399,10 @@ export async function accountDelete(req: Request, d: Deps): Promise<Response> {
   if (user.email) {
     await d.email.send({
       to: user.email,
-      subject: en ? "SignalTrack: account deleted" : "SignalTrack : compte supprimé",
+      subject: en ? "SignalTrack: account deleted" : "SignalTrack : compte SignalTrack supprimé",
       text: en
-        ? "Your SignalTrack account and its data have been deleted. Backups are erased on rotation, within 30 days."
-        : "Votre compte SignalTrack et les données associées ont été supprimés. Les sauvegardes sont effacées à leur rotation, sous 30 jours.",
+        ? "Your SignalTrack data has been deleted. Your login (e-mail) is shared with other apps on the same server and is kept. Backups are erased on rotation, within 30 days."
+        : "Vos données SignalTrack ont été supprimées. Votre identifiant de connexion (e-mail), commun à d'autres applications du même serveur, est conservé. Les sauvegardes sont effacées à leur rotation, sous 30 jours.",
     });
   }
   return json(202, { status: "deleted", manual_revocation: failures });

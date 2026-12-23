@@ -28,8 +28,10 @@ Il n'y a qu'un serveur : activer le déploiement automatique sur `main` revient 
 
 À vérifier avant le premier déploiement :
 
-- **Comptes communs** : la suppression de compte dans SignalTrack supprime l'utilisateur `auth`, donc aussi ses
-  données dans les autres applications du serveur.
+- **Comptes communs** : « supprimer mon compte » efface les données SignalTrack et ferme les sessions (de toutes les
+  applications du serveur), mais garde l'utilisateur `auth`. Apple et Google exigent la suppression du compte :
+  avant une publication sur les stores, donner à SignalTrack son propre Supabase et rétablir
+  `auth.admin.deleteUser`.
 - Le service `edge-functions` doit recevoir les variables listées à la fin du journal du déployeur, et ne pas
   exiger de JWT pour `ping`, `min-version`, `notify` et `web`.
 - `app.notify_url` et `app.notify_secret` sont à définir en base.

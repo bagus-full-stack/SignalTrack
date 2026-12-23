@@ -228,7 +228,7 @@ Deno.test("min-version et ping", async () => {
   assertEquals((await h.ping(req("GET", undefined, { "x-forwarded-for": "203.0.113.7" }), t.deps)).status, 204);
 });
 
-Deno.test("suppression de compte : révocation des jetons, fichiers, utilisateur, e-mail", async () => {
+Deno.test("suppression de compte : données effacées, utilisateur partagé conservé, sessions fermées", async () => {
   const t = setup();
   t.store.objects.set(`${t.alice.id}/a.pdf`, 1);
   await t.store.saveProviderToken(t.alice.id, "google", await encryptSecret("google-refresh-token", t.deps.config.tokenEncryptionKey!));
@@ -236,10 +236,13 @@ Deno.test("suppression de compte : révocation des jetons, fichiers, utilisateur
   assertEquals(noConfirm.status, 400);
   const res = await h.accountDelete(req("POST", { confirmation: "DELETE" }, auth(t.alice.jwt)), t.deps);
   assertEquals(res.status, 202);
-  assertEquals(t.store.deletedUsers, [t.alice.id]);
+  assertEquals(t.store.erasedUsers, [t.alice.id]);
+  assertEquals(t.store.endedSessions, [t.alice.id]);
+  assertEquals(t.store.providerTokenRows, []);
+  assert(t.store.users.size > 0 && [...t.store.users.values()].some((u) => u.id === t.alice.id));
   assertEquals(t.store.objects.size, 0);
   assert(t.fetched.some((f) => f.url.startsWith("https://oauth2.googleapis.com/revoke?token=google-refresh-token")));
-  assertEquals(t.email.outbox.at(-1)?.subject, "SignalTrack : compte supprimé");
+  assertEquals(t.email.outbox.at(-1)?.subject, "SignalTrack : compte SignalTrack supprimé");
 });
 
 Deno.test("jeton Google confié par l'application : chiffré, puis révoqué à la suppression", async () => {
@@ -258,7 +261,7 @@ Deno.test("effacement des données : confirmation exigée, fichiers effacés, co
   const res = await h.dataErase(req("POST", { confirmation: "DELETE" }, auth(t.alice.jwt)), t.deps);
   assertEquals(res.status, 200);
   assertEquals(t.store.erasedUsers, [t.alice.id]);
-  assertEquals(t.store.deletedUsers, []);
+  assertEquals(t.store.endedSessions, []);
 });
 
 Deno.test("suppression hors application : réponse identique avec ou sans compte, lien à usage unique", async () => {
@@ -271,7 +274,7 @@ Deno.test("suppression hors application : réponse identique avec ou sans compte
   assertEquals(t.email.outbox.length, 1, "un e-mail seulement pour le compte existant");
   const token = t.email.outbox[0].text.match(/token=([A-Za-z0-9_-]+)/)![1];
   assertEquals(await h.confirmDeletion(token, t.deps), true);
-  assertEquals(t.store.deletedUsers.length, 1);
+  assertEquals(t.store.erasedUsers.length, 1);
   assertEquals(await h.confirmDeletion(token, t.deps), false, "lien à usage unique");
   assertEquals(await h.confirmDeletion("x", t.deps), false);
 });

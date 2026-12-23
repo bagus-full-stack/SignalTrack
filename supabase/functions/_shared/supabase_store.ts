@@ -194,9 +194,14 @@ export class SupabaseStore implements Store {
     }
   }
 
-  async deleteUser(userId: string) {
-    const { error } = await this.db.auth.admin.deleteUser(userId);
-    if (error) throw new Error("auth_delete");
+  async deleteProviderTokens(userId: string) {
+    const { error } = await this.db.schema("private").from("provider_token").delete().eq("user_id", userId);
+    if (error) throw new Error("erase_provider_token");
+  }
+
+  async endSessions(userId: string) {
+    const { error } = await this.db.rpc("end_sessions", { p_user: userId });
+    if (error) throw new Error("end_sessions");
   }
 
   async userIdByEmail(email: string) {

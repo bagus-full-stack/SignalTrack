@@ -629,6 +629,7 @@ fun AccountScreen() {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(tr(UiStrings.allYourDataWillBe))
+                    Text(tr(UiStrings.loginIsSharedAndKept), style = MaterialTheme.typography.bodySmall)
                     Text(tr(UiStrings.googleAccountAlsoRemoveSignaltrack), style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(confirm, { confirm = it }, label = { Text(tr(UiStrings.type(word))) }, singleLine = true)
                 }
