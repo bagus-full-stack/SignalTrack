@@ -1,5 +1,7 @@
 package dev.assami.signaltrack.ui.screens
 
+import dev.assami.signaltrack.shared.model.UserSettings
+import dev.assami.signaltrack.ui.components.signalText
 import dev.assami.signaltrack.ui.components.proximityLabel
 import dev.assami.signaltrack.core.model.ProximityLevel
 import dev.assami.signaltrack.shared.remote.Sighting
@@ -102,6 +104,7 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
     val measurements = remember(loaded, now / 10_000) { loaded.filter { it.timestampMs >= now - windowMs } }
     val notes by graph.store.observeSessionNotes(deviceId).collectAsState(emptyList())
 
+    val defaultThreshold = graph.store.observeSettings().collectAsState(UserSettings()).value.defaultThresholdDbm
     var finding by remember { mutableStateOf(startRadar) }
     var radarSound by remember { mutableStateOf(true) }
     var radarVibrate by remember { mutableStateOf(true) }
@@ -156,7 +159,7 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ProximityRings(live.proximity, size = 220)
                 Text(
-                    if (live.inRange) live.smoothedRssi?.let { "${it.toInt()} dBm" } ?: "—"
+                    if (live.inRange) live.smoothedRssi?.let { signalText(it) } ?: "—"
                     else tr("Vu pour la dernière fois ", "Last seen ") + rel(live.lastSeenMs, now),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -225,7 +228,7 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
                 )
                 val stats = remember(measurements) { SessionStats.of(measurements) }
                 stats?.let {
-                    KeyValue(tr("Moyenne", "Average"), "${it.mean.toInt()} dBm")
+                    KeyValue(tr("Moyenne", "Average"), signalText(it.mean))
                     KeyValue(tr("Stabilité", "Stability"), if (it.stdDev < 3) tr("très stable", "very steady") else if (it.stdDev < 6) tr("variable", "variable") else tr("instable", "unsteady"))
                 }
             }
@@ -245,7 +248,7 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
                     delayS, 10f..600f, onChange = { delayS = (it / 10).toInt() * 10f },
                     onDone = { act { graph.repo.setLossRule(deviceId, delayS.toInt()) } },
                 )
-                var threshold by remember(thresholdRule?.thresholdDbm) { mutableFloatStateOf((thresholdRule?.thresholdDbm ?: -80).toFloat()) }
+                var threshold by remember(thresholdRule?.thresholdDbm, defaultThreshold) { mutableFloatStateOf((thresholdRule?.thresholdDbm ?: defaultThreshold).toFloat()) }
                 SwitchRow(
                     tr("Prévenir quand il s'éloigne", "Warn me when it moves away"),
                     tr("Notification quand le signal passe sous un seuil.", "Notification when the signal drops below a threshold."),

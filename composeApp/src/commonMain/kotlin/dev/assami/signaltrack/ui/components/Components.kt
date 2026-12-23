@@ -351,3 +351,9 @@ fun SecondaryAction(text: String, modifier: Modifier = Modifier, enabled: Boolea
     OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth().height(48.dp)) { Text(text) }
 }
 
+/** Unité choisie dans les réglages (F-UX-03) : dBm, ou pourcentage de -100 à -30 dBm. Les courbes restent en dBm. */
+val LocalSignalPercent = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+@Composable
+fun signalText(dbm: Number): String =
+    if (LocalSignalPercent.current) "${((dbm.toInt() + 100) * 100 / 70).coerceIn(0, 100)} %" else "${dbm.toInt()} dBm"

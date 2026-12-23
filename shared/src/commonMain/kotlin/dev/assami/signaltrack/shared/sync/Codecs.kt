@@ -91,6 +91,8 @@ object Codecs {
             put("ack_relaunch_min", s.ackRelaunchMinutes)
             put("suspend_from_hour", s.suspendFromHour)
             put("suspend_to_hour", s.suspendToHour)
+            put("signal_percent", s.signalInPercent)
+            put("default_threshold_dbm", s.defaultThresholdDbm)
             put("theme", s.theme.name.lowercase())
             put("language", s.language)
             put("email_fallback", s.emailFallback)
@@ -131,6 +133,8 @@ object Codecs {
             ackRelaunchMinutes = d.int("ack_relaunch_min")?.coerceIn(0, 60) ?: def.ackRelaunchMinutes,
             suspendFromHour = d.int("suspend_from_hour")?.coerceIn(0, 23),
             suspendToHour = d.int("suspend_to_hour")?.coerceIn(0, 23),
+            signalInPercent = d.bool("signal_percent") ?: def.signalInPercent,
+            defaultThresholdDbm = d.int("default_threshold_dbm")?.coerceIn(-100, -40) ?: def.defaultThresholdDbm,
             theme = d.str("theme")?.let { t -> ThemeMode.entries.firstOrNull { it.name.equals(t, true) } } ?: def.theme,
             language = d.str("language"),
             emailFallback = d.bool("email_fallback") ?: def.emailFallback,

@@ -119,6 +119,10 @@ class LineMonitorService(
         return episodes.associate { it.startMs to m.conclude(it, all, toMs) }
     }
 
+    /** Couples (RSSI, latence) sur une même chronologie (F-NET-04). */
+    suspend fun timeline(fromMs: Long, toMs: Long): List<Pair<Int, Double>> =
+        samples(fromMs, toMs).sortedBy { it.timestampMs }.mapNotNull { s -> s.rssi?.let { r -> s.medianMs?.let { r to it } } }
+
     suspend fun latencies(fromMs: Long, toMs: Long): List<Double> = samples(fromMs, toMs).sortedBy { it.timestampMs }.mapNotNull { it.medianMs }
 
     private suspend fun samples(fromMs: Long, toMs: Long): List<LineSample> =

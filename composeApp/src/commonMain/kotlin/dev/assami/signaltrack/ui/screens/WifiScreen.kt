@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.ui.screens
 
+import dev.assami.signaltrack.ui.components.signalText
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import dev.assami.signaltrack.core.signal.downsample
@@ -96,7 +97,7 @@ fun WifiScreen() {
                 } else {
                     val rssi = c.rssi
                     if (rssi != null) {
-                        Text("$rssi dBm · ${signalWord(rssi)}", style = MaterialTheme.typography.headlineSmall)
+                        Text("${signalText(rssi)} · ${signalWord(rssi)}", style = MaterialTheme.typography.headlineSmall)
                         SignalBar(rssi.toDouble())
                     } else if (platform.isIos) {
                         Banner(tr("iOS ne permet pas aux applications de lire la force du signal Wi-Fi. La qualité est mesurée par des tests de connexion.",
@@ -111,6 +112,10 @@ fun WifiScreen() {
                 }
                 if (wifi.history.size >= 2 && caps.wifiConnectedRssi) SignalChart(wifi.history.map { it.second.toDouble() })
             }
+        }
+
+        if (caps.wifiConnectedRssi) item {
+            NavRow(Icons.Outlined.Assessment, tr("Carte de couverture", "Coverage map"), tr("Mesurez le signal pièce par pièce", "Measure signal room by room")) { nav.go(Route.Heatmap) }
         }
 
         // --- Assistant ----------------------------------------------------------------------------
@@ -178,7 +183,7 @@ fun WifiScreen() {
                         Text("${bandLabel(n.band)} · ${tr("canal", "channel")} ${n.channel ?: "?"}${n.security?.let { " · $it" } ?: ""}",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text(n.rssi?.let { "$it dBm" } ?: "—")
+                    Text(n.rssi?.let { signalText(it) } ?: "—")
                 }
             }
         }
@@ -277,6 +282,7 @@ fun LineReportScreen() {
     var report by remember { mutableStateOf<dev.assami.signaltrack.core.line.StabilityReport?>(null) }
     var latencies by remember { mutableStateOf<List<Double>>(emptyList()) }
     var preview by remember { mutableStateOf<Report?>(null) }
+    var timeline by remember { mutableStateOf<List<Pair<Int, Double>>>(emptyList()) }
     var conclusions by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
     val act = rememberAction()
     val now = rememberNow(60_000)
@@ -284,6 +290,7 @@ fun LineReportScreen() {
         val to = graph.clock.nowMs()
         report = graph.line.report(to - days * 86_400_000L, to)
         latencies = graph.line.latencies(to - days * 86_400_000L, to)
+        timeline = graph.line.timeline(to - days * 86_400_000L, to)
         conclusions = report?.let { graph.line.conclusions(it.episodes, to - days * 86_400_000L, to) } ?: emptyMap()
     }
     Screen(tr("Stabilité de la connexion", "Connection stability"), back = true) {
@@ -307,6 +314,14 @@ fun LineReportScreen() {
                     if (latencies.size >= 2) {
                         Text(tr("Latence (ms)", "Latency (ms)"), style = MaterialTheme.typography.labelLarge)
                         SignalChart(downsample(latencies, 300), minDb = 0.0, maxDb = latencies.max().coerceAtLeast(100.0), gridLines = emptyList(), unit = "ms")
+                    }
+                    if (timeline.size >= 2) {
+                        Text(tr("Signal Wi-Fi aux mêmes instants", "Wi-Fi signal at the same moments"), style = MaterialTheme.typography.labelLarge)
+                        SignalChart(downsample(timeline.map { it.first.toDouble() }, 300))
+                        val median = timeline.map { it.second }.sorted()[timeline.size / 2]
+                        val odd = timeline.count { it.first >= -65 && it.second > median * 2 }
+                        if (odd > 0) Banner(tr("$odd mesures avec un bon signal mais une latence élevée : le Wi-Fi n'est pas en cause.",
+                            "$odd readings with good signal but high latency: Wi-Fi is not the cause."))
                     }
                     SecondaryAction(tr("Exporter en PDF", "Export as PDF")) { preview = graph.export.lineReport(r, latencies) }
                 }

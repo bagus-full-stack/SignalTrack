@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.shared
 
+import dev.assami.signaltrack.core.wifi.HeatPoint
 import kotlinx.coroutines.flow.collectLatest
 import dev.assami.signaltrack.core.alerts.NotificationKind
 import dev.assami.signaltrack.core.alerts.AlertNotification
@@ -360,6 +361,11 @@ class AppGraph(val platform: PlatformServices) {
         // Le planificateur système ne descend pas sous 15 min ; en dessous, la boucle de l'application prend le relais.
         if (enabled) platform.scheduler.scheduleLineMonitor(intervalMinutes.coerceAtLeast(15)) else platform.scheduler.cancelLineMonitor()
     }
+
+    /** Points de la carte de couverture (F-WIF-04), gardés sur ce téléphone. */
+    suspend fun heatPoints(): List<HeatPoint> = store.meta("heatmap")?.lines()?.mapNotNull(HeatPoint::decode) ?: emptyList()
+    suspend fun saveHeatPoints(points: List<HeatPoint>) = store.putMeta("heatmap", points.joinToString("\n") { it.encode() }.ifEmpty { null })
+    suspend fun shareImage(name: String, svg: String) = platform.sharer.share(name, "image/svg+xml", svg.encodeToByteArray())
 
     suspend fun sightings(trackedDeviceId: String) = platform.api?.sightings(trackedDeviceId) ?: emptyList()
 

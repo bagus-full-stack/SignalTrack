@@ -164,6 +164,8 @@ data class UserSettings(
     /** Plage sans surveillance par les sentinelles, heures locales (F-SEN-09). */
     val suspendFromHour: Int? = null,
     val suspendToHour: Int? = null,
+    val signalInPercent: Boolean = false,
+    val defaultThresholdDbm: Int = -80,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val language: String? = null,
     val emailFallback: Boolean = true,

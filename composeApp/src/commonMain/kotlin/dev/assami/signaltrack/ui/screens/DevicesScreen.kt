@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.ui.screens
 
+import dev.assami.signaltrack.ui.components.signalText
 import dev.assami.signaltrack.ui.components.SliderRow
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.clickable
@@ -125,7 +126,7 @@ private fun TrackedCard(d: LiveDevice, now: Long, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(d.record.displayName, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (d.inRange) proximityLabel(d.proximity) + (d.smoothedRssi?.let { " · ${it.toInt()} dBm" } ?: "")
+                    if (d.inRange) proximityLabel(d.proximity) + (d.smoothedRssi?.let { " · " + signalText(it) } ?: "")
                     else tr("Vu ", "Seen ") + rel(d.lastSeenMs, now),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -206,7 +207,7 @@ fun ScanScreen() {
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(d.name ?: tr("Appareil sans nom", "Unnamed device"), style = MaterialTheme.typography.titleMedium)
-                        Text("${proximityLabel(d.proximity)} · ${d.smoothedRssi.toInt()} dBm", style = MaterialTheme.typography.bodySmall,
+                        Text("${proximityLabel(d.proximity)} · ${signalText(d.smoothedRssi)}", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (already) Text(tr("Suivi", "Tracked"), color = MaterialTheme.colorScheme.secondary)

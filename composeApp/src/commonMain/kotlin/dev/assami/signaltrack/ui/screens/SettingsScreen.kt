@@ -171,6 +171,13 @@ fun SettingsScreen() {
                 SliderRow(tr("Seuil « proche »", "“Close” threshold"), "−${close.toInt()} dB", close, 3f..30f, 0, { close = it.toInt().toFloat() }) {
                     save { it.copy(closeOffset = close.toInt()) }
                 }
+                SwitchRow(tr("Signal en pourcentage", "Signal as a percentage"), tr("Au lieu des dBm.", "Instead of dBm."), checked = s.signalInPercent) { v ->
+                    save { it.copy(signalInPercent = v) }
+                }
+                var thr by remember(s.defaultThresholdDbm) { mutableFloatStateOf(s.defaultThresholdDbm.toFloat()) }
+                SliderRow(tr("Seuil d'alerte par défaut", "Default alert threshold"), "${thr.toInt()} dBm", thr, -100f..-40f, 0, { thr = it.toInt().toFloat() }) {
+                    save { it.copy(defaultThresholdDbm = thr.toInt()) }
+                }
                 var loss by remember(s.lossDelaySeconds) { mutableFloatStateOf(s.lossDelaySeconds.toFloat()) }
                 SliderRow(tr("Délai de perte par défaut", "Default loss delay"), "${loss.toInt()} s", loss, 10f..600f, 0, { loss = (it / 10).toInt() * 10f }) {
                     save { it.copy(lossDelaySeconds = loss.toInt()) }

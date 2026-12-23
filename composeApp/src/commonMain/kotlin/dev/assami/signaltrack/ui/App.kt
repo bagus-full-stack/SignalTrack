@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.ui
 
+import dev.assami.signaltrack.ui.screens.HeatmapScreen
 import dev.assami.signaltrack.ui.screens.OverlayScreen
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -63,6 +64,7 @@ sealed class Route {
     data object Sentinels : Route()
     data object LineReport : Route()
     data object Overlay : Route()
+    data object Heatmap : Route()
 }
 
 /** Navigation simple par pile : chaque écran sait revenir en arrière, aucune bibliothèque requise. */
@@ -90,6 +92,7 @@ fun App(graph: AppGraph, platform: PlatformUi, systemLanguage: String, deepLinkD
 
     CompositionLocalProvider(
         LocalLang provides lang,
+        dev.assami.signaltrack.ui.components.LocalSignalPercent provides settings.signalInPercent,
         LocalGraph provides graph,
         LocalNav provides nav,
         LocalPlatformUi provides platform,
@@ -138,6 +141,7 @@ private fun MainScaffold(nav: Navigator, snackbar: SnackbarHostState) {
                     Route.Sentinels -> SentinelScreen()
                     Route.LineReport -> LineReportScreen()
                     Route.Overlay -> OverlayScreen()
+                    Route.Heatmap -> HeatmapScreen()
                 }
             }
         }
