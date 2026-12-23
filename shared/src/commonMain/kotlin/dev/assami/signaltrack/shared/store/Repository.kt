@@ -157,7 +157,8 @@ class Repository(
             return existing
         }
         val newId = id ?: ids.uuid().also { store.putMeta(META_DEVICE_ID, it) }
-        return saveAppDevice(AppDeviceRecord(newId, platform, DeviceRole.RECEIVER, defaultName.take(60), null, appVersion = appVersion, modifiedMs = clock.nowMs()))
+        return saveAppDevice(AppDeviceRecord(newId, platform, DeviceRole.RECEIVER, defaultName.take(60), null, appVersion = appVersion,
+            modifiedMs = clock.nowMs()))
     }
 
     suspend fun setRole(device: AppDeviceRecord, role: DeviceRole, room: String?): AppDeviceRecord =

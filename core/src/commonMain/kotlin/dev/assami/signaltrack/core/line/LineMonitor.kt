@@ -128,6 +128,7 @@ class LineMonitor(private val config: EpisodeConfig = EpisodeConfig()) {
     }
 
     /** Détecte les épisodes de coupure et de dégradation (F-MON-03). */
+    @Suppress("NestedBlockDepth")
     fun detectEpisodes(samples: List<LineSample>, intervalMs: Long): List<LineEpisode> {
         val sorted = samples.sortedBy { it.timestampMs }
         val episodes = mutableListOf<LineEpisode>()

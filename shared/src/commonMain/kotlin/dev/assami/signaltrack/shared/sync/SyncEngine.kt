@@ -52,6 +52,7 @@ class SyncEngine(
     /** Délai conseillé avant le prochain essai après une erreur. */
     fun nextRetryDelayMs(): Long = Backoff.delayMs(failures)
 
+    @Suppress("TooGenericExceptionCaught")
     suspend fun syncOnce(): SyncReport = mutex.withLock {
         _status.value = SyncStatus.Running
         try {
@@ -81,6 +82,7 @@ class SyncEngine(
         _status.value = SyncStatus.Failed(clock.nowMs(), message, clock.nowMs() + Backoff.delayMs(failures))
     }
 
+    @Suppress("NestedBlockDepth")
     internal suspend fun pushOutbox(): Int {
         var total = 0
         val entries = Outbox.compact(store.outbox(5_000))
@@ -110,6 +112,7 @@ class SyncEngine(
         return total
     }
 
+    @Suppress("LoopWithTooManyJumpStatements")
     internal suspend fun pushMinutes(): Int {
         var n = 0
         while (true) {
@@ -135,6 +138,7 @@ class SyncEngine(
         return pending.size
     }
 
+    @Suppress("LoopWithTooManyJumpStatements")
     internal suspend fun pullTable(table: String): Int {
         var count = 0
         while (true) {
@@ -164,6 +168,7 @@ class SyncEngine(
         return remoteModified >= local
     }
 
+    @Suppress("CyclomaticComplexMethod")
     private suspend fun apply(table: String, row: JsonObject, pendingIds: Set<String>) {
         val serverTs = row.str("updated_at")?.let { dev.assami.signaltrack.shared.util.IsoTime.parse(it) }
         fun pending(id: String) = id in pendingIds

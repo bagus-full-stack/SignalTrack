@@ -55,7 +55,8 @@ class RoomService {
                 }
                 else -> Triple(null, null, null)
             }
-            DeviceWhereabouts(d, estimate, by, room, at).let { w -> if (thisPhoneId != null && last?.first == thisPhoneId) w.copy(lastSeenBy = t(SharedStrings.thisPhone)) else w }
+            DeviceWhereabouts(d, estimate, by, room, at).let { w -> if (thisPhoneId != null &&
+                last?.first == thisPhoneId) w.copy(lastSeenBy = t(SharedStrings.thisPhone)) else w }
         }
     }
 

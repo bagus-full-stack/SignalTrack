@@ -1,5 +1,8 @@
 package dev.assami.signaltrack.ui.screens
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
 import dev.assami.signaltrack.shared.engine.DeviceWhereabouts
 import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.ui.components.signalText
@@ -107,7 +110,8 @@ fun DevicesScreen() {
                 }
             } else {
                 if (state.tracked.size > 1) item { TextButton(onClick = { nav.go(Route.Overlay) }) { Text(tr(UiStrings.compareCurves)) } }
-            items(state.tracked, key = { it.record.id }) { d -> TrackedCard(d, seenBy[d.record.id]?.takeIf { w -> w.lastSeenRoom != null }, now) { nav.go(Route.Device(d.record.id)) } }
+            items(state.tracked, key = { it.record.id }) { d -> TrackedCard(d, seenBy[d.record.id]?.takeIf { w -> w.lastSeenRoom != null },
+                now) { nav.go(Route.Device(d.record.id)) } }
             }
         }
         if (state.tracked.isNotEmpty()) ExtendedFloatingActionButton(
@@ -183,7 +187,8 @@ fun ScanScreen() {
         if (showFilters) item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 ChoiceChips(
-                    listOf(SortOrder.SIGNAL.name to tr(UiStrings.signal), SortOrder.NAME.name to tr(UiStrings.name), SortOrder.RECENT.name to tr(UiStrings.recent)),
+                    listOf(SortOrder.SIGNAL.name to tr(UiStrings.signal), SortOrder.NAME.name to tr(UiStrings.name),
+                        SortOrder.RECENT.name to tr(UiStrings.recent)),
                     state.order.name,
                 ) { graph.setScanFilter(state.filter, SortOrder.valueOf(it)) }
                 SwitchRow(tr(UiStrings.hideUnnamedDevices), checked = state.filter.hideUnnamed) {
@@ -229,14 +234,21 @@ fun ScanScreen() {
 
     naming?.let { d ->
         var name by remember(d.platformId) { mutableStateOf(d.name ?: "") }
+        var owned by remember(d.platformId) { mutableStateOf(false) }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { naming = null },
             title = { Text(tr(UiStrings.nameTheDevice)) },
             text = {
-                OutlinedTextField(name, { name = it.take(60) }, label = { Text(tr(UiStrings.nameEGHouseKeys)) }, singleLine = true)
+                Column {
+                    OutlinedTextField(name, { name = it.take(60) }, label = { Text(tr(UiStrings.nameEGHouseKeys)) }, singleLine = true)
+                    Row(Modifier.fillMaxWidth().toggleable(owned, role = Role.Checkbox) { owned = it }, verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(owned, null)
+                        Text(tr(UiStrings.confirmOwnership), Modifier.padding(start = 8.dp))
+                    }
+                }
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(enabled = owned, onClick = {
                     naming = null
                     act { val r = graph.tracking.track(d, name); nav.back(); nav.go(Route.Device(r.id)) }
                 }) { Text(tr(UiStrings.track)) }

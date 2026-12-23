@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.ui.screens
 
+import dev.assami.signaltrack.ui.rememberShareWarning
 import dev.assami.signaltrack.ui.i18n.UiStrings
 import kotlin.math.sqrt
 import kotlin.math.roundToInt
@@ -91,6 +92,7 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
     val platform = LocalPlatformUi.current
     val lang = LocalLang.current
     val act = rememberAction()
+    val warnThenShare = rememberShareWarning()
     val snackbar = LocalSnackbar.current
     val now = rememberNow()
     val state by graph.tracking.state.collectAsState()
@@ -235,7 +237,8 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
                 val stats = remember(measurements) { SessionStats.of(measurements) }
                 stats?.let {
                     KeyValue(tr(UiStrings.average), signalText(it.mean))
-                    KeyValue(tr(UiStrings.stability), if (it.stdDev < 3) tr(UiStrings.verySteady) else if (it.stdDev < 6) tr(UiStrings.variable) else tr(UiStrings.unsteady))
+                    KeyValue(tr(UiStrings.stability),
+                        if (it.stdDev < 3) tr(UiStrings.verySteady) else if (it.stdDev < 6) tr(UiStrings.variable) else tr(UiStrings.unsteady))
                     // F-BLE-04 : l'effet du lissage est chiffré.
                     KeyValue(tr(UiStrings.rawStdDev), "${oneDecimal(it.stdDev)} dB")
                     KeyValue(tr(UiStrings.smoothedStdDev), "${oneDecimal(stdDev(measurements.map { m -> m.rssiSmoothed }))} dB")
@@ -259,7 +262,8 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
                     delayS, 10f..600f, onChange = { delayS = (it / 10).toInt() * 10f },
                     onDone = { act { graph.repo.setLossRule(deviceId, delayS.toInt()) } },
                 )
-                var threshold by remember(thresholdRule?.thresholdDbm, defaultThreshold) { mutableFloatStateOf((thresholdRule?.thresholdDbm ?: defaultThreshold).toFloat()) }
+                var threshold by remember(thresholdRule?.thresholdDbm,
+                    defaultThreshold) { mutableFloatStateOf((thresholdRule?.thresholdDbm ?: defaultThreshold).toFloat()) }
                 SwitchRow(
                     tr(UiStrings.warnMeWhenItMoves),
                     tr(UiStrings.notificationWhenTheSignalDrops),
@@ -344,7 +348,8 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
                             act {
                                 val to = graph.clock.nowMs()
                                 val send: suspend () -> Unit = { graph.export.build(deviceId, to - windowMs, to, f)?.let { graph.export.share(it) } }
-                                if (f == ExportFormat.PDF) graph.export.report(deviceId, to - windowMs, to)?.let { preview = it to send } else send()
+                                if (f == ExportFormat.PDF) graph.export.report(deviceId, to - windowMs,
+                                    to)?.let { preview = it to send } else warnThenShare(send)
                             }
                         }) { Icon(Icons.Outlined.IosShare, null); Text(" " + f.extension.uppercase()) }
                     }
@@ -388,7 +393,8 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(tr(UiStrings.expires) + IsoTime.format(l.expiresAtMs).take(16).replace('T', ' ') + " UTC", Modifier.weight(1f))
                                     TextButton(onClick = {
-                                        act { graph.export.revokeLink(l.id); links = graph.export.activeLinks(); snackbar.showSnackbar(trIn(lang, UiStrings.linkRevoked)) }
+                                        act { graph.export.revokeLink(l.id); links = graph.export.activeLinks(); snackbar.showSnackbar(trIn(lang,
+                                            UiStrings.linkRevoked)) }
                                     }) { Text(tr(UiStrings.revoke), color = MaterialTheme.colorScheme.error) }
                                 }
                             }
@@ -412,7 +418,8 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
             onDismissRequest = { editing = null },
             title = { Text(tr(UiStrings.editNote)) },
             text = { OutlinedTextField(text, { text = it.take(500) }) },
-            confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { editing = null; act { graph.repo.editNote(n, text) } }) { Text(tr(UiStrings.save)) } },
+            confirmButton = { TextButton(enabled = text.isNotBlank(),
+                onClick = { editing = null; act { graph.repo.editNote(n, text) } }) { Text(tr(UiStrings.save)) } },
             dismissButton = { TextButton(onClick = { editing = null }) { Text(tr(UiStrings.cancel)) } },
         )
     }
@@ -423,6 +430,7 @@ fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
             title = { Text(report.title) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(tr(UiStrings.shareWarning), style = MaterialTheme.typography.bodySmall)
                     report.lines.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                     SignalChart(report.chart)
                 }

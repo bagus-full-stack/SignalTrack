@@ -452,6 +452,16 @@ object UiStrings {
     val minimumGapBetweenRooms = Msg("Écart minimal entre deux pièces", "Minimum gap between rooms")
     fun accuracyBeforeAfter(n: Any?, before: Any?, after: Any?) =
         Msg("Précision sur ${n} relevés confirmés : ${before} avant étalonnage, ${after} après.", "Accuracy over ${n} confirmed readings: ${before} before calibration, ${after} after.")
+    val confirmOwnership = Msg("Cet appareil est à moi, ou son propriétaire est d'accord.", "This device is mine, or its owner agrees.")
+    val shareWarning = Msg("Le fichier contient vos mesures et les noms que vous avez donnés. Une fois partagé, il échappe à votre contrôle.",
+        "The file contains your readings and the names you chose. Once shared, it is out of your control.")
+    val diagnostics = Msg("Diagnostic", "Diagnostics")
+    val platformName = Msg("Plateforme", "Platform")
+    val allowed = Msg("Autorisé", "Allowed")
+    val refused = Msg("Non autorisé", "Not allowed")
+    val wiFiConnected = Msg("Connecté", "Connected")
+    val wiFiNotConnected = Msg("Non connecté ou illisible", "Not connected or unreadable")
+    val exportDiagnostics = Msg("Exporter le diagnostic", "Export diagnostics")
     val roomUndetermined = Msg("Pièce indéterminée", "Room undetermined")
     val roomHelp = Msg("Estimation à partir de la force du signal vu par vos sentinelles, et non une position exacte.", "Estimated from the signal strength your sentinels see; not an exact location.")
     val iosForegroundOnly = Msg("Sur iPhone, le suivi continu n'est garanti que lorsque l'application est au premier plan.", "On iPhone, continuous tracking is only guaranteed while the app is in the foreground.")

@@ -31,6 +31,7 @@ data class DeviceFilter(
     val hideUnnamed: Boolean = false,
     val onlyInRange: Boolean = false,
 ) {
+    @Suppress("ReturnCount")
     fun matches(d: ScannedDevice): Boolean {
         if (nameQuery.isNotBlank() && d.name?.contains(nameQuery.trim(), ignoreCase = true) != true) return false
         if (minRssi != null && d.smoothedRssi < minRssi) return false

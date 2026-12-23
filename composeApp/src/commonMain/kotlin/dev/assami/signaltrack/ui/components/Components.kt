@@ -162,6 +162,7 @@ fun SignalBar(rssi: Double?, modifier: Modifier = Modifier) {
  * Fenêtre glissante : les points sont espacés régulièrement, la plus récente à droite.
  */
 @Composable
+@Suppress("LongParameterList")
 fun SignalChart(
     values: List<Double>,
     modifier: Modifier = Modifier,
@@ -303,7 +304,8 @@ fun SwitchRow(title: String, subtitle: String? = null, checked: Boolean, enabled
 }
 
 @Composable
-fun SliderRow(title: String, valueLabel: String, value: Float, range: ClosedFloatingPointRange<Float>, steps: Int = 0, onChange: (Float) -> Unit, onDone: () -> Unit = {}) {
+fun SliderRow(title: String, valueLabel: String, value: Float, range: ClosedFloatingPointRange<Float>, steps: Int = 0, onChange: (Float) -> Unit,
+    onDone: () -> Unit = {}) {
     Column {
         Row {
             Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))

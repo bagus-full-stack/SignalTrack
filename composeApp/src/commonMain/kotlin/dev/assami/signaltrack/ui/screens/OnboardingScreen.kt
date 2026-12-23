@@ -1,5 +1,7 @@
 package dev.assami.signaltrack.ui.screens
 
+import dev.assami.signaltrack.shared.model.UserSettings
+import dev.assami.signaltrack.ui.components.ChoiceChips
 import dev.assami.signaltrack.ui.i18n.UiStrings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +62,7 @@ fun OnboardingScreen() {
     val perms by platform.permissions.collectAsState()
     val act = rememberAction()
     var step by remember { mutableIntStateOf(0) }
+    val language = graph.store.observeSettings().collectAsState(UserSettings()).value.language
 
     Column(Modifier.fillMaxSize().padding(24.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
@@ -78,6 +81,9 @@ fun OnboardingScreen() {
         ) {
             when (step) {
                 0 -> {
+                    ChoiceChips(listOf("auto" to tr(UiStrings.phoneLanguage), "fr" to "Français", "en" to "English"), language ?: "auto") { l ->
+                        act { graph.repo.updateSettings { it.copy(language = l.takeIf { v -> v != "auto" }) } }
+                    }
                     ProximityRings(ProximityLevel.CLOSE, size = 200)
                     Text(tr(UiStrings.findYourBluetoothThings), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
                     Text(

@@ -59,7 +59,11 @@ class MainActivity : ComponentActivity(), PlatformUi {
     override val permissions: StateFlow<Permissions> = perms
     private val deepLinkDevice = MutableStateFlow<String?>(null)
 
-    private val requestMany = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh() }
+    private val requestMany = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+        refresh()
+        // Refus définitif : Android ne réaffiche plus la demande, seuls les réglages permettent d'y revenir (F-UX-01).
+        if (results.any { !it.value && !shouldShowRequestPermissionRationale(it.key) }) openAppSettings()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()

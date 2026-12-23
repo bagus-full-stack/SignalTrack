@@ -160,13 +160,13 @@ class LineMonitorService(
             if (existing == null || existing.endedMs != record.endedMs || existing.cause != record.cause) repo.saveLineEpisode(record)
         }
         val openOutage = episodes.lastOrNull { it.kind == EpisodeKind.OUTAGE && it.endMs == null }
-        val previous = _state.value.openOutageSinceMs
         val delayMs = settings.lineOutageAlertMinutes * 60_000L
         val alerted = repo.store.meta(META_ALERTED_OUTAGE)
         if (openOutage != null && alerted == null && nowMs - openOutage.startMs >= delayMs) {
             repo.store.putMeta(META_ALERTED_OUTAGE, openOutage.startMs.toString())
             repo.log(JournalType.LINE_OUTAGE, null, openOutage.startMs, mapOf("cause" to openOutage.cause.name.lowercase()))
-            notify(NotificationKind.LINE_OUTAGE, t(SharedStrings.connectionLost), t(SharedStrings.theConnectionHasNotResponded(fmtTime(openOutage.startMs, nowMs))), nowMs)
+            notify(NotificationKind.LINE_OUTAGE, t(SharedStrings.connectionLost),
+                t(SharedStrings.theConnectionHasNotResponded(fmtTime(openOutage.startMs, nowMs))), nowMs)
             onLineEvent(true, openOutage.startMs)
         } else if (openOutage == null && alerted != null) {
             repo.store.putMeta(META_ALERTED_OUTAGE, null)

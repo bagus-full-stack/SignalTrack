@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.ui.screens
 
+import dev.assami.signaltrack.ui.rememberShareWarning
 import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.core.tracking.ObservationStatus
 import dev.assami.signaltrack.shared.engine.ExportFormat
@@ -70,6 +71,7 @@ fun ActivityScreen() {
     val graph = LocalGraph.current
     val nav = LocalNav.current
     val act = rememberAction()
+    val warnThenShare = rememberShareWarning()
     val now = rememberNow(30_000)
     val journal by graph.store.observeJournal().collectAsState(emptyList())
     val devices by graph.store.observeTrackedDevices().collectAsState(emptyList())
@@ -94,7 +96,8 @@ fun ActivityScreen() {
     Screen(tr(UiStrings.activity)) {
         items(suspicious, key = { it.observation.fingerprint }) { s ->
             SectionCard(tr(UiStrings.unknownDeviceNearby)) {
-                Text(tr(UiStrings.aBluetoothDeviceSeemsTo(s.name?.let { tr(UiStrings.quotedName(it)) } ?: "", (s.observation.lastSeenMs - s.observation.firstSeenMs) / 60_000, s.name?.let { tr(UiStrings.quotedName(it)) } ?: "")))
+                Text(tr(UiStrings.aBluetoothDeviceSeemsTo(s.name?.let { tr(UiStrings.quotedName(it)) } ?: "",
+                    (s.observation.lastSeenMs - s.observation.firstSeenMs) / 60_000, s.name?.let { tr(UiStrings.quotedName(it)) } ?: "")))
                 Text(tr(UiStrings.ifYouDonTRecognise),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(tr(UiStrings.limitsADeviceThatChanges),
@@ -125,14 +128,16 @@ fun ActivityScreen() {
                 ),
                 filter.name,
             ) { filter = JournalFilter.valueOf(it) }
-            ChoiceChips(listOf("0" to tr(UiStrings.allTime), "1" to "24 h", "7" to tr(UiStrings.s7days), "30" to tr(UiStrings.s30days)), days.toString()) { days = it.toInt() }
-            if (devices.size > 1) ChoiceChips(listOf("" to tr(UiStrings.allDevices)) + devices.map { it.id to it.displayName }, deviceFilter) { deviceFilter = it }
+            ChoiceChips(listOf("0" to tr(UiStrings.allTime), "1" to "24 h", "7" to tr(UiStrings.s7days), "30" to tr(UiStrings.s30days)),
+                days.toString()) { days = it.toInt() }
+            if (devices.size > 1) ChoiceChips(listOf("" to tr(UiStrings.allDevices)) + devices.map { it.id to it.displayName },
+                deviceFilter) { deviceFilter = it }
         }
         if (shown.isNotEmpty()) item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr(UiStrings.exportSelection), Modifier.weight(1f))
-                TextButton(onClick = { act { graph.export.shareJournal(shown, ExportFormat.CSV) } }) { Text("CSV") }
-                TextButton(onClick = { act { graph.export.shareJournal(shown, ExportFormat.JSON) } }) { Text("JSON") }
+                TextButton(onClick = { warnThenShare { graph.export.shareJournal(shown, ExportFormat.CSV) } }) { Text("CSV") }
+                TextButton(onClick = { warnThenShare { graph.export.shareJournal(shown, ExportFormat.JSON) } }) { Text("JSON") }
             }
         }
         if (shown.isEmpty()) item {
@@ -169,7 +174,8 @@ private fun describe(e: JournalRecord, name: String?, lang: dev.assami.signaltra
             (e.detail["lost_for_s"]?.toLongOrNull()?.let { " (" + duration(lang, it * 1000) + ")" } ?: ""))
         JournalType.THRESHOLD_CROSSED -> Icons.Outlined.SignalCellularAlt to t(UiStrings.isMovingAwayDbm(n, e.detail["rssi"] ?: "?"))
         JournalType.SENTINEL_OFFLINE -> Icons.Outlined.SensorsOff to t(UiStrings.aSentinelStoppedResponding)
-        JournalType.LOW_BATTERY -> Icons.Outlined.BatteryAlert to t(UiStrings.lowBattery(name ?: t(UiStrings.sentinelInSentence), e.detail["battery"] ?: "?", name ?: t(UiStrings.sentinelInSentence)))
+        JournalType.LOW_BATTERY -> Icons.Outlined.BatteryAlert to t(UiStrings.lowBattery(name ?: t(UiStrings.sentinelInSentence),
+            e.detail["battery"] ?: "?", name ?: t(UiStrings.sentinelInSentence)))
         JournalType.WIFI_CHANGED -> Icons.Outlined.Wifi to t(UiStrings.wiFi2(e.detail["from"], e.detail["to"]))
         JournalType.LINE_OUTAGE -> Icons.Outlined.CloudOff to t(UiStrings.connectionOutage)
         JournalType.LINE_RESTORED -> Icons.Outlined.CloudDone to t(UiStrings.connectionRestored)

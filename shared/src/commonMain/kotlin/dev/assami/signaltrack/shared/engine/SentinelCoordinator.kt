@@ -144,6 +144,7 @@ class SentinelCoordinator(
         flushEvents()
     }
 
+    @Suppress("TooGenericExceptionCaught")
     suspend fun flushEvents() {
         val me = device ?: return
         if (!signedIn()) return

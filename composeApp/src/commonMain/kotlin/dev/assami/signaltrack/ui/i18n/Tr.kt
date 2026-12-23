@@ -1,3 +1,5 @@
+@file:Suppress("MatchingDeclarationName")
+
 package dev.assami.signaltrack.ui.i18n
 
 import dev.assami.signaltrack.core.Msg

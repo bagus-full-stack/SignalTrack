@@ -1,5 +1,8 @@
 package dev.assami.signaltrack.ui
 
+import dev.assami.signaltrack.ui.screens.DiagnosticScreen
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.ui.screens.HeatmapScreen
 import dev.assami.signaltrack.ui.screens.OverlayScreen
@@ -66,6 +69,7 @@ sealed class Route {
     data object LineReport : Route()
     data object Overlay : Route()
     data object Heatmap : Route()
+    data object Diagnostic : Route()
 }
 
 /** Navigation simple par pile : chaque écran sait revenir en arrière, aucune bibliothèque requise. */
@@ -143,6 +147,7 @@ private fun MainScaffold(nav: Navigator, snackbar: SnackbarHostState) {
                     Route.LineReport -> LineReportScreen()
                     Route.Overlay -> OverlayScreen()
                     Route.Heatmap -> HeatmapScreen()
+                        Route.Diagnostic -> DiagnosticScreen()
                 }
             }
         }
@@ -172,6 +177,23 @@ private fun UpdateRequiredDialog() {
 }
 
 /** Lance une action asynchrone et affiche l'erreur dans la barre de message. */
+/** S-06 : prévient avant qu'un export ne quitte l'application. */
+@Composable
+fun rememberShareWarning(): (suspend () -> Unit) -> Unit {
+    var pending by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
+    val act = rememberAction()
+    pending?.let { send ->
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text(tr(UiStrings.share)) },
+            text = { Text(tr(UiStrings.shareWarning)) },
+            confirmButton = { TextButton(onClick = { pending = null; act(send) }) { Text(tr(UiStrings.share)) } },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text(tr(UiStrings.cancel)) } },
+        )
+    }
+    return remember { { send -> pending = send } }
+}
+
 @Composable
 fun rememberAction(): (suspend () -> Unit) -> Unit {
     val scope = rememberCoroutineScope()

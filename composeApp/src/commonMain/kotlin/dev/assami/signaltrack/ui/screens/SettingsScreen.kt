@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.ui.screens
 
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.runtime.LaunchedEffect
 import dev.assami.signaltrack.core.rooms.CalibrationSample
 import dev.assami.signaltrack.ui.i18n.UiStrings
@@ -89,7 +90,8 @@ fun SettingsScreen() {
         onDismissRequest = { eraseAsk = false },
         title = { Text(tr(UiStrings.deleteEverything)) },
         text = { Text(tr(UiStrings.trackedDevicesReadingsLogNotes)) },
-        confirmButton = { TextButton(onClick = { eraseAsk = false; act { graph.eraseAllData() } }) { Text(tr(UiStrings.delete), color = MaterialTheme.colorScheme.error) } },
+        confirmButton = { TextButton(onClick = { eraseAsk = false; act { graph.eraseAllData() } }) { Text(tr(UiStrings.delete),
+            color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { eraseAsk = false }) { Text(tr(UiStrings.cancel)) } },
     )
 
@@ -100,7 +102,8 @@ fun SettingsScreen() {
                 when (val a = auth?.value) {
                     null -> Text(tr(UiStrings.localModeNoServerConfigured))
                     is AuthState.SignedIn -> {
-                        NavRow(Icons.Outlined.AccountCircle, a.account.email ?: tr(UiStrings.signedIn), if (status.syncConsent) syncLabel(sync?.value, now) else tr(UiStrings.syncIsOff)) { nav.go(Route.Account) }
+                        NavRow(Icons.Outlined.AccountCircle, a.account.email ?: tr(UiStrings.signedIn),
+                            if (status.syncConsent) syncLabel(sync?.value, now) else tr(UiStrings.syncIsOff)) { nav.go(Route.Account) }
                     }
                     else -> NavRow(Icons.Outlined.AccountCircle, tr(UiStrings.signIn),
                         tr(UiStrings.optionalSyncsYourDevicesAnd)) { nav.go(Route.Account) }
@@ -117,7 +120,8 @@ fun SettingsScreen() {
                     listOf(DeviceRole.RECEIVER.name to tr(UiStrings.myPhone), DeviceRole.SENTINEL.name to tr(UiStrings.sentinel)),
                     (d?.role ?: DeviceRole.RECEIVER).name,
                 ) { r ->
-                    if (r == DeviceRole.SENTINEL.name && !graph.canSentinel()) nav.go(Route.Sentinels) else act { graph.setRole(DeviceRole.valueOf(r), d?.room) }
+                    if (r == DeviceRole.SENTINEL.name && !graph.canSentinel()) nav.go(Route.Sentinels) else act { graph.setRole(DeviceRole.valueOf(r),
+                        d?.room) }
                 }
                 Text(
                     if (d?.role == DeviceRole.SENTINEL) tr(UiStrings.thisPhoneStaysHomeAnd)
@@ -143,8 +147,10 @@ fun SettingsScreen() {
                 s.quietHours?.let { q ->
                     var start by remember(q) { mutableFloatStateOf(q.startMinute / 60f) }
                     var end by remember(q) { mutableFloatStateOf(q.endMinute / 60f) }
-                    SliderRow(tr(UiStrings.start2), "${start.toInt()} h", start, 0f..23f, 22, { start = it }) { save { it.copy(quietHours = QuietHours(start.toInt() * 60, end.toInt() * 60)) } }
-                    SliderRow(tr(UiStrings.end), "${end.toInt()} h", end, 0f..23f, 22, { end = it }) { save { it.copy(quietHours = QuietHours(start.toInt() * 60, end.toInt() * 60)) } }
+                    SliderRow(tr(UiStrings.start2), "${start.toInt()} h", start, 0f..23f, 22,
+                        { start = it }) { save { it.copy(quietHours = QuietHours(start.toInt() * 60, end.toInt() * 60)) } }
+                    SliderRow(tr(UiStrings.end), "${end.toInt()} h", end, 0f..23f, 22,
+                        { end = it }) { save { it.copy(quietHours = QuietHours(start.toInt() * 60, end.toInt() * 60)) } }
                 }
                 if (graph.hasBackend) SwitchRow(tr(UiStrings.backupEMail),
                     tr(UiStrings.ifASentinelAlertIsn), s.emailFallback) { v -> save { it.copy(emailFallback = v) } }
@@ -159,7 +165,8 @@ fun SettingsScreen() {
                     save { it.copy(filterKind = FilterKind.valueOf(k)) }
                 }
                 var window by remember(s.filterWindow) { mutableFloatStateOf(s.filterWindow.toFloat()) }
-                SliderRow(tr(UiStrings.responsiveness), if (window <= 5) tr(UiStrings.fast) else if (window <= 12) tr(UiStrings.balanced) else tr(UiStrings.steady),
+                SliderRow(tr(UiStrings.responsiveness),
+                    if (window <= 5) tr(UiStrings.fast) else if (window <= 12) tr(UiStrings.balanced) else tr(UiStrings.steady),
                     window, 3f..20f, 16, { window = it }) { save { it.copy(filterWindow = window.toInt()) } }
                 var gone by remember(s.outOfRangeSeconds) { mutableFloatStateOf(s.outOfRangeSeconds.toFloat()) }
                 SliderRow(tr(UiStrings.outOfRangeAfter), "${gone.toInt()} s", gone, 10f..300f, 0, { gone = (it / 5).toInt() * 5f }) {
@@ -235,7 +242,8 @@ fun SettingsScreen() {
         // --- Affichage -------------------------------------------------------------------------------
         item {
             SectionCard(tr(UiStrings.display)) {
-                ChoiceChips(listOf(ThemeMode.SYSTEM.name to tr(UiStrings.auto), ThemeMode.LIGHT.name to tr(UiStrings.light), ThemeMode.DARK.name to tr(UiStrings.dark)), s.theme.name) { t ->
+                ChoiceChips(listOf(ThemeMode.SYSTEM.name to tr(UiStrings.auto), ThemeMode.LIGHT.name to tr(UiStrings.light),
+                    ThemeMode.DARK.name to tr(UiStrings.dark)), s.theme.name) { t ->
                     save { it.copy(theme = ThemeMode.valueOf(t)) }
                 }
                 ChoiceChips(listOf("auto" to tr(UiStrings.phoneLanguage), "fr" to "Français", "en" to "English"), s.language ?: "auto") { l ->
@@ -249,6 +257,7 @@ fun SettingsScreen() {
         item {
             SectionCard(tr(UiStrings.about)) {
                 KeyValue(tr(UiStrings.version), graph.platform.info.appVersion)
+                NavRow(Icons.Outlined.Info, tr(UiStrings.diagnostics)) { nav.go(Route.Diagnostic) }
                 NavRow(Icons.Outlined.Policy, tr(UiStrings.privacyPolicy)) { platform.openUrl("${platform.webBaseUrl}/privacy") }
                 NavRow(Icons.Outlined.Description, tr(UiStrings.termsOfUse)) { platform.openUrl("${platform.webBaseUrl}/terms") }
                 NavRow(Icons.Outlined.PersonRemove, tr(UiStrings.deleteMyAccountOnThe)) { platform.openUrl("${platform.webBaseUrl}/delete-account") }
@@ -308,7 +317,8 @@ fun AccountScreen() {
                             val key = p.name.lowercase()
                             val label = if (p == SocialProvider.APPLE) "Apple" else "Google"
                             if (key !in st.account.providers) TextButton(onClick = { act { auth.linkProvider(p) } }) { Text(tr(UiStrings.link(label))) }
-                            else if (st.account.providers.size > 1) TextButton(onClick = { act { auth.unlinkProvider(key) } }) { Text(tr(UiStrings.unlink(label))) }
+                            else if (st.account.providers.size > 1) TextButton(onClick = { act { auth.unlinkProvider(key) } }) {
+                                Text(tr(UiStrings.unlink(label))) }
                         }
                     }
                 }
@@ -343,7 +353,8 @@ fun AccountScreen() {
                         }
                     }
                 }
-                item { Row(verticalAlignment = Alignment.CenterVertically) { HorizontalDivider(Modifier.weight(1f)); Text("  " + tr(UiStrings.or) + "  "); HorizontalDivider(Modifier.weight(1f)) } }
+                item { Row(verticalAlignment = Alignment.CenterVertically) { HorizontalDivider(Modifier.weight(1f)); Text("  " + tr(UiStrings.or) +
+                    "  "); HorizontalDivider(Modifier.weight(1f)) } }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(email, { email = it.trim() }, label = { Text(tr(UiStrings.eMail)) }, singleLine = true,
@@ -401,7 +412,8 @@ fun AccountScreen() {
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     OutlinedTextField(fresh, { fresh = it }, label = { Text(tr(UiStrings.newPassword)) }, singleLine = true,
                         visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-                    if (fresh.isNotEmpty()) problems.forEach { Text("• " + it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                    if (fresh.isNotEmpty()) problems.forEach { Text("• " + it, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error) }
                 }
             },
             confirmButton = {
@@ -500,7 +512,8 @@ fun SentinelScreen() {
                     }
                 }
                 Text(tr(UiStrings.resendAnUnseenAlertAfter), style = MaterialTheme.typography.labelLarge)
-                ChoiceChips(listOf("0" to tr(UiStrings.never), "5" to "5 min", "15" to "15 min", "30" to "30 min"), userSettings.ackRelaunchMinutes.toString()) { v ->
+                ChoiceChips(listOf("0" to tr(UiStrings.never), "5" to "5 min", "15" to "15 min", "30" to "30 min"),
+                    userSettings.ackRelaunchMinutes.toString()) { v ->
                     act { graph.repo.updateSettings { it.copy(ackRelaunchMinutes = v.toInt()) } }
                 }
                 SwitchRow(tr(UiStrings.quietPeriod), tr(UiStrings.sentinelsSendNoAlertDuring),
@@ -510,9 +523,11 @@ fun SentinelScreen() {
                 userSettings.suspendFromHour?.let { from ->
                     val to = userSettings.suspendToHour ?: from
                     var a by remember(from) { mutableFloatStateOf(from.toFloat()) }
-                    SliderRow(tr(UiStrings.from), "${a.toInt()} h", a, 0f..23f, 22, { a = it }) { act { graph.repo.updateSettings { it.copy(suspendFromHour = a.toInt()) } } }
+                    SliderRow(tr(UiStrings.from), "${a.toInt()} h", a, 0f..23f, 22,
+                        { a = it }) { act { graph.repo.updateSettings { it.copy(suspendFromHour = a.toInt()) } } }
                     var b by remember(to) { mutableFloatStateOf(to.toFloat()) }
-                    SliderRow(tr(UiStrings.to), "${b.toInt()} h", b, 0f..23f, 22, { b = it }) { act { graph.repo.updateSettings { it.copy(suspendToHour = b.toInt()) } } }
+                    SliderRow(tr(UiStrings.to), "${b.toInt()} h", b, 0f..23f, 22,
+                        { b = it }) { act { graph.repo.updateSettings { it.copy(suspendToHour = b.toInt()) } } }
                 }
                 sentinelState?.value?.let { st ->
                     if (st.enabled) {
@@ -536,7 +551,8 @@ fun SentinelScreen() {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(p.name + if (p.id == me?.id) tr(UiStrings.thisOne) else "", modifier = Modifier.weight(1f))
                 TextButton(onClick = { editing = p }) { Text(tr(UiStrings.rename)) }
-                if (p.id != me?.id) TextButton(onClick = { act { graph.repo.removePhone(p) } }) { Text(tr(UiStrings.remove), color = MaterialTheme.colorScheme.error) }
+                if (p.id != me?.id) TextButton(onClick = { act { graph.repo.removePhone(p) } }) { Text(tr(UiStrings.remove),
+                    color = MaterialTheme.colorScheme.error) }
             }
         }
         val sentinels = phones.filter { it.role == DeviceRole.SENTINEL }
@@ -547,7 +563,8 @@ fun SentinelScreen() {
         items(sentinels, key = { it.id }) { p ->
             val st = graph.sentinel?.statusOf(p, now)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Sensors, null, tint = if (st == SentinelStatus.ONLINE) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error)
+                Icon(Icons.Outlined.Sensors, null,
+                    tint = if (st == SentinelStatus.ONLINE) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error)
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text(p.name + (p.room?.let { " · $it" } ?: ""))
                     Text(
@@ -602,7 +619,8 @@ fun SentinelScreen() {
             onDismissRequest = { consentAsk = null },
             title = { Text(tr(UiStrings.sentinelServices)) },
             text = { Text(tr(UiStrings.thisPhoneWillSendThe)) },
-            confirmButton = { TextButton(onClick = { consentAsk = null; act { graph.setSentinelConsent(true); graph.setRole(role, room.ifBlank { null }) } }) { Text(tr(UiStrings.iAgree)) } },
+            confirmButton = { TextButton(onClick = { consentAsk = null; act { graph.setSentinelConsent(true); graph.setRole(role,
+                room.ifBlank { null }) } }) { Text(tr(UiStrings.iAgree)) } },
             dismissButton = { TextButton(onClick = { consentAsk = null }) { Text(tr(UiStrings.cancel)) } },
         )
     }

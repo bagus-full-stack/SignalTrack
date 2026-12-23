@@ -72,6 +72,7 @@ interface BackgroundScheduler {
 }
 
 /** Tout ce que fournit la plateforme. */
+@Suppress("LongParameterList")
 class PlatformServices(
     val clock: Clock,
     val ble: BleScanner,
@@ -195,6 +196,7 @@ class AppGraph(val platform: PlatformServices) {
         }
         store.putMeta(META_SYNC_CONSENT, if (granted) "1" else null)
         _status.value = _status.value.copy(syncConsent = granted)
+        if (granted) checkVersion()
     }
 
     suspend fun setSentinelConsent(granted: Boolean) {
@@ -235,7 +237,8 @@ class AppGraph(val platform: PlatformServices) {
             checkVersion()
         }
         // Rechargement du moteur à chaque changement des données qui le configurent.
-        scope.launch { store.observeSettings().distinctUntilChanged().collect { s -> applyLanguage(s.language); cachedTarget = targetFrom(s.lineTarget); tracking.reload() } }
+        scope.launch { store.observeSettings().distinctUntilChanged().collect { s ->
+            applyLanguage(s.language); cachedTarget = targetFrom(s.lineTarget); tracking.reload() } }
         scope.launch { store.observeTrackedDevices().map { l -> l.map { it.id to it.modifiedMs } }.distinctUntilChanged().collect { tracking.reload() } }
         // F-MON-01 : 1 ou 5 min tant que l'application ou son service est actif.
         scope.launch {
@@ -337,7 +340,8 @@ class AppGraph(val platform: PlatformServices) {
     /** F-BLE-02 : les filtres se conservent d'un lancement à l'autre (local, jamais synchronisé). */
     fun setScanFilter(filter: DeviceFilter, order: SortOrder) {
         tracking.setFilter(filter, order)
-        val saved = listOf(filter.minRssi ?: "", filter.hideUnnamed, filter.onlyInRange, order.name, filter.serviceUuid ?: "", filter.nameQuery).joinToString("|")
+        val saved = listOf(filter.minRssi ?: "", filter.hideUnnamed, filter.onlyInRange, order.name, filter.serviceUuid ?: "",
+            filter.nameQuery).joinToString("|")
         scope?.launch { store.putMeta(META_SCAN_FILTER, saved) }
     }
 
@@ -369,7 +373,8 @@ class AppGraph(val platform: PlatformServices) {
     suspend fun addCalibrationSample(sample: CalibrationSample) {
         val all = (calibrationSamples() + sample).takeLast(50)
         store.putMeta(META_CALIBRATION, all.joinToString("\n") { s ->
-            (listOf(s.actualRoom) + s.readings.map { "${it.sentinelId}\t${it.room}\t${it.smoothedRssi}\t${it.seenAtMs}" }).joinToString("|") { it.replace('\n', ' ') }
+            (listOf(s.actualRoom) +
+                s.readings.map { "${it.sentinelId}\t${it.room}\t${it.smoothedRssi}\t${it.seenAtMs}" }).joinToString("|") { it.replace('\n', ' ') }
         })
     }
 
@@ -403,7 +408,8 @@ class AppGraph(val platform: PlatformServices) {
     suspend fun sightings(trackedDeviceId: String) = platform.api?.sightings(trackedDeviceId) ?: emptyList()
 
     suspend fun checkVersion() {
-        val api = platform.api ?: return
+        // Aucune requête réseau tant que la synchronisation n'est pas activée.
+        val api = platform.api?.takeIf { _status.value.syncConsent } ?: return
         val policy = runCatching { api.minVersion(platform.info.platform.name.lowercase()) }.getOrNull() ?: return
         val v = platform.info.appVersion
         _status.value = _status.value.copy(
@@ -454,7 +460,8 @@ class AppGraph(val platform: PlatformServices) {
 
     companion object {
         /** F-NET-06 : une seule cible, ni liste ni plage d'adresses. */
-        fun isSingleHost(value: String) = value.length <= 253 && Regex("[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+").matches(value) &&
+        fun isSingleHost(value: String) = value.length <= 253 &&
+            Regex("[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+").matches(value) &&
             !Regex(".*\\.\\d+-\\d+").matches(value)
 
         const val KEY_DEVICE_SALT = "device_salt"

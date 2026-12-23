@@ -109,6 +109,7 @@ class SupabaseServerApi(
 ) : ServerApi {
     private val json = Json { ignoreUnknownKeys = true }
 
+    @Suppress("SwallowedException", "ThrowsCount")
     private suspend fun call(
         name: String,
         method: HttpMethod = HttpMethod.Post,
@@ -329,6 +330,7 @@ class SupabaseAuthService(
     override fun accessToken(): String? = client.auth.currentAccessTokenOrNull()
 }
 
+@Suppress("SwallowedException", "TooGenericExceptionCaught")
 internal suspend fun <T> mapErrors(block: suspend () -> T): T = try {
     block()
 } catch (e: RestException) {

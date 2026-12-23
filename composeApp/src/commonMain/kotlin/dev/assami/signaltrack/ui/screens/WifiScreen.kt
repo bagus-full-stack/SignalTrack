@@ -187,7 +187,8 @@ fun WifiScreen() {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(n.ssid ?: tr(UiStrings.hiddenNetwork))
-                        Text("${bandLabel(n.band)} · ${tr(UiStrings.channel2)} ${n.channel ?: "?"}${n.security?.let { " · $it" } ?: ""}${n.bssid?.let { " · $it" } ?: ""}",
+                        Text("${bandLabel(n.band)} · ${tr(UiStrings.channel2)} ${n.channel ?: "?"}" +
+                            "${n.security?.let { " · $it" } ?: ""}${n.bssid?.let { " · $it" } ?: ""}",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text(n.rssi?.let { signalText(it) } ?: "—")
@@ -204,7 +205,8 @@ fun WifiScreen() {
                     checked = settings.lineMonitoring,
                 ) { on -> act { graph.setLineMonitoring(on, settings.lineIntervalMinutes) } }
                 if (settings.lineMonitoring) {
-                    ChoiceChips(listOf("1" to "1 min", "5" to "5 min", "15" to "15 min", "30" to "30 min", "60" to "1 h"), settings.lineIntervalMinutes.toString()) {
+                    ChoiceChips(listOf("1" to "1 min", "5" to "5 min", "15" to "15 min", "30" to "30 min", "60" to "1 h"),
+                        settings.lineIntervalMinutes.toString()) {
                         act { graph.setLineMonitoring(true, it.toInt()) }
                     }
                     val mb = graph.line.monthlyBudgetBytes(settings.lineIntervalMinutes) / 1_000_000.0
@@ -238,7 +240,8 @@ fun WifiScreen() {
                 SwitchRow(tr(UiStrings.alsoTestOnMobileData), checked = settings.lineOnCellular) { v ->
                     act { graph.repo.updateSettings { it.copy(lineOnCellular = v) } }
                 }
-                Text(tr(UiStrings.slowdownLossAboveOrLatency(settings.lineDegradedLossPct, settings.lineLatencyFactor)), style = MaterialTheme.typography.bodySmall)
+                Text(tr(UiStrings.slowdownLossAboveOrLatency(settings.lineDegradedLossPct, settings.lineLatencyFactor)),
+                    style = MaterialTheme.typography.bodySmall)
                 ChoiceChips(listOf("2", "5", "10", "20").map { it to "$it %" }, settings.lineDegradedLossPct.toString()) { v ->
                     act { graph.repo.updateSettings { it.copy(lineDegradedLossPct = v.toInt()) } }
                 }
@@ -247,7 +250,8 @@ fun WifiScreen() {
                 }
                 if (line.capped) Banner(tr(UiStrings.s50mbmonthlycapreached),
                     dev.assami.signaltrack.ui.components.BannerTone.WARNING)
-                line.openOutageSinceMs?.let { Banner(tr(UiStrings.outageOngoingFor) + duration(lang, now - it), dev.assami.signaltrack.ui.components.BannerTone.WARNING) }
+                line.openOutageSinceMs?.let { Banner(tr(UiStrings.outageOngoingFor) + duration(lang, now - it),
+                    dev.assami.signaltrack.ui.components.BannerTone.WARNING) }
                 line.lastProbe?.let { p ->
                     KeyValue(tr(UiStrings.lastTest), rel(p.probedMs, now) + " · " + when (line.lastQuality) {
                         LineQuality.GOOD -> tr(UiStrings.good); LineQuality.FAIR -> tr(UiStrings.fair); LineQuality.POOR -> tr(UiStrings.poor); null -> "—"
@@ -354,7 +358,8 @@ fun LineReportScreen() {
         AlertDialog(
             onDismissRequest = { preview = null },
             title = { Text(p.title) },
-            text = { Column { p.lines.forEach { Text(it, style = MaterialTheme.typography.bodySmall) } } },
+            text = { Column { Text(tr(UiStrings.shareWarning), style = MaterialTheme.typography.bodySmall); p.lines.forEach { Text(it,
+                style = MaterialTheme.typography.bodySmall) } } },
             confirmButton = { TextButton(onClick = { preview = null; act { graph.export.shareReport(p) } }) { Text(tr(UiStrings.share)) } },
             dismissButton = { TextButton(onClick = { preview = null }) { Text(tr(UiStrings.cancel)) } },
         )

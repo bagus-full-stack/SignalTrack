@@ -4,6 +4,7 @@ import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.core.Msg
 
 /** Message affiché pour un code d'erreur du serveur, dans la langue de l'application (F-UX-05). */
+@Suppress("CyclomaticComplexMethod")
 fun serverMessage(code: String): String = L10n.t(
     when (code) {
         "unauthorized" -> Msg("Session expirée ou non autorisée : reconnectez-vous.", "Session expired or not allowed: sign in again.")

@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.ui.screens
 
+import dev.assami.signaltrack.ui.rememberShareWarning
 import dev.assami.signaltrack.ui.i18n.UiStrings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
@@ -37,6 +38,7 @@ import dev.assami.signaltrack.ui.rememberAction
 fun HeatmapScreen() {
     val graph = LocalGraph.current
     val act = rememberAction()
+    val warnThenShare = rememberShareWarning()
     var points by remember { mutableStateOf<List<HeatPoint>>(emptyList()) }
     var pending by remember { mutableStateOf<Offset?>(null) }
     LaunchedEffect(Unit) { points = graph.heatPoints() }
@@ -64,7 +66,7 @@ fun HeatmapScreen() {
             }
         }
         if (points.isNotEmpty()) item {
-            TextButton(onClick = { act { graph.shareImage("signaltrack-carte.svg", heatmapSvg(points)) } }) { Text(tr(UiStrings.exportImage)) }
+            TextButton(onClick = { warnThenShare { graph.shareImage("signaltrack-carte.svg", heatmapSvg(points)) } }) { Text(tr(UiStrings.exportImage)) }
         }
     }
 

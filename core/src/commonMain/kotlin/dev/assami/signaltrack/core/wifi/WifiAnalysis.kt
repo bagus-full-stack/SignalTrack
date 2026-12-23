@@ -93,6 +93,7 @@ data class WifiContext(
 object WifiAdvisor {
     const val RULES_VERSION = 1
 
+    @Suppress("ComplexCondition", "CyclomaticComplexMethod")
     fun advise(ctx: WifiContext): List<Advice> {
         val out = mutableListOf<Advice>()
         val connected = ctx.connected

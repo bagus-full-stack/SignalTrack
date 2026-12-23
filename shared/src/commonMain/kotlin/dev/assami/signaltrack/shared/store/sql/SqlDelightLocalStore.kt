@@ -49,6 +49,7 @@ import kotlinx.serialization.json.jsonObject
  * Base locale SQLDelight. Le pilote est créé par la plateforme avec SQLCipher
  * (clé de 256 bits tirée au premier lancement et rangée dans le Keystore / la Keychain).
  */
+@Suppress("TooManyFunctions")
 class SqlDelightLocalStore(
     driver: SqlDriver,
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -95,7 +96,8 @@ class SqlDelightLocalStore(
     )
     private fun Session_note.toRecord() = SessionNoteRecord(id, device_id, started_ms, ended_ms, note, modified_ms, deleted_ms)
     private fun SessionNoteRecord.toRow() = Session_note(id, deviceId, startedMs, endedMs, note, modifiedMs, deletedMs)
-    private fun Measurement_minute.toRecord() = MinuteRecord(device_id, minute_ms, rssi_avg, rssi_min.toInt(), rssi_max.toInt(), samples.toInt(), uploaded == 1L)
+    private fun Measurement_minute.toRecord() = MinuteRecord(device_id, minute_ms, rssi_avg, rssi_min.toInt(), rssi_max.toInt(), samples.toInt(),
+        uploaded == 1L)
     private fun Sighting.toRecord() = SightingRecord(device_id, sentinel_id, seen_ms, rssi_smoothed, proximity?.toInt())
     private fun Line_probe.toRecord() = LineProbeRecord(
         id, app_device_id, probed_ms, median_ms, loss_pct, jitter_ms, network_type, rssi?.toInt(), control_reachable?.let { it == 1L }, uploaded == 1L,
@@ -129,7 +131,8 @@ class SqlDelightLocalStore(
 
     // --- mesures ------------------------------------------------------------------------------
     override suspend fun insertMeasurements(items: List<Measurement>) = io {
-        q.transaction { items.forEach { q.insertMeasurement(dev.assami.signaltrack.db.Measurement(it.deviceId, it.timestampMs, it.rssiRaw.toLong(), it.rssiSmoothed)) } }
+        q.transaction { items.forEach { q.insertMeasurement(dev.assami.signaltrack.db.Measurement(it.deviceId, it.timestampMs, it.rssiRaw.toLong(),
+            it.rssiSmoothed)) } }
     }
     override suspend fun measurements(deviceId: String, fromMs: Long, toMs: Long) = io {
         q.selectMeasurements(deviceId, fromMs, toMs).executeAsList().map { Measurement(it.device_id, it.timestamp_ms, it.rssi_raw.toInt(), it.rssi_smoothed) }
@@ -138,11 +141,14 @@ class SqlDelightLocalStore(
         q.selectMeasurements(deviceId, fromMs, Long.MAX_VALUE).asFlow().mapToList(io)
             .map { l -> l.map { Measurement(it.device_id, it.timestamp_ms, it.rssi_raw.toInt(), it.rssi_smoothed) } }
     override suspend fun upsertMinutes(items: List<MinuteRecord>) = io {
-        q.transaction { items.forEach { q.upsertMinute(Measurement_minute(it.deviceId, it.minuteStartMs, it.rssiAvg, it.rssiMin.toLong(), it.rssiMax.toLong(), it.samples.toLong(), if (it.uploaded) 1 else 0)) } }
+        q.transaction { items.forEach { q.upsertMinute(Measurement_minute(it.deviceId, it.minuteStartMs, it.rssiAvg, it.rssiMin.toLong(),
+            it.rssiMax.toLong(), it.samples.toLong(), if (it.uploaded) 1 else 0)) } }
     }
-    override suspend fun minutes(deviceId: String, fromMs: Long, toMs: Long) = io { q.selectMinutes(deviceId, fromMs, toMs).executeAsList().map { it.toRecord() } }
+    override suspend fun minutes(deviceId: String, fromMs: Long, toMs: Long) = io { q.selectMinutes(deviceId, fromMs,
+        toMs).executeAsList().map { it.toRecord() } }
     override suspend fun pendingMinutes(limit: Int) = io { q.selectPendingMinutes(limit.toLong()).executeAsList().map { it.toRecord() } }
-    override suspend fun markMinutesUploaded(items: List<MinuteRecord>) = io { q.transaction { items.forEach { q.markMinuteUploaded(it.deviceId, it.minuteStartMs) } } }
+    override suspend fun markMinutesUploaded(items: List<MinuteRecord>) = io { q.transaction { items.forEach { q.markMinuteUploaded(it.deviceId,
+        it.minuteStartMs) } } }
     override suspend fun purgeBefore(cutoffMs: Long): Int = io {
         q.transactionWithResult {
             q.purgeMeasurements(cutoffMs); val a = q.changes().executeAsOne()
@@ -206,7 +212,8 @@ class SqlDelightLocalStore(
         q.insertOutbox(table, rowId, op.name, payload, createdMs)
     }
     override suspend fun outbox(limit: Int) = io {
-        q.selectOutbox(limit.toLong()).executeAsList().map { OutboxEntry(it.id, it.table_name, it.row_id, OutboxOp.valueOf(it.op), it.payload, it.created_ms, it.attempts.toInt()) }
+        q.selectOutbox(limit.toLong()).executeAsList().map { OutboxEntry(it.id, it.table_name, it.row_id, OutboxOp.valueOf(it.op), it.payload,
+            it.created_ms, it.attempts.toInt()) }
     }
     override suspend fun removeOutbox(ids: List<Long>) = io { ids.chunked(500).forEach { q.deleteOutbox(it) } }
     override suspend fun bumpOutboxAttempts(ids: List<Long>) = io { ids.chunked(500).forEach { q.bumpOutbox(it) } }

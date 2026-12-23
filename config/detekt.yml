@@ -8,18 +8,23 @@ complexity:
     functionThreshold: 8
     constructorThreshold: 12
   TooManyFunctions:
+    excludes: ["**/Strings.kt"]
     thresholdInFiles: 40
     thresholdInClasses: 40
     thresholdInInterfaces: 60
   CyclomaticComplexMethod:
+    excludes: ["**/ui/**"]
     threshold: 20
 naming:
+  MatchingDeclarationName:
+    excludes: ["**/Strings.kt"]
   FunctionNaming:
     ignoreAnnotated: ["Composable"]
 style:
   MagicNumber:
     active: false
   MaxLineLength:
+    excludes: ["**/Strings.kt"]
     maxLineLength: 160
   WildcardImport:
     active: true

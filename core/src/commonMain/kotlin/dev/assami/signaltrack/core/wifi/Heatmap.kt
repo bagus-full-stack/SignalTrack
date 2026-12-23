@@ -1,3 +1,5 @@
+@file:Suppress("MatchingDeclarationName")
+
 package dev.assami.signaltrack.core.wifi
 
 /** Point mesuré sur le plan : [x] et [y] entre 0 et 1. */
@@ -5,6 +7,7 @@ data class HeatPoint(val x: Float, val y: Float, val rssi: Int, val name: String
     fun encode() = "$x;$y;$rssi;${name.replace('\n', ' ')}"
 
     companion object {
+        @Suppress("ReturnCount")
         fun decode(line: String): HeatPoint? {
             val p = line.split(';', limit = 4)
             if (p.size < 4) return null

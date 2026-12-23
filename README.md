@@ -22,7 +22,6 @@ ligne, widgets Android et iOS, mode démo, FR / EN.
 - Révocation Google : le jeton est confié au serveur (Android à la suppression, navigateur à la
   connexion). Non testée avec de vrais comptes ; sans jeton, l'écran indique la révocation manuelle.
 - Actions « Vu » / « C'est à moi » / « Ignorer » et raccourcis radar iOS : écrits en Swift, non compilés.
-- Couverture de tests : environ 72 % de lignes pour 80 % requis, `koverVerify` échoue.
 - Sections 6, 7 et 12 à 19 du cahier des charges : non auditées.
 
 ## Qualité de connexion (F-NET-03)

@@ -34,6 +34,7 @@ import kotlinx.serialization.json.put
  * Conversion entre enregistrements locaux et lignes du serveur (noms de colonnes de la migration).
  * Les champs locaux (adresse BLE, dernière détection locale) ne sont jamais encodés.
  */
+@Suppress("TooManyFunctions")
 object Codecs {
     const val USER_SETTING = "user_setting"
     const val APP_DEVICE = "app_device"
@@ -108,6 +109,7 @@ object Codecs {
         put("modified_at", ts(s.modifiedMs))
     }
 
+    @Suppress("ComplexCondition", "CyclomaticComplexMethod")
     fun decodeSettings(row: JsonObject): UserSettings {
         val d = row["data"] as? JsonObject ?: JsonObject(emptyMap())
         val def = UserSettings()

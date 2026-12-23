@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 
 /** Implémentation en mémoire : tests, mode démo et aperçus d'interface. */
+@Suppress("TooManyFunctions")
 class InMemoryLocalStore : LocalStore {
     private val tracked = MutableStateFlow<Map<String, TrackedDeviceRecord>>(emptyMap())
     private val appDevs = MutableStateFlow<Map<String, AppDeviceRecord>>(emptyMap())

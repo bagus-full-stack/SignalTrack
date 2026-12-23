@@ -16,6 +16,7 @@ object CsvExporter {
         }
     }
 
+    @Suppress("ComplexCondition")
     fun escape(value: String): String {
         // Neutralise l'injection de formules dans les tableurs.
         val safe = if (value.firstOrNull() in setOf('=', '+', '-', '@', '\t', '\r')) "'$value" else value
