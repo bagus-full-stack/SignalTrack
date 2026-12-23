@@ -4,12 +4,25 @@ Application Android et iOS (Kotlin Multiplatform + Compose Multiplatform) pour s
 ses appareils Bluetooth, diagnostiquer son Wi-Fi et surveiller sa connexion internet. Backend :
 Supabase auto-hébergé (Auth, Postgres avec RLS, Edge Functions, Storage).
 
-Toutes les fonctionnalités du cahier des charges (versions 1.0, 1.1 et 1.2) sont livrées dans une
-seule version : suivi et recherche « chaud / froid », alertes d'oubli et de seuil, journal,
+Les fonctionnalités du cahier des charges (versions 1.0, 1.1 et 1.2) sont codées dans une seule
+version. Elles ne sont pas toutes validées : l'interface n'a pas été exercée sur appareil, le Swift
+d'iOS n'a pas été compilé et les migrations SQL ajoutées n'ont pas été testées (voir « Limites
+connues »). Périmètre : suivi et recherche « chaud / froid », alertes d'oubli et de seuil, journal,
 comparaison de sessions, export CSV / JSON / PDF et lien de partage, comptes (e-mail, Google, Apple),
 synchronisation, sentinelles avec push FCM / APNs et repli e-mail, sentinelles par pièce, dernière
 détection, alerte d'appareil inconnu, batterie GATT, assistant Wi-Fi, surveillance planifiée de la
 ligne, widgets Android et iOS, mode démo, FR / EN.
+
+## Limites connues
+
+- iOS : la partie Kotlin compile, le Swift (`iosApp/`) reste à compiler sur Mac avec Xcode. La cible
+  est iOS 17 (le cahier des charges demande iOS 15 ; le widget utilise des API iOS 17).
+- Les migrations `20261223*` (historique des détections, accusé d'alerte) n'ont pas été exécutées.
+- Accès Google : la suppression du compte ne révoque pas le jeton Google, l'application indique la
+  page où retirer l'accès. La révocation Apple est automatique.
+- Raccourcis d'accès direct au radar : Android seulement.
+- Accusé « Vu » depuis la notification : Android seulement.
+- Sections 6, 7 et 12 à 19 du cahier des charges : non auditées.
 
 ## Structure
 
