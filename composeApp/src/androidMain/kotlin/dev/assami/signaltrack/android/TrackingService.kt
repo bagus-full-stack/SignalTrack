@@ -70,3 +70,20 @@ class BootReceiver : android.content.BroadcastReceiver() {
         AndroidScheduler(context).resumeIfNeeded(app.graph, app.scope)
     }
 }
+
+/** Actions « C'est à moi » et « Ignorer » de la notification d'appareil inconnu (F-TRK-02). */
+class TrackerActionReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val key = intent.getStringExtra("fingerprint") ?: return
+        val app = context.applicationContext as SignalTrackApp
+        val pending = goAsync()
+        app.scope.launch {
+            try {
+                if (intent.action == AndroidNotifier.ACTION_KNOWN) app.graph.unknown.markKnown(key) else app.graph.unknown.ignore(key)
+                androidx.core.app.NotificationManagerCompat.from(context).cancel(intent.getIntExtra("notification_id", 0))
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+}

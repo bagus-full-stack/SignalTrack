@@ -159,7 +159,8 @@ class AndroidNotifier(private val context: Context, private val launchIntent: ()
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val pending = PendingIntent.getActivity(context, notification.hashCode(), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = NotificationCompat.Builder(context, channel)
+        val id = (notification.deviceId ?: notification.kind.name).hashCode()
+        val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
             .setContentTitle(notification.title)
             .setContentText(notification.body)
@@ -169,8 +170,17 @@ class AndroidNotifier(private val context: Context, private val launchIntent: ()
             .setContentIntent(pending)
             .setPriority(if (channel == CHANNEL_ALERTS) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .build()
-        NotificationManagerCompat.from(context).notify((notification.deviceId ?: notification.kind.name).hashCode(), n)
+        notification.actionKey?.let { key ->
+            fun action(name: String, label: String) = builder.addAction(0, label, PendingIntent.getBroadcast(
+                context, (name + key).hashCode(),
+                Intent(name).setPackage(context.packageName).putExtra("fingerprint", key).putExtra("notification_id", id),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            ))
+            action(ACTION_KNOWN, t("C'est à moi", "It's mine"))
+            action(ACTION_IGNORE, t("Ignorer", "Ignore"))
+            builder.addAction(0, t("Détails", "Details"), pending)
+        }
+        NotificationManagerCompat.from(context).notify(id, builder.build())
     }
 
     companion object {
@@ -178,6 +188,8 @@ class AndroidNotifier(private val context: Context, private val launchIntent: ()
         const val CHANNEL_SENTINEL = "sentinel"
         const val CHANNEL_LINE = "line"
         const val CHANNEL_SERVICE = "service"
+        const val ACTION_KNOWN = "dev.assami.signaltrack.TRACKER_KNOWN"
+        const val ACTION_IGNORE = "dev.assami.signaltrack.TRACKER_IGNORE"
 
         fun createChannels(context: Context) {
             val nm = context.getSystemService(NotificationManager::class.java)

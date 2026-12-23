@@ -57,6 +57,8 @@ data class AlertNotification(
     val title: String,
     val body: String,
     val timestampMs: Long,
+    /** Empreinte visée par les actions de la notification (appareil inconnu). */
+    val actionKey: String? = null,
 )
 
 /**

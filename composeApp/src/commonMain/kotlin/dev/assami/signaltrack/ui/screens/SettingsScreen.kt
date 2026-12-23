@@ -163,6 +163,14 @@ fun SettingsScreen() {
                 SliderRow(tr("Hors de portée après", "Out of range after"), "${gone.toInt()} s", gone, 10f..300f, 0, { gone = (it / 5).toInt() * 5f }) {
                     save { it.copy(outOfRangeSeconds = gone.toInt()) }
                 }
+                var near by remember(s.veryCloseOffset) { mutableFloatStateOf(s.veryCloseOffset.toFloat()) }
+                SliderRow(tr("Seuil « très proche »", "“Very close” threshold"), "+${near.toInt()} dB", near, 0f..20f, 0, { near = it.toInt().toFloat() }) {
+                    save { it.copy(veryCloseOffset = near.toInt()) }
+                }
+                var close by remember(s.closeOffset) { mutableFloatStateOf(s.closeOffset.toFloat()) }
+                SliderRow(tr("Seuil « proche »", "“Close” threshold"), "−${close.toInt()} dB", close, 3f..30f, 0, { close = it.toInt().toFloat() }) {
+                    save { it.copy(closeOffset = close.toInt()) }
+                }
                 var loss by remember(s.lossDelaySeconds) { mutableFloatStateOf(s.lossDelaySeconds.toFloat()) }
                 SliderRow(tr("Délai de perte par défaut", "Default loss delay"), "${loss.toInt()} s", loss, 10f..600f, 0, { loss = (it / 10).toInt() * 10f }) {
                     save { it.copy(lossDelaySeconds = loss.toInt()) }
@@ -176,6 +184,16 @@ fun SettingsScreen() {
                 SwitchRow(tr("Alerte d'appareil inconnu", "Unknown device alert"),
                     tr("Prévient si un appareil Bluetooth inconnu semble vous suivre. Analyse locale uniquement.", "Warns if an unknown Bluetooth device seems to follow you. Local analysis only."),
                     s.unknownDeviceAlerts) { v -> save { it.copy(unknownDeviceAlerts = v) } }
+                if (s.unknownDeviceAlerts) {
+                    var follow by remember(s.trackerMinutes) { mutableFloatStateOf(s.trackerMinutes.toFloat()) }
+                    SliderRow(tr("Alerter après", "Alert after"), "${follow.toInt()} min", follow, 10f..120f, 0, { follow = (it / 5).toInt() * 5f }) {
+                        save { it.copy(trackerMinutes = follow.toInt()) }
+                    }
+                    var places by remember(s.trackerContexts) { mutableFloatStateOf(s.trackerContexts.toFloat()) }
+                    SliderRow(tr("Et après des changements de lieu", "And after place changes"), "${places.toInt()}", places, 1f..6f, 4, { places = it }) {
+                        save { it.copy(trackerContexts = places.toInt()) }
+                    }
+                }
                 var days by remember(s.retentionDays) { mutableFloatStateOf(s.retentionDays.toFloat()) }
                 SliderRow(tr("Conserver les mesures", "Keep readings"), tr("${days.toInt()} jours", "${days.toInt()} days"), days, 1f..365f, 0, { days = it }) {
                     save { it.copy(retentionDays = days.toInt()) }

@@ -53,7 +53,7 @@ class ContextTracker(private val turnoverRatio: Double = 0.6) {
     }
 }
 
-class UnknownDeviceDetector(private val config: TrackerConfig = TrackerConfig()) {
+class UnknownDeviceDetector(var config: TrackerConfig = TrackerConfig()) {
     private val observations = HashMap<String, Observation>()
 
     fun all(): List<Observation> = observations.values.sortedByDescending { it.lastSeenMs }

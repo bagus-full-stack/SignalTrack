@@ -82,6 +82,10 @@ object Codecs {
             put("heartbeat_min", s.heartbeatMinutes)
             put("out_of_range_s", s.outOfRangeSeconds)
             put("low_battery_pct", s.lowBatteryPercent)
+            put("very_close_offset", s.veryCloseOffset)
+            put("close_offset", s.closeOffset)
+            put("tracker_min", s.trackerMinutes)
+            put("tracker_contexts", s.trackerContexts)
             put("theme", s.theme.name.lowercase())
             put("language", s.language)
             put("email_fallback", s.emailFallback)
@@ -113,6 +117,10 @@ object Codecs {
             heartbeatMinutes = d.int("heartbeat_min")?.coerceIn(1, 10) ?: def.heartbeatMinutes,
             outOfRangeSeconds = d.int("out_of_range_s")?.coerceIn(10, 300) ?: def.outOfRangeSeconds,
             lowBatteryPercent = d.int("low_battery_pct")?.coerceIn(5, 50) ?: def.lowBatteryPercent,
+            veryCloseOffset = d.int("very_close_offset")?.coerceIn(0, 20) ?: def.veryCloseOffset,
+            closeOffset = d.int("close_offset")?.coerceIn(3, 30) ?: def.closeOffset,
+            trackerMinutes = d.int("tracker_min")?.coerceIn(10, 120) ?: def.trackerMinutes,
+            trackerContexts = d.int("tracker_contexts")?.coerceIn(1, 6) ?: def.trackerContexts,
             theme = d.str("theme")?.let { t -> ThemeMode.entries.firstOrNull { it.name.equals(t, true) } } ?: def.theme,
             language = d.str("language"),
             emailFallback = d.bool("email_fallback") ?: def.emailFallback,

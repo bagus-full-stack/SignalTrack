@@ -71,6 +71,13 @@
             </intent-filter>
         </service>
 
+        <receiver android:name=".android.TrackerActionReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="dev.assami.signaltrack.TRACKER_KNOWN" />
+                <action android:name="dev.assami.signaltrack.TRACKER_IGNORE" />
+            </intent-filter>
+        </receiver>
+
         <receiver android:name=".android.BootReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

@@ -112,7 +112,8 @@ class TrackingEngine(
     /** Recharge réglages, appareils suivis et règles (appelé au démarrage et à chaque changement). */
     suspend fun reload() = mutex.withLock {
         val s = store.settings()
-        if (s.filterKind != settings.filterKind || s.filterWindow != settings.filterWindow || s.rssiAtOneMeter != settings.rssiAtOneMeter || s.outOfRangeSeconds != settings.outOfRangeSeconds) {
+        if (s.filterKind != settings.filterKind || s.filterWindow != settings.filterWindow || s.rssiAtOneMeter != settings.rssiAtOneMeter || s.outOfRangeSeconds != settings.outOfRangeSeconds ||
+            s.veryCloseOffset != settings.veryCloseOffset || s.closeOffset != settings.closeOffset) {
             registry = ScanRegistry(FilterSettings(kind = s.filterKind, window = s.filterWindow), outOfRangeAfterMs = s.outOfRangeSeconds * 1_000L) { pid -> thresholdsFor(pid, settings) }
         }
         settings = s
@@ -143,7 +144,7 @@ class TrackingEngine(
 
     private fun thresholdsFor(platformId: String, s: UserSettings): ProximityThresholds {
         val calibrated = trackedByPlatformId[platformId]?.rssiAtOneMeter
-        return ProximityThresholds(rssiAtOneMeter = calibrated ?: s.rssiAtOneMeter)
+        return ProximityThresholds(rssiAtOneMeter = calibrated ?: s.rssiAtOneMeter, veryCloseOffset = s.veryCloseOffset, closeOffset = s.closeOffset)
     }
 
     fun start(scope: CoroutineScope, scanner: BleScanner, demo: Boolean = false) {

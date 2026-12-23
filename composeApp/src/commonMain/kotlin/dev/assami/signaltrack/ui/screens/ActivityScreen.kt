@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.ui.screens
 
+import dev.assami.signaltrack.core.tracking.ObservationStatus
 import dev.assami.signaltrack.shared.engine.ExportFormat
 import dev.assami.signaltrack.core.signal.downsample
 import dev.assami.signaltrack.ui.components.SignalChart
@@ -73,6 +74,9 @@ fun ActivityScreen() {
     val devices by graph.store.observeTrackedDevices().collectAsState(emptyList())
     val suspicious by graph.unknown.alerts.collectAsState()
     var filter by remember { mutableStateOf(JournalFilter.ALL) }
+    val listed by graph.unknown.listed.collectAsState()
+    var showListed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { graph.unknown.load() }
     var deviceFilter by remember { mutableStateOf("") }
     var days by remember { mutableStateOf(0) }
     val names = devices.associate { it.id to it.displayName }
@@ -98,6 +102,16 @@ fun ActivityScreen() {
                     TextButton(onClick = { act { graph.unknown.markKnown(s.observation.fingerprint) } }) { Text(tr("C'est à moi", "It's mine")) }
                     TextButton(onClick = { act { graph.unknown.ignore(s.observation.fingerprint) } }) { Text(tr("Ignorer", "Ignore")) }
                 }
+            }
+        }
+        if (listed.isNotEmpty()) item {
+            TextButton(onClick = { showListed = !showListed }) { Text(tr("Appareils connus ou ignorés (${listed.size})", "Known or ignored devices (${listed.size})")) }
+        }
+        if (showListed) items(listed, key = { "l-" + it.fingerprint }) { o ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(o.fingerprint.take(8) + " · " + (if (o.status == ObservationStatus.KNOWN) tr("connu", "known") else tr("ignoré", "ignored")) +
+                    " · " + rel(o.lastSeenMs, now), Modifier.weight(1f))
+                TextButton(onClick = { act { graph.unknown.forget(o.fingerprint) } }) { Text(tr("Retirer", "Remove")) }
             }
         }
         item {

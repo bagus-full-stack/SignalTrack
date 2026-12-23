@@ -54,7 +54,9 @@ class UnknownDeviceService(
 
     /** Appelé chaque minute : nouveau contexte ? appareils qui suivent ? */
     suspend fun evaluate() {
-        enabled = repo.store.settings().unknownDeviceAlerts
+        val settings = repo.store.settings()
+        enabled = settings.unknownDeviceAlerts
+        detector.config = detector.config.copy(minFollowMs = settings.trackerMinutes * 60_000L, minContextChanges = settings.trackerContexts)
         trackedPlatformIds = repo.store.trackedDevices().mapNotNull { it.platformId }.toSet()
         if (!enabled) return
         val now = clock.nowMs()
@@ -79,6 +81,7 @@ class UnknownDeviceService(
                     NotificationKind.UNKNOWN_DEVICE, null, t("Appareil inconnu à proximité", "Unknown device nearby"),
                     t("Un appareil Bluetooth inconnu semble se déplacer avec vous depuis ${(o.lastSeenMs - o.firstSeenMs) / 60_000} minutes.", "An unknown Bluetooth device seems to have moved with you for ${(o.lastSeenMs - o.firstSeenMs) / 60_000} minutes."),
                     now,
+                    actionKey = o.fingerprint,
                 ),
             )
             if (ad != null) lastAd[o.fingerprint] = ad
@@ -86,10 +89,23 @@ class UnknownDeviceService(
         persist()
     }
 
+    /** Appareils marqués connus ou ignorés (F-TRK-03). */
+    private val _listed = MutableStateFlow<List<Observation>>(emptyList())
+    val listed: StateFlow<List<Observation>> = _listed.asStateFlow()
+
+    /** Recharge les listes depuis le stockage, sans attendre la prochaine évaluation. */
+    suspend fun load() {
+        mutex.withLock { if (!restored) { detector.restore(repo.store.observations()); restored = true } }
+        persist()
+    }
+
+    suspend fun forget(fingerprint: String) = setStatus(fingerprint, ObservationStatus.UNKNOWN)
     suspend fun markKnown(fingerprint: String) = setStatus(fingerprint, ObservationStatus.KNOWN)
     suspend fun ignore(fingerprint: String) = setStatus(fingerprint, ObservationStatus.IGNORED)
 
     private suspend fun setStatus(fp: String, status: ObservationStatus) {
+        // Action venue d'une notification : le détecteur n'est peut-être pas encore restauré.
+        mutex.withLock { if (!restored) { detector.restore(repo.store.observations()); restored = true } }
         mutex.withLock { detector.setStatus(fp, status) }
         persist()
     }
@@ -97,6 +113,7 @@ class UnknownDeviceService(
     private suspend fun persist() {
         val all = mutex.withLock { detector.all() }
         repo.store.saveObservations(all)
+        _listed.value = all.filter { it.status != ObservationStatus.UNKNOWN }
         _alerts.value = all.filter { it.alertedAtMs != null && it.status == ObservationStatus.UNKNOWN }.map {
             val ad = lastAd[it.fingerprint]
             SuspiciousDevice(it, ad?.name, ad?.rssi, ad?.platformId)
