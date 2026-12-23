@@ -32,7 +32,8 @@ jobs:
     steps:
       - name: Secrets absents
         if: env.DATABASE_URL == '' || env.BACKUP_PASSPHRASE == ''
-        run: echo "::warning::Aucune sauvegarde : DATABASE_URL ou BACKUP_PASSPHRASE manque."
+        run: |
+          echo "::warning::Aucune sauvegarde : DATABASE_URL ou BACKUP_PASSPHRASE manque."
       - name: Sauvegarde
         if: env.DATABASE_URL != '' && env.BACKUP_PASSPHRASE != ''
         run: pg_dump "$DATABASE_URL" --format=custom --schema=public --schema=private --schema=auth --file=backup.dump
