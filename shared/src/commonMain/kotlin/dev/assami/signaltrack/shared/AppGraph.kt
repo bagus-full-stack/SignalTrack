@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.shared
 
+import kotlinx.coroutines.flow.collectLatest
 import dev.assami.signaltrack.core.alerts.NotificationKind
 import dev.assami.signaltrack.core.alerts.AlertNotification
 import dev.assami.signaltrack.shared.model.JournalType
@@ -223,12 +224,21 @@ class AppGraph(val platform: PlatformServices) {
                 demo = store.meta(META_DEMO) == "1",
             )
             if (_status.value.demo) startScan()
-            if (settings.lineMonitoring) platform.scheduler.scheduleLineMonitor(settings.lineIntervalMinutes)
+            if (settings.lineMonitoring) platform.scheduler.scheduleLineMonitor(settings.lineIntervalMinutes.coerceAtLeast(15))
             checkVersion()
         }
         // Rechargement du moteur à chaque changement des données qui le configurent.
         scope.launch { store.observeSettings().distinctUntilChanged().collect { s -> applyLanguage(s.language); cachedTarget = targetFrom(s.lineTarget); tracking.reload() } }
         scope.launch { store.observeTrackedDevices().map { l -> l.map { it.id to it.modifiedMs } }.distinctUntilChanged().collect { tracking.reload() } }
+        // F-MON-01 : 1 ou 5 min tant que l'application ou son service est actif.
+        scope.launch {
+            store.observeSettings().map { it.lineMonitoring to it.lineIntervalMinutes }.distinctUntilChanged().collectLatest { (on, minutes) ->
+                while (on && minutes < 15) {
+                    delay(minutes * 60_000L)
+                    runCatching { line.runOnce() }
+                }
+            }
+        }
         scope.launch {
             store.observeAlertRules().distinctUntilChanged().collect { rules ->
                 tracking.reload()
@@ -346,9 +356,12 @@ class AppGraph(val platform: PlatformServices) {
     }
 
     suspend fun setLineMonitoring(enabled: Boolean, intervalMinutes: Int) {
-        repo.updateSettings { it.copy(lineMonitoring = enabled, lineIntervalMinutes = intervalMinutes.coerceIn(15, 60)) }
-        if (enabled) platform.scheduler.scheduleLineMonitor(intervalMinutes.coerceIn(15, 60)) else platform.scheduler.cancelLineMonitor()
+        repo.updateSettings { it.copy(lineMonitoring = enabled, lineIntervalMinutes = intervalMinutes.coerceIn(1, 60)) }
+        // Le planificateur système ne descend pas sous 15 min ; en dessous, la boucle de l'application prend le relais.
+        if (enabled) platform.scheduler.scheduleLineMonitor(intervalMinutes.coerceAtLeast(15)) else platform.scheduler.cancelLineMonitor()
     }
+
+    suspend fun sightings(trackedDeviceId: String) = platform.api?.sightings(trackedDeviceId) ?: emptyList()
 
     suspend fun checkVersion() {
         val api = platform.api ?: return

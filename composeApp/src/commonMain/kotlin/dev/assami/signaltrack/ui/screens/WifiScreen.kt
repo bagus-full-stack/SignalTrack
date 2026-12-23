@@ -192,7 +192,7 @@ fun WifiScreen() {
                     checked = settings.lineMonitoring,
                 ) { on -> act { graph.setLineMonitoring(on, settings.lineIntervalMinutes) } }
                 if (settings.lineMonitoring) {
-                    ChoiceChips(listOf("15" to "15 min", "30" to "30 min", "60" to "1 h"), settings.lineIntervalMinutes.toString()) {
+                    ChoiceChips(listOf("1" to "1 min", "5" to "5 min", "15" to "15 min", "30" to "30 min", "60" to "1 h"), settings.lineIntervalMinutes.toString()) {
                         act { graph.setLineMonitoring(true, it.toInt()) }
                     }
                     val mb = graph.line.monthlyBudgetBytes(settings.lineIntervalMinutes) / 1_000_000.0
@@ -212,6 +212,17 @@ fun WifiScreen() {
                 TextButton(enabled = targetValid && target.trim() != (settings.lineTarget ?: ""), onClick = {
                     act { graph.repo.updateSettings { it.copy(lineTarget = target.trim().ifEmpty { null }) } }
                 }) { Text(tr("Enregistrer la cible", "Save target")) }
+                var control by remember(settings.lineControlTarget) { mutableStateOf(settings.lineControlTarget ?: "") }
+                val controlValid = control.isBlank() || AppGraph.isSingleHost(control.trim())
+                OutlinedTextField(control, { control = it.take(253) }, label = { Text(tr("Cible de contrôle (vide : 1.1.1.1)", "Control target (empty: 1.1.1.1)")) },
+                    singleLine = true, isError = !controlValid, modifier = Modifier.fillMaxWidth())
+                TextButton(enabled = controlValid && control.trim() != (settings.lineControlTarget ?: ""), onClick = {
+                    act { graph.repo.updateSettings { it.copy(lineControlTarget = control.trim().ifEmpty { null }) } }
+                }) { Text(tr("Enregistrer la cible de contrôle", "Save control target")) }
+                Text(tr("Alerte après une coupure d'au moins :", "Alert after an outage of at least:"), style = MaterialTheme.typography.bodySmall)
+                ChoiceChips(listOf("0", "5", "15", "30").map { it to "$it min" }, settings.lineOutageAlertMinutes.toString()) { v ->
+                    act { graph.repo.updateSettings { it.copy(lineOutageAlertMinutes = v.toInt()) } }
+                }
                 SwitchRow(tr("Tester aussi en données mobiles", "Also test on mobile data"), checked = settings.lineOnCellular) { v ->
                     act { graph.repo.updateSettings { it.copy(lineOnCellular = v) } }
                 }
@@ -266,12 +277,14 @@ fun LineReportScreen() {
     var report by remember { mutableStateOf<dev.assami.signaltrack.core.line.StabilityReport?>(null) }
     var latencies by remember { mutableStateOf<List<Double>>(emptyList()) }
     var preview by remember { mutableStateOf<Report?>(null) }
+    var conclusions by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
     val act = rememberAction()
     val now = rememberNow(60_000)
     LaunchedEffect(days) {
         val to = graph.clock.nowMs()
         report = graph.line.report(to - days * 86_400_000L, to)
         latencies = graph.line.latencies(to - days * 86_400_000L, to)
+        conclusions = report?.let { graph.line.conclusions(it.episodes, to - days * 86_400_000L, to) } ?: emptyMap()
     }
     Screen(tr("Stabilité de la connexion", "Connection stability"), back = true) {
         item { ChoiceChips(listOf("1" to "24 h", "7" to tr("7 jours", "7 days"), "30" to tr("30 jours", "30 days")), days.toString()) { days = it.toInt() } }
@@ -305,6 +318,7 @@ fun LineReportScreen() {
                         Text(if (e.kind == EpisodeKind.OUTAGE) tr("Coupure", "Outage") else tr("Ralentissement", "Slowdown"), fontWeight = FontWeight.Medium)
                         Text("${rel(e.startMs, now)} · ${clock(e.startMs, off)}" + (e.endMs?.let { " → ${clock(it, off)}" } ?: tr(" · en cours", " · ongoing")),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        conclusions[e.startMs]?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     }
                     Text(duration(lang, e.durationMs(now)))
                 }

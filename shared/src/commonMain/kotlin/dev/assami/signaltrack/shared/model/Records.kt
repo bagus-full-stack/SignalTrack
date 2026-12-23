@@ -155,6 +155,10 @@ data class UserSettings(
     val closeOffset: Int = 10,
     val trackerMinutes: Int = 30,
     val trackerContexts: Int = 3,
+    /** Cible de contrôle choisie (F-MON-08), null : DNS public par défaut. */
+    val lineControlTarget: String? = null,
+    /** Durée d'une coupure avant alerte (F-MON-06). */
+    val lineOutageAlertMinutes: Int = 5,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val language: String? = null,
     val emailFallback: Boolean = true,

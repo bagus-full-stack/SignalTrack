@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.core.line
 
+import dev.assami.signaltrack.core.L10n.t
 import kotlin.math.abs
 import kotlin.math.ceil
 
@@ -93,6 +94,26 @@ data class EpisodeConfig(
     /** Latence de référence quand l'historique est trop court. */
     val fallbackBaselineMs: Double = 80.0,
 )
+
+/** Conclusion prudente sur un épisode, avec les mesures qui la fondent (F-MON-05). */
+fun LineMonitor.conclude(episode: LineEpisode, samples: List<LineSample>, nowMs: Long): String {
+    val during = samples.filter { it.timestampMs in episode.startMs..(episode.endMs ?: nowMs) }
+    if (during.isEmpty()) return t("Pas assez de mesures pour conclure.", "Not enough readings to conclude.")
+    val weak = during.count { it.rssi != null && it.rssi < -75 }
+    val cellular = during.count { it.networkType == NetworkType.CELLULAR }
+    val level = if (during.size >= 3) t("certitude moyenne", "medium confidence") else t("certitude faible", "low confidence")
+    val conclusion = when {
+        weak * 2 > during.size -> t("Le Wi-Fi était faible ($weak mesures sur ${during.size} sous -75 dBm) : le problème vient probablement du Wi-Fi.",
+            "Wi-Fi was weak ($weak of ${during.size} readings below -75 dBm): the problem probably comes from Wi-Fi.")
+        episode.cause == OutageCause.TARGET_DOWN -> t("La cible de contrôle répondait : le problème vient probablement du serveur testé.",
+            "The control target answered: the problem probably comes from the tested server.")
+        cellular * 2 > during.size -> t("Mesures faites sur le réseau mobile : le problème vient probablement de ce réseau.",
+            "Readings taken on the mobile network: the problem probably comes from that network.")
+        else -> t("Le signal Wi-Fi n'explique pas l'épisode (${during.size} mesures) : le problème vient probablement de la ligne.",
+            "Wi-Fi signal does not explain it (${during.size} readings): the problem probably comes from the line.")
+    }
+    return "$conclusion ($level)"
+}
 
 class LineMonitor(private val config: EpisodeConfig = EpisodeConfig()) {
 

@@ -86,6 +86,8 @@ object Codecs {
             put("close_offset", s.closeOffset)
             put("tracker_min", s.trackerMinutes)
             put("tracker_contexts", s.trackerContexts)
+            put("line_control_target", s.lineControlTarget)
+            put("line_outage_alert_min", s.lineOutageAlertMinutes)
             put("theme", s.theme.name.lowercase())
             put("language", s.language)
             put("email_fallback", s.emailFallback)
@@ -108,7 +110,7 @@ object Codecs {
             retentionDays = d.int("retention_days")?.coerceIn(1, 365) ?: def.retentionDays,
             unknownDeviceAlerts = d.bool("unknown_device_alerts") ?: def.unknownDeviceAlerts,
             lineMonitoring = d.bool("line_monitoring") ?: def.lineMonitoring,
-            lineIntervalMinutes = d.int("line_interval_min")?.coerceIn(5, 60) ?: def.lineIntervalMinutes,
+            lineIntervalMinutes = d.int("line_interval_min")?.coerceIn(1, 60) ?: def.lineIntervalMinutes,
             lineTarget = d.str("line_target"),
             lineProbes = d.int("line_probes")?.coerceIn(20, 100) ?: def.lineProbes,
             lineOnCellular = d.bool("line_on_cellular") ?: def.lineOnCellular,
@@ -121,6 +123,8 @@ object Codecs {
             closeOffset = d.int("close_offset")?.coerceIn(3, 30) ?: def.closeOffset,
             trackerMinutes = d.int("tracker_min")?.coerceIn(10, 120) ?: def.trackerMinutes,
             trackerContexts = d.int("tracker_contexts")?.coerceIn(1, 6) ?: def.trackerContexts,
+            lineControlTarget = d.str("line_control_target"),
+            lineOutageAlertMinutes = d.int("line_outage_alert_min")?.coerceIn(0, 60) ?: def.lineOutageAlertMinutes,
             theme = d.str("theme")?.let { t -> ThemeMode.entries.firstOrNull { it.name.equals(t, true) } } ?: def.theme,
             language = d.str("language"),
             emailFallback = d.bool("email_fallback") ?: def.emailFallback,

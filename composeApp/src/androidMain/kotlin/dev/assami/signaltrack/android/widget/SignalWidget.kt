@@ -69,7 +69,7 @@ class SignalWidget : GlanceAppWidget() {
                     Box(GlanceModifier.size(10.dp).cornerRadius(5.dp).background(ColorProvider(color(item.proximity)))) {}
                     Spacer(GlanceModifier.width(8.dp))
                     Text(item.label, style = TextStyle(color = GlanceTheme.colors.onSurface), modifier = GlanceModifier.defaultWeight())
-                    Text(label(item, now), style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp))
+                    Text(value(item, now), style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp))
                 }
             }
         }
@@ -79,11 +79,21 @@ class SignalWidget : GlanceAppWidget() {
         "VERY_CLOSE" -> Color(0xFF16A34A); "CLOSE" -> Color(0xFF0D9488); "FAR" -> Color(0xFFD97706); else -> Color(0xFF94A3B8)
     }
 
+    /** Niveau, RSSI lissé et heure de la dernière valeur ; « ancien » au-delà de 10 min (F-WGT-01). */
+    private fun value(i: WidgetItem, now: Long): String {
+        val seen = i.lastSeenMs ?: return label(i, now)
+        val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(seen))
+        val old = if (now - seen > STALE_MS) " · " + t("ancien", "old") else ""
+        return listOfNotNull(label(i, now), i.rssi?.let { "$it dBm" }, time).joinToString(" · ") + old
+    }
+
     private fun label(i: WidgetItem, now: Long): String = when (i.proximity) {
         "VERY_CLOSE" -> t("Tout près", "Very close"); "CLOSE" -> t("Proche", "Close"); "FAR" -> t("Loin", "Far")
         else -> i.lastSeenMs?.let { val m = (now - it) / 60_000; if (m < 60) t("il y a $m min", "$m min ago") else t("il y a ${m / 60} h", "${m / 60} h ago") } ?: "—"
     }
 }
+
+private const val STALE_MS = 10 * 60_000L
 
 class SignalWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = SignalWidget()

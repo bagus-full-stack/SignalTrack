@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.shared.engine
 
+import dev.assami.signaltrack.core.line.conclude
 import kotlinx.coroutines.delay
 import dev.assami.signaltrack.core.line.EpisodeConfig
 import dev.assami.signaltrack.core.L10n.t
@@ -76,7 +77,7 @@ class LineMonitorService(
             // Cible témoin seulement en cas d'échec total : distingue ligne coupée et cible en panne.
             val control = if (result.received == 0 && prober.isOnline()) {
                 delay(1_000)
-                prober.probe(ProbeTarget.CONTROL, 2).received > 0
+                prober.probe(controlTarget(), 2).received > 0
             } else null
             val rssi = if (type == NetworkType.WIFI) runCatching { wifi.connected()?.rssi }.getOrNull() else null
             val record = LineProbeRecord(
@@ -99,6 +100,8 @@ class LineMonitorService(
         }
     }
 
+    private suspend fun controlTarget() = repo.store.settings().lineControlTarget?.let { ProbeTarget(it, 443, useHttp = false) } ?: ProbeTarget.CONTROL
+
     private suspend fun capReached(): Boolean {
         val now = clock.nowMs()
         val tests = repo.store.probes(now - 30 * DAY_MS, now).size
@@ -108,6 +111,12 @@ class LineMonitorService(
     private suspend fun monitor(): LineMonitor {
         val s = repo.store.settings()
         return LineMonitor(EpisodeConfig(degradationLossPct = s.lineDegradedLossPct.toDouble(), degradationLatencyFactor = s.lineLatencyFactor.toDouble()))
+    }
+
+    suspend fun conclusions(episodes: List<LineEpisode>, fromMs: Long, toMs: Long): Map<Long, String> {
+        val all = samples(fromMs, toMs)
+        val m = monitor()
+        return episodes.associate { it.startMs to m.conclude(it, all, toMs) }
     }
 
     suspend fun latencies(fromMs: Long, toMs: Long): List<Double> = samples(fromMs, toMs).sortedBy { it.timestampMs }.mapNotNull { it.medianMs }
@@ -147,12 +156,16 @@ class LineMonitorService(
         }
         val openOutage = episodes.lastOrNull { it.kind == EpisodeKind.OUTAGE && it.endMs == null }
         val previous = _state.value.openOutageSinceMs
-        if (openOutage != null && previous == null) {
+        val delayMs = settings.lineOutageAlertMinutes * 60_000L
+        val alerted = repo.store.meta(META_ALERTED_OUTAGE)
+        if (openOutage != null && alerted == null && nowMs - openOutage.startMs >= delayMs) {
+            repo.store.putMeta(META_ALERTED_OUTAGE, openOutage.startMs.toString())
             repo.log(JournalType.LINE_OUTAGE, null, openOutage.startMs, mapOf("cause" to openOutage.cause.name.lowercase()))
             notify(NotificationKind.LINE_OUTAGE, t("Connexion coupée", "Connection lost"), t("La connexion ne répond plus depuis ${fmtTime(openOutage.startMs, nowMs)}.", "The connection has not responded for ${fmtTime(openOutage.startMs, nowMs)}."), nowMs)
             onLineEvent(true, openOutage.startMs)
-        } else if (openOutage == null && previous != null) {
-            repo.log(JournalType.LINE_RESTORED, null, nowMs, mapOf("down_s" to ((nowMs - previous) / 1000).toString()))
+        } else if (openOutage == null && alerted != null) {
+            repo.store.putMeta(META_ALERTED_OUTAGE, null)
+            repo.log(JournalType.LINE_RESTORED, null, nowMs, mapOf("down_s" to ((nowMs - alerted.toLong()) / 1000).toString()))
             notify(NotificationKind.LINE_RESTORED, t("Connexion rétablie", "Connection restored"), t("La connexion fonctionne de nouveau.", "The connection works again."), nowMs)
             onLineEvent(false, nowMs)
         }
@@ -184,6 +197,7 @@ class LineMonitorService(
     companion object {
         const val PROBES_PER_TEST = 5
         const val BYTES_PER_PROBE = 600
+        const val META_ALERTED_OUTAGE = "line_alerted_outage"
         const val DAY_MS = 24 * 3_600_000L
     }
 }

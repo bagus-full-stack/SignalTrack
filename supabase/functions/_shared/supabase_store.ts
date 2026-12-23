@@ -164,7 +164,7 @@ export class SupabaseStore implements Store {
 
   async eraseUserData(userId: string) {
     // Enfants avant parents ; le compte et ses jetons de fournisseur sont conservés.
-    const tables = ["notification_status", "sentinel_event", "device_sighting", "measurement_minute", "session_note",
+    const tables = ["notification_status", "sentinel_event", "sighting_history", "device_sighting", "measurement_minute", "session_note",
       "alert_rule", "journal_event", "line_probe", "line_episode", "share_link", "device_token", "tracked_device",
       "app_device", "user_setting"];
     for (const table of tables) {

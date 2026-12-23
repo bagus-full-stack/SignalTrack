@@ -17,6 +17,8 @@ class BackendException(val status: Int, val code: String, message: String) : Exc
 
 data class VersionPolicy(val minSupported: String, val latest: String)
 
+data class Sighting(val sentinelDeviceId: String, val seenAtMs: Long, val proximity: Int?)
+
 data class ShareLinkResult(val id: String, val url: String, val expiresAtMs: Long)
 
 /** Fonctions serveur (Edge Functions). */
@@ -44,5 +46,8 @@ interface ServerApi {
 
     /** Liens non révoqués et non expirés (lecture protégée par RLS). */
     suspend fun activeShareLinks(): List<ShareLinkResult>
+
+    /** 10 dernières détections d'un appareil par les sentinelles (F-SEN-14). */
+    suspend fun sightings(trackedDeviceId: String): List<Sighting>
     suspend fun featureFlags(platform: String): Map<String, Int>
 }

@@ -6,6 +6,7 @@ struct DeviceItem: Identifiable {
     let id: String
     let label: String
     let proximity: String
+    var rssi: Int? = nil
     let seen: Date?
 }
 
@@ -30,7 +31,7 @@ struct Provider: TimelineProvider {
         let items = raw.compactMap { o -> DeviceItem? in
             guard let id = o["id"] as? String, let label = o["label"] as? String, let p = o["p"] as? String else { return nil }
             let seen = (o["seen"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
-            return DeviceItem(id: id, label: label, proximity: p, seen: seen)
+            return DeviceItem(id: id, label: label, proximity: p, rssi: (o["rssi"] as? NSNumber)?.intValue, seen: seen)
         }
         return Entry(date: .now, items: items)
     }
@@ -50,7 +51,7 @@ struct SignalWidgetView: View {
                     Circle().fill(color(item.proximity)).frame(width: 8, height: 8)
                     Text(item.label).font(.caption).lineLimit(1)
                     Spacer()
-                    Text(label(item)).font(.caption2).foregroundStyle(.secondary)
+                    Text(value(item)).font(.caption2).foregroundStyle(.secondary)
                 }
                 .widgetURL(URL(string: "signaltrack://device/\(item.id)"))
             }
@@ -60,6 +61,16 @@ struct SignalWidgetView: View {
 
     private func color(_ p: String) -> Color {
         switch p { case "VERY_CLOSE": .green; case "CLOSE": .teal; case "FAR": .orange; default: .gray }
+    }
+
+    /// Niveau, RSSI lissé et heure de la dernière valeur ; « ancien » au-delà de 10 min (F-WGT-02).
+    private func value(_ i: DeviceItem) -> String {
+        guard let s = i.seen, s.timeIntervalSince1970 > 0 else { return label(i) }
+        var parts = [label(i)]
+        if let r = i.rssi { parts.append("\(r) dBm") }
+        parts.append(s.formatted(date: .omitted, time: .shortened))
+        if entry.date.timeIntervalSince(s) > 600 { parts.append(String(localized: "ancien")) }
+        return parts.joined(separator: " · ")
     }
 
     private func label(_ i: DeviceItem) -> String {

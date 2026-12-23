@@ -137,7 +137,7 @@ final class WidgetService: NSObject, WidgetBridge {
 
     func publish(snapshot: WidgetSnapshot) {
         let items = snapshot.items.map { i -> [String: Any] in
-            ["id": i.deviceId, "label": i.label, "p": i.proximity, "seen": i.lastSeenMs?.int64Value ?? 0]
+            ["id": i.deviceId, "label": i.label, "p": i.proximity, "rssi": i.rssi.map { NSNumber(value: $0.intValue) } ?? NSNull(), "seen": i.lastSeenMs?.int64Value ?? 0]
         }
         let defaults = UserDefaults(suiteName: "group.dev.assami.signaltrack")
         defaults?.set(try? JSONSerialization.data(withJSONObject: items), forKey: "snapshot")

@@ -1,5 +1,7 @@
 package dev.assami.signaltrack.shared.remote.supabase
 
+import dev.assami.signaltrack.shared.remote.Sighting
+import io.github.jan.supabase.postgrest.query.Order
 import dev.assami.signaltrack.shared.auth.Account
 import dev.assami.signaltrack.shared.auth.AuthService
 import dev.assami.signaltrack.shared.auth.AuthState
@@ -190,6 +192,17 @@ class SupabaseServerApi(
             val expires = IsoTime.parse(it["expires_at"]!!.jsonPrimitive.content) ?: 0
             if (revoked != null && revoked != "null") null
             else ShareLinkResult(it["id"]!!.jsonPrimitive.content, "", expires)
+        }
+    }
+
+    override suspend fun sightings(trackedDeviceId: String): List<Sighting> = mapErrors {
+        client.from("sighting_history").select {
+            filter { eq("tracked_device_id", trackedDeviceId) }
+            order("seen_at", Order.DESCENDING)
+            limit(10)
+        }.decodeList<JsonObject>().map {
+            Sighting(it["sentinel_device_id"]!!.jsonPrimitive.content, IsoTime.parse(it["seen_at"]!!.jsonPrimitive.content) ?: 0,
+                it["proximity"]?.jsonPrimitive?.content?.toIntOrNull())
         }
     }
 

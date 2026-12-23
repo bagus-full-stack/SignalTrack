@@ -1,5 +1,8 @@
 package dev.assami.signaltrack.ui.screens
 
+import dev.assami.signaltrack.ui.components.proximityLabel
+import dev.assami.signaltrack.core.model.ProximityLevel
+import dev.assami.signaltrack.shared.remote.Sighting
 import dev.assami.signaltrack.shared.remote.ShareLinkResult
 import dev.assami.signaltrack.shared.model.SessionNoteRecord
 import dev.assami.signaltrack.shared.util.IsoTime
@@ -110,6 +113,9 @@ fun DeviceDetailScreen(deviceId: String) {
     var noteText by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<SessionNoteRecord?>(null) }
     var links by remember { mutableStateOf<List<ShareLinkResult>?>(null) }
+    val appDevices by graph.store.observeAppDevices().collectAsState(emptyList())
+    var history by remember { mutableStateOf<List<Sighting>>(emptyList()) }
+    LaunchedEffect(deviceId, signedIn) { history = if (signedIn) runCatching { graph.sightings(deviceId) }.getOrDefault(emptyList()) else emptyList() }
     var shareTtl by remember { mutableStateOf(ShareTtl.DEFAULT) }
     /** Aperçu en attente de validation : le rapport montré et l'action à lancer. */
     var preview by remember { mutableStateOf<Pair<Report, suspend () -> Unit>?>(null) }
@@ -278,6 +284,15 @@ fun DeviceDetailScreen(deviceId: String) {
                     device.rssiAtOneMeter?.let { tr("Référence : $it dBm", "Reference: $it dBm") } ?: tr("Améliore les distances affichées", "Improves displayed distances")) { calibrating = true }
                 NavRow(Icons.Outlined.CompareArrows, tr("Comparer deux sessions", "Compare two sessions"),
                     tr("Avant / après un déplacement de la box, par exemple", "Before / after moving the router, for example")) { nav.go(Route.Compare(deviceId)) }
+            }
+        }
+
+        if (history.isNotEmpty()) item {
+            SectionCard(tr("Dernières détections par les sentinelles", "Latest sentinel detections")) {
+                history.forEach { s ->
+                    val name = appDevices.firstOrNull { it.id == s.sentinelDeviceId }?.name ?: tr("Sentinelle", "Sentinel")
+                    KeyValue(name, rel(s.seenAtMs, now) + (s.proximity?.let { " · " + proximityLabel(ProximityLevel.entries[it.coerceIn(0, 3)]) } ?: ""))
+                }
             }
         }
 
