@@ -1,5 +1,7 @@
 package dev.assami.signaltrack.shared
 
+import dev.assami.signaltrack.core.scan.DeviceFilter
+import dev.assami.signaltrack.core.scan.SortOrder
 import dev.assami.signaltrack.core.model.Platform
 import dev.assami.signaltrack.core.sentinel.DeviceRole
 import dev.assami.signaltrack.shared.auth.AuthService
@@ -208,6 +210,7 @@ class AppGraph(val platform: PlatformServices) {
             val settings = store.settings()
             cachedTarget = targetFrom(settings.lineTarget)
             tracking.reload()
+            restoreScanFilter()
             _status.value = _status.value.copy(
                 ready = true,
                 onboardingDone = store.meta(META_ONBOARDING) == "1",
@@ -273,6 +276,21 @@ class AppGraph(val platform: PlatformServices) {
     suspend fun readBattery(deviceId: String): Int? {
         val pid = store.trackedDevice(deviceId)?.platformId ?: return null
         return (if (_status.value.demo) demoScanner else platform.ble).readBatteryLevel(pid)
+    }
+
+    /** F-BLE-02 : les filtres se conservent d'un lancement à l'autre (local, jamais synchronisé). */
+    fun setScanFilter(filter: DeviceFilter, order: SortOrder) {
+        tracking.setFilter(filter, order)
+        val saved = listOf(filter.minRssi ?: "", filter.hideUnnamed, filter.onlyInRange, order.name, filter.serviceUuid ?: "", filter.nameQuery).joinToString("|")
+        scope?.launch { store.putMeta(META_SCAN_FILTER, saved) }
+    }
+
+    private suspend fun restoreScanFilter() {
+        val p = store.meta(META_SCAN_FILTER)?.split("|", limit = 6)?.takeIf { it.size == 6 } ?: return
+        tracking.setFilter(
+            DeviceFilter(p[5], p[0].toIntOrNull(), p[4].ifEmpty { null }, p[1] == "true", p[2] == "true"),
+            SortOrder.entries.firstOrNull { it.name == p[3] } ?: SortOrder.SIGNAL,
+        )
     }
 
     suspend fun setDemo(enabled: Boolean) {
@@ -351,6 +369,7 @@ class AppGraph(val platform: PlatformServices) {
         const val KEY_DEVICE_SALT = "device_salt"
         const val META_ONBOARDING = "onboarding_done"
         const val META_DEMO = "demo_mode"
+        const val META_SCAN_FILTER = "scan_filter"
         const val META_LINKED = "account_linked"
         const val META_SYNC_CONSENT = "sync_consent"
         const val META_SENTINEL_CONSENT = "sentinel_consent"

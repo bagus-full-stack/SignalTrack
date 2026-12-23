@@ -93,3 +93,8 @@ fun standardDeviation(values: List<Double>): Double {
     val mean = values.average()
     return sqrt(values.sumOf { (it - mean) * (it - mean) } / (values.size - 1))
 }
+
+/** Réduit une série à [max] points (moyenne par tranche) pour tracer 24 h sans geler l'écran. */
+fun downsample(values: List<Double>, max: Int): List<Double> =
+    if (values.size <= max) values
+    else List(max) { i -> values.subList((i.toLong() * values.size / max).toInt(), ((i + 1L) * values.size / max).toInt()).average() }

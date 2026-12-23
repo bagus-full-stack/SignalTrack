@@ -27,6 +27,7 @@ import dev.assami.signaltrack.shared.platform.Clock
 import dev.assami.signaltrack.shared.platform.Notifier
 import dev.assami.signaltrack.shared.platform.RadioState
 import dev.assami.signaltrack.shared.store.Repository
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -38,6 +39,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.offsetAt
 
 /** État affiché pour un appareil suivi. */
 data class LiveDevice(
@@ -115,6 +118,9 @@ class TrackingEngine(
         settings = s
         alertPolicy.quietHours = s.quietHours
         alertPolicy.discreet = s.discreetNotifications
+        // Les heures calmes sont saisies en heure locale.
+        alertPolicy.utcOffsetMinutes = TimeZone.currentSystemDefault()
+            .offsetAt(Instant.fromEpochMilliseconds(clock.nowMs())).totalSeconds / 60
         val devices = store.trackedDevices()
         trackedById = devices.associateBy { it.id }
         trackedByPlatformId = devices.filter { it.platformId != null }.associateBy { it.platformId!! }

@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.assami.signaltrack.core.signal.downsample
 import dev.assami.signaltrack.core.rooms.Confidence
 import dev.assami.signaltrack.core.scan.ShareTtl
 import dev.assami.signaltrack.core.signal.ProximityClassifier
@@ -85,8 +86,10 @@ fun DeviceDetailScreen(deviceId: String) {
     val phones by graph.store.observeAppDevices().collectAsState(emptyList())
     val authState = graph.auth?.state?.collectAsState()
     val signedIn = authState?.value is dev.assami.signaltrack.shared.auth.AuthState.SignedIn
-    val windowStart = remember { graph.clock.nowMs() - 5 * 60_000 }
-    val measurements by graph.store.observeMeasurements(deviceId, windowStart).collectAsState(emptyList())
+    // Fenêtre réglable (F-BLE-03, F-DAT-02) : elle pilote la courbe, les statistiques et l'export.
+    var windowMs by remember { mutableStateOf(5 * 60_000L) }
+    val loaded by remember(windowMs) { graph.store.observeMeasurements(deviceId, graph.clock.nowMs() - windowMs) }.collectAsState(emptyList())
+    val measurements = remember(loaded, now / 10_000) { loaded.filter { it.timestampMs >= now - windowMs } }
     val notes by graph.store.observeSessionNotes(deviceId).collectAsState(emptyList())
 
     var finding by remember { mutableStateOf(false) }
@@ -180,12 +183,15 @@ fun DeviceDetailScreen(deviceId: String) {
 
         // --- Courbe ---------------------------------------------------------------------------
         item {
-            SectionCard(tr("Signal (5 dernières minutes)", "Signal (last 5 minutes)")) {
+            SectionCard(tr("Signal", "Signal")) {
+                ChoiceChips(listOf(1, 5, 60, 360, 1440, 10_080).map { m ->
+                    (m * 60_000L).toString() to if (m < 60) "$m min" else if (m < 10_080) "${m / 60} h" else tr("7 j", "7 d")
+                }, windowMs.toString()) { windowMs = it.toLong() }
                 if (measurements.size < 2) Text(tr("La courbe apparaît dès les premières mesures.", "The chart appears with the first readings."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else SignalChart(
-                    values = measurements.map { it.rssiSmoothed },
-                    raw = measurements.map { it.rssiRaw.toDouble() },
+                    values = remember(measurements) { downsample(measurements.map { it.rssiSmoothed }, 300) },
+                    raw = remember(measurements) { downsample(measurements.map { it.rssiRaw.toDouble() }, 300) },
                     threshold = thresholdRule?.takeIf { it.enabled && it.deletedMs == null }?.thresholdDbm,
                 )
                 val stats = remember(measurements) { SessionStats.of(measurements) }
@@ -278,14 +284,14 @@ fun DeviceDetailScreen(deviceId: String) {
         // --- Export et partage ---------------------------------------------------------------------
         item {
             SectionCard(tr("Exporter les mesures", "Export readings")) {
-                Text(tr("Les dernières 24 heures, au format de votre choix.", "The last 24 hours, in the format you choose."),
+                Text(tr("La période choisie au-dessus de la courbe, au format de votre choix.", "The period selected above the chart, in the format you choose."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ExportFormat.entries.forEach { f ->
                         TextButton(onClick = {
                             act {
                                 val to = graph.clock.nowMs()
-                                graph.export.build(deviceId, to - 86_400_000, to, f)?.let { graph.export.share(it) }
+                                graph.export.build(deviceId, to - windowMs, to, f)?.let { graph.export.share(it) }
                             }
                         }) { Icon(Icons.Outlined.IosShare, null); Text(" " + f.extension.uppercase()) }
                     }
@@ -298,7 +304,7 @@ fun DeviceDetailScreen(deviceId: String) {
                         TextButton(onClick = {
                             act {
                                 val to = graph.clock.nowMs()
-                                val file = graph.export.build(deviceId, to - 86_400_000, to, ExportFormat.PDF)
+                                val file = graph.export.build(deviceId, to - windowMs, to, ExportFormat.PDF)
                                 if (file != null) {
                                     val link = graph.export.createLink(file, shareTtl)
                                     lastLink = link.id to link.url

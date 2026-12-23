@@ -8,6 +8,7 @@ import dev.assami.signaltrack.core.signal.MovingAverageFilter
 import dev.assami.signaltrack.core.signal.ProximityClassifier
 import dev.assami.signaltrack.core.signal.ProximityThresholds
 import dev.assami.signaltrack.core.signal.radarIntervalMs
+import dev.assami.signaltrack.core.signal.downsample
 import dev.assami.signaltrack.core.signal.standardDeviation
 import kotlin.math.abs
 import kotlin.random.Random
@@ -90,5 +91,11 @@ class SignalTest {
         val far = radarIntervalMs(ProximityLevel.FAR)!!
         assertTrue(close < far)
         assertNull(radarIntervalMs(ProximityLevel.OUT_OF_RANGE))
+    }
+
+    @Test fun reductionDUneLongueSerie() {
+        assertEquals(listOf(1.0, 2.0), downsample(listOf(1.0, 2.0), 300))
+        assertEquals(listOf(1.5, 3.5), downsample(listOf(1.0, 2.0, 3.0, 4.0), 2))
+        assertEquals(300, downsample(List(86_400) { -60.0 }, 300).size)
     }
 }

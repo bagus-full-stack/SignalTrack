@@ -1,5 +1,7 @@
 package dev.assami.signaltrack.ui.screens
 
+import dev.assami.signaltrack.ui.components.SliderRow
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -140,7 +142,8 @@ fun ScanScreen() {
     val nav = LocalNav.current
     val state by graph.tracking.state.collectAsState()
     val act = rememberAction()
-    var query by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf(state.filter.nameQuery) }
+    var uuid by remember { mutableStateOf(state.filter.serviceUuid?.substring(4, 8) ?: "") }
     var showFilters by remember { mutableStateOf(false) }
     var naming by remember { mutableStateOf<ScannedDevice?>(null) }
     val trackedIds = state.tracked.mapNotNull { it.record.platformId }.toSet()
@@ -159,7 +162,7 @@ fun ScanScreen() {
         item {
             OutlinedTextField(
                 value = query,
-                onValueChange = { query = it; graph.tracking.setFilter(state.filter.copy(nameQuery = it), state.order) },
+                onValueChange = { query = it; graph.setScanFilter(state.filter.copy(nameQuery = it), state.order) },
                 label = { Text(tr("Rechercher par nom", "Search by name")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -170,14 +173,24 @@ fun ScanScreen() {
                 ChoiceChips(
                     listOf(SortOrder.SIGNAL.name to tr("Signal", "Signal"), SortOrder.NAME.name to tr("Nom", "Name"), SortOrder.RECENT.name to tr("Récents", "Recent")),
                     state.order.name,
-                ) { graph.tracking.setFilter(state.filter, SortOrder.valueOf(it)) }
+                ) { graph.setScanFilter(state.filter, SortOrder.valueOf(it)) }
                 SwitchRow(tr("Masquer les appareils sans nom", "Hide unnamed devices"), checked = state.filter.hideUnnamed) {
-                    graph.tracking.setFilter(state.filter.copy(hideUnnamed = it), state.order)
+                    graph.setScanFilter(state.filter.copy(hideUnnamed = it), state.order)
                 }
                 SwitchRow(tr("Seulement à portée", "In range only"), checked = state.filter.onlyInRange) {
-                    graph.tracking.setFilter(state.filter.copy(onlyInRange = it), state.order)
+                    graph.setScanFilter(state.filter.copy(onlyInRange = it), state.order)
                 }
-                TextButton(onClick = { query = ""; graph.tracking.setFilter(DeviceFilter(), SortOrder.SIGNAL) }) { Text(tr("Réinitialiser", "Reset")) }
+                var minRssi by remember(state.filter.minRssi) { mutableFloatStateOf((state.filter.minRssi ?: -100).toFloat()) }
+                SliderRow(tr("Signal minimal", "Minimum signal"), if (minRssi <= -100f) tr("aucun", "none") else "${minRssi.toInt()} dBm", minRssi, -100f..-40f,
+                    onChange = { minRssi = it.toInt().toFloat() },
+                    onDone = { graph.setScanFilter(state.filter.copy(minRssi = minRssi.toInt().takeIf { it > -100 }), state.order) })
+                OutlinedTextField(uuid, { v ->
+                    uuid = v.filter { it.isLetterOrDigit() }.take(4)
+                    // Services Bluetooth courants : 4 chiffres hexadécimaux, ex. 180F (batterie).
+                    val full = uuid.takeIf { it.length == 4 }?.let { "0000${it.lowercase()}-0000-1000-8000-00805f9b34fb" }
+                    graph.setScanFilter(state.filter.copy(serviceUuid = full), state.order)
+                }, label = { Text(tr("Service (UUID court, ex. 180F)", "Service (short UUID, e.g. 180F)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                TextButton(onClick = { query = ""; uuid = ""; graph.setScanFilter(DeviceFilter(), SortOrder.SIGNAL) }) { Text(tr("Réinitialiser", "Reset")) }
             }
         }
         if (state.nearby.isEmpty()) item {
