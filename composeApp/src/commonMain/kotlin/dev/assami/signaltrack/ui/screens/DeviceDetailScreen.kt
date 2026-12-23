@@ -1,5 +1,8 @@
 package dev.assami.signaltrack.ui.screens
 
+import dev.assami.signaltrack.shared.remote.ShareLinkResult
+import dev.assami.signaltrack.shared.model.SessionNoteRecord
+import dev.assami.signaltrack.shared.util.IsoTime
 import dev.assami.signaltrack.core.signal.radarIntervalMs
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -105,8 +108,9 @@ fun DeviceDetailScreen(deviceId: String) {
     var battery by remember { mutableStateOf<Int?>(null) }
     var readingBattery by remember { mutableStateOf(false) }
     var noteText by remember { mutableStateOf("") }
+    var editing by remember { mutableStateOf<SessionNoteRecord?>(null) }
+    var links by remember { mutableStateOf<List<ShareLinkResult>?>(null) }
     var shareTtl by remember { mutableStateOf(ShareTtl.DEFAULT) }
-    var lastLink by remember { mutableStateOf<Pair<String, String>?>(null) }
     /** Aperçu en attente de validation : le rapport montré et l'action à lancer. */
     var preview by remember { mutableStateOf<Pair<Report, suspend () -> Unit>?>(null) }
 
@@ -296,6 +300,7 @@ fun DeviceDetailScreen(deviceId: String) {
                     Text(n.note)
                     Text(rel(n.startedMs, now), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                IconButton(onClick = { editing = n }) { Icon(Icons.Outlined.Edit, tr("Modifier", "Edit")) }
                 IconButton(onClick = { act { graph.repo.deleteNote(n) } }) { Icon(Icons.Outlined.Delete, tr("Supprimer", "Delete")) }
             }
         }
@@ -328,7 +333,6 @@ fun DeviceDetailScreen(deviceId: String) {
                                     preview = report to suspend {
                                         graph.export.build(deviceId, to - windowMs, to, ExportFormat.PDF)?.let { file ->
                                             val link = graph.export.createLink(file, shareTtl)
-                                            lastLink = link.id to link.url
                                             platform.shareText(link.url)
                                         }
                                         Unit
@@ -336,9 +340,16 @@ fun DeviceDetailScreen(deviceId: String) {
                                 }
                             }
                         }) { Icon(Icons.Outlined.Link, null); Text(" " + tr("Créer le lien", "Create link")) }
-                        lastLink?.let { (id, _) ->
-                            TextButton(onClick = { act { graph.export.revokeLink(id); lastLink = null; snackbar.showSnackbar(trIn(lang, "Lien révoqué", "Link revoked")) } }) {
-                                Text(tr("Révoquer le dernier lien", "Revoke the last link"), color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { act { links = graph.export.activeLinks() } }) { Text(tr("Voir les liens actifs", "Show active links")) }
+                        links?.let { list ->
+                            if (list.isEmpty()) Text(tr("Aucun lien actif.", "No active link."))
+                            list.forEach { l ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(tr("Expire le ", "Expires ") + IsoTime.format(l.expiresAtMs).take(16).replace('T', ' ') + " UTC", Modifier.weight(1f))
+                                    TextButton(onClick = {
+                                        act { graph.export.revokeLink(l.id); links = graph.export.activeLinks(); snackbar.showSnackbar(trIn(lang, "Lien révoqué", "Link revoked")) }
+                                    }) { Text(tr("Révoquer", "Revoke"), color = MaterialTheme.colorScheme.error) }
+                                }
                             }
                         }
                     }
@@ -352,6 +363,17 @@ fun DeviceDetailScreen(deviceId: String) {
             }
         }
         if (!graph.hasBackend) item { Banner(tr("Mode local : aucune donnée n'est envoyée.", "Local mode: no data is sent.")) }
+    }
+
+    editing?.let { n ->
+        var text by remember(n.id) { mutableStateOf(n.note) }
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text(tr("Modifier la note", "Edit note")) },
+            text = { OutlinedTextField(text, { text = it.take(500) }) },
+            confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { editing = null; act { graph.repo.editNote(n, text) } }) { Text(tr("Enregistrer", "Save")) } },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text(tr("Annuler", "Cancel")) } },
+        )
     }
 
     preview?.let { (report, send) ->

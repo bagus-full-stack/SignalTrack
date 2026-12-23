@@ -170,6 +170,8 @@ fun SignalChart(
     maxDb: Double = -30.0,
     /** Seconde série superposée, en pointillés (comparaison de sessions). */
     compare: List<Double> = emptyList(),
+    /** Courbes d'autres appareils, avec leur couleur (F-BLE-06). */
+    others: List<Pair<List<Double>, androidx.compose.ui.graphics.Color>> = emptyList(),
     gridLines: List<Int> = listOf(-90, -70, -50),
     unit: String = "dBm",
 ) {
@@ -196,6 +198,7 @@ fun SignalChart(
         }
         path(raw)?.let { drawPath(it, rawColor, style = Stroke(1.5f)) }
         path(compare)?.let { drawPath(it, other, style = Stroke(3f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 6f)))) }
+        others.forEach { (series, color) -> path(series)?.let { drawPath(it, color, style = Stroke(3f)) } }
         path(values)?.let { drawPath(it, line, style = Stroke(3f, cap = StrokeCap.Round)) }
     }
 }

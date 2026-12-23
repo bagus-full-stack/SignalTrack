@@ -24,6 +24,26 @@ object CsvExporter {
     }
 }
 
+/** Export du journal (F-JRN-02). */
+data class JournalLine(val timestampMs: Long, val type: String, val device: String, val detail: String)
+
+object JournalExporter {
+    const val HEADER = "timestamp_utc,event_type,device_label,detail"
+
+    fun csv(lines: List<JournalLine>): String = buildString {
+        append(HEADER).append('\n')
+        for (l in lines.sortedBy { it.timestampMs }) {
+            append(Iso8601.format(l.timestampMs)).append(',').append(l.type).append(',')
+            append(CsvExporter.escape(l.device)).append(',').append(CsvExporter.escape(l.detail)).append('\n')
+        }
+    }
+
+    fun json(lines: List<JournalLine>): String = lines.sortedBy { it.timestampMs }.joinToString(",\n", "[\n", "\n]\n") {
+        "  {\"timestamp_utc\": ${JsonExporter.quote(Iso8601.format(it.timestampMs))}, \"event_type\": ${JsonExporter.quote(it.type)}, " +
+            "\"device_label\": ${JsonExporter.quote(it.device)}, \"detail\": ${JsonExporter.quote(it.detail)}}"
+    }
+}
+
 data class ExportMetadata(
     val appVersion: String,
     val platform: String,

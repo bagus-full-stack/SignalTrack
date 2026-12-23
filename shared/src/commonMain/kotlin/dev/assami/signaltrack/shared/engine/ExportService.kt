@@ -1,5 +1,8 @@
 package dev.assami.signaltrack.shared.engine
 
+import dev.assami.signaltrack.shared.model.JournalRecord
+import dev.assami.signaltrack.core.export.JournalLine
+import dev.assami.signaltrack.core.export.JournalExporter
 import dev.assami.signaltrack.core.line.StabilityReport
 import dev.assami.signaltrack.core.L10n.t
 import dev.assami.signaltrack.core.export.CsvExporter
@@ -54,6 +57,15 @@ class ExportService(
             ExportFormat.PDF -> report(deviceId, fromMs, toMs)?.let { pdf.render(it.title, it.lines, it.chart, it.unit) } ?: return null
         }
         return ExportFile(name, format, bytes)
+    }
+
+    suspend fun shareJournal(events: List<JournalRecord>, format: ExportFormat) {
+        val names = repo.store.trackedDevices().associate { it.id to it.displayName }
+        val lines = events.map { e ->
+            JournalLine(e.occurredMs, e.type.name.lowercase(), names[e.deviceId] ?: "", e.detail.entries.joinToString("; ") { "${it.key}=${it.value}" })
+        }
+        val text = if (format == ExportFormat.JSON) JournalExporter.json(lines) else JournalExporter.csv(lines)
+        sharer.share(ExportFileName.of(t("journal", "log"), clock.nowMs(), format.extension), format.mime, text.encodeToByteArray())
     }
 
     suspend fun report(deviceId: String, fromMs: Long, toMs: Long): Report? {

@@ -99,7 +99,8 @@ fun DevicesScreen() {
                     if (!status.demo) TextButton(onClick = { act { graph.setDemo(true) } }) { Text(tr("Essayer le mode démo", "Try demo mode")) }
                 }
             } else {
-                items(state.tracked, key = { it.record.id }) { d -> TrackedCard(d, now) { nav.go(Route.Device(d.record.id)) } }
+                if (state.tracked.size > 1) item { TextButton(onClick = { nav.go(Route.Overlay) }) { Text(tr("Comparer les courbes", "Compare curves")) } }
+            items(state.tracked, key = { it.record.id }) { d -> TrackedCard(d, now) { nav.go(Route.Device(d.record.id)) } }
             }
         }
         if (state.tracked.isNotEmpty()) ExtendedFloatingActionButton(

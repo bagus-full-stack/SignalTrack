@@ -117,6 +117,14 @@ class Repository(
         return record
     }
 
+    suspend fun editNote(record: SessionNoteRecord, note: String) {
+        val text = note.trim().take(500)
+        if (text.isEmpty()) return
+        val updated = record.copy(note = text, modifiedMs = clock.nowMs())
+        store.upsertSessionNote(updated)
+        enqueue(Codecs.SESSION_NOTE, record.id, Codecs.encodeNote(updated).toString())
+    }
+
     suspend fun deleteNote(record: SessionNoteRecord) {
         val now = clock.nowMs()
         val deleted = record.copy(modifiedMs = now, deletedMs = now)

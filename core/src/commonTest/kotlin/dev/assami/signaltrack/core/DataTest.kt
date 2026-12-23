@@ -207,3 +207,13 @@ class DataTest {
         assertEquals(listOf("Brancher le téléphone"), conditions.missing())
     }
 }
+
+class JournalExportTest {
+    @Test
+    fun escapesFormulasAndCommas() {
+        val csv = dev.assami.signaltrack.core.export.JournalExporter.csv(
+            listOf(dev.assami.signaltrack.core.export.JournalLine(0, "lost", "=1+1", "a,b")),
+        )
+        assertTrue(csv.lines()[1].endsWith(",lost,'=1+1,\"a,b\""))
+    }
+}

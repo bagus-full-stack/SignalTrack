@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.ui
 
+import dev.assami.signaltrack.ui.screens.OverlayScreen
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -61,6 +62,7 @@ sealed class Route {
     data object Account : Route()
     data object Sentinels : Route()
     data object LineReport : Route()
+    data object Overlay : Route()
 }
 
 /** Navigation simple par pile : chaque écran sait revenir en arrière, aucune bibliothèque requise. */
@@ -135,6 +137,7 @@ private fun MainScaffold(nav: Navigator, snackbar: SnackbarHostState) {
                     Route.Account -> AccountScreen()
                     Route.Sentinels -> SentinelScreen()
                     Route.LineReport -> LineReportScreen()
+                    Route.Overlay -> OverlayScreen()
                 }
             }
         }

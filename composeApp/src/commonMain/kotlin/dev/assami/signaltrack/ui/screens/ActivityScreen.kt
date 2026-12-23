@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.ui.screens
 
+import dev.assami.signaltrack.shared.engine.ExportFormat
 import dev.assami.signaltrack.core.signal.downsample
 import dev.assami.signaltrack.ui.components.SignalChart
 import androidx.compose.foundation.clickable
@@ -112,6 +113,13 @@ fun ActivityScreen() {
             ChoiceChips(listOf("0" to tr("Toute la période", "All time"), "1" to "24 h", "7" to tr("7 jours", "7 days"), "30" to tr("30 jours", "30 days")), days.toString()) { days = it.toInt() }
             if (devices.size > 1) ChoiceChips(listOf("" to tr("Tous les appareils", "All devices")) + devices.map { it.id to it.displayName }, deviceFilter) { deviceFilter = it }
         }
+        if (shown.isNotEmpty()) item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Exporter la sélection", "Export selection"), Modifier.weight(1f))
+                TextButton(onClick = { act { graph.export.shareJournal(shown, ExportFormat.CSV) } }) { Text("CSV") }
+                TextButton(onClick = { act { graph.export.shareJournal(shown, ExportFormat.JSON) } }) { Text("JSON") }
+            }
+        }
         if (shown.isEmpty()) item {
             EmptyState(Icons.Outlined.History, tr("Rien à signaler", "Nothing to report"),
                 tr("Les pertes, retours, coupures et alertes apparaîtront ici.", "Losses, returns, outages and alerts will appear here."))
@@ -161,6 +169,7 @@ fun CompareScreen(deviceId: String) {
     val lang = LocalLang.current
     val platform = LocalPlatformUi.current
     var sessions by remember { mutableStateOf<List<List<Measurement>>>(emptyList()) }
+    val notes by graph.store.observeSessionNotes(deviceId).collectAsState(emptyList())
     var a by remember { mutableStateOf<Int?>(null) }
     var b by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(deviceId) {
@@ -186,6 +195,10 @@ fun CompareScreen(deviceId: String) {
                 Column(Modifier.weight(1f)) {
                     Text("${clock(st.firstMs, off)} → ${clock(st.lastMs, off)} · ${duration(lang, st.lastMs - st.firstMs)}", fontWeight = FontWeight.Medium)
                     Text("${st.mean.toInt()} dBm · ${st.samples} " + tr("mesures", "readings"), style = MaterialTheme.typography.bodySmall)
+                    // Une note posée dans les 10 min autour de la session la décrit.
+                    notes.filter { it.startedMs in st.firstMs - 600_000..st.lastMs + 600_000 }.forEach {
+                        Text(it.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    }
                 }
                 TextButton(onClick = { a = i }) { Text(if (a == i) "A ✓" else "A") }
                 TextButton(onClick = { b = i }) { Text(if (b == i) "B ✓" else "B") }
