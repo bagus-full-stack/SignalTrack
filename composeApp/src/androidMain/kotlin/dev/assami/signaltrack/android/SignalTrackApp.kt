@@ -16,6 +16,7 @@ import dev.assami.signaltrack.shared.platform.android.AndroidPdfRenderer
 import dev.assami.signaltrack.shared.platform.android.AndroidWifiProvider
 import dev.assami.signaltrack.shared.platform.android.DatabaseFactory
 import dev.assami.signaltrack.shared.platform.android.KeystoreSecureStore
+import dev.assami.signaltrack.shared.platform.android.androidRadioState
 import dev.assami.signaltrack.shared.platform.kable.KableBleScanner
 import dev.assami.signaltrack.shared.platform.ktor.KtorProber
 import dev.assami.signaltrack.shared.remote.supabase.BackendConfig
@@ -48,7 +49,7 @@ class SignalTrackApp : Application() {
             AppGraph(
                 PlatformServices(
                     clock = clock,
-                    ble = KableBleScanner(clock, scope),
+                    ble = KableBleScanner(clock, scope) { androidRadioState(this) },
                     wifi = AndroidWifiProvider(this),
                     prober = KtorProber(KtorProber.client(HttpClient(OkHttp)), AndroidNetworkStatus(this)),
                     notifier = AndroidNotifier(this) { Intent(this, MainActivity::class.java) },

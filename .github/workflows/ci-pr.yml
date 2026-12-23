@@ -3,6 +3,7 @@ name: CI (pull request)
 on:
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: pr-${{ github.event.pull_request.number }}

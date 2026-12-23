@@ -69,7 +69,7 @@ object IosBootstrap {
             AppGraph(
                 PlatformServices(
                     clock = clock,
-                    ble = KableBleScanner(clock, scope),
+                    ble = KableBleScanner(clock, scope, ::iosRadioState),
                     wifi = wifi,
                     prober = KtorProber(KtorProber.client(http), network),
                     notifier = notifier,

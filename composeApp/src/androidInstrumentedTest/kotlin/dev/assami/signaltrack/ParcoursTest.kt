@@ -6,6 +6,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.assami.signaltrack.android.MainActivity
+import dev.assami.signaltrack.core.L10n
+import dev.assami.signaltrack.core.Msg
+import dev.assami.signaltrack.ui.i18n.UiStrings
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,25 +18,28 @@ import org.junit.runner.RunWith
 class ParcoursTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
+    /** L'émulateur de la CI est en anglais : on attend le texte dans la langue affichée. */
+    private fun text(m: Msg) = if (L10n.english) m.en else m.fr
+
     @Test
     fun accueilPuisModeDemo() {
-        rule.onNodeWithText("Essayer sans appareil (mode démo)").performClick()
+        rule.onNodeWithText(text(UiStrings.tryWithoutADeviceDemo)).performClick()
         rule.waitUntil(5_000) {
             rule
                 .onAllNodes(
                     androidx.compose.ui.test
-                        .hasText("Mes appareils"),
+                        .hasText(text(UiStrings.myDevices)),
                 ).fetchSemanticsNodes()
                 .isNotEmpty()
         }
-        rule.onNodeWithText("Mes appareils").assertIsDisplayed()
-        rule.onNodeWithText("Ajouter un appareil").performClick()
+        rule.onNodeWithText(text(UiStrings.myDevices)).assertIsDisplayed()
+        rule.onNodeWithText(text(UiStrings.addADevice)).performClick()
         // Le générateur de démo publie des appareils simulés en moins de 2 secondes.
         rule.waitUntil(5_000) {
             rule
                 .onAllNodes(
                     androidx.compose.ui.test
-                        .hasText("Suivre"),
+                        .hasText(text(UiStrings.track)),
                 ).fetchSemanticsNodes()
                 .isNotEmpty()
         }

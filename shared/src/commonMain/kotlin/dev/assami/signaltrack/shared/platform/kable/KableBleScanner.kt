@@ -1,6 +1,5 @@
 package dev.assami.signaltrack.shared.platform.kable
 
-import com.juul.kable.Bluetooth
 import com.juul.kable.Peripheral
 import com.juul.kable.PlatformAdvertisement
 import com.juul.kable.Scanner
@@ -11,9 +10,11 @@ import dev.assami.signaltrack.shared.platform.BleScanner
 import dev.assami.signaltrack.shared.platform.Clock
 import dev.assami.signaltrack.shared.platform.RadioState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withTimeoutOrNull
@@ -28,29 +29,18 @@ import kotlin.uuid.Uuid
 class KableBleScanner(
     private val clock: Clock,
     scope: CoroutineScope,
+    private val radio: () -> RadioState,
 ) : BleScanner {
     private val seen = HashMap<String, PlatformAdvertisement>()
 
-    // shortcut: API dépréciée par Kable, à remplacer par une détection par plateforme à sa suppression.
-    @Suppress("DEPRECATION_ERROR")
+    // Relu périodiquement : couvre aussi une autorisation accordée après le démarrage.
     override val radioState: StateFlow<RadioState> =
-        Bluetooth.availability
-            .map {
-                when (it) {
-                    is Bluetooth.Availability.Available -> {
-                        RadioState.ON
-                    }
-
-                    is Bluetooth.Availability.Unavailable -> {
-                        val reason = it.reason.toString().lowercase()
-                        when {
-                            "unauthor" in reason || "denied" in reason -> RadioState.UNAUTHORIZED
-                            "unsupported" in reason -> RadioState.UNSUPPORTED
-                            else -> RadioState.OFF
-                        }
-                    }
-                }
-            }.stateIn(scope, SharingStarted.Eagerly, RadioState.ON)
+        flow {
+            while (true) {
+                delay(RADIO_POLL_MS)
+                emit(radio())
+            }
+        }.stateIn(scope, SharingStarted.Eagerly, radio())
 
     override fun advertisements(): Flow<Advertisement> =
         Scanner().advertisements.map { a ->
@@ -84,6 +74,7 @@ class KableBleScanner(
     }
 
     companion object {
+        private const val RADIO_POLL_MS = 2_000L
         const val BATTERY_SERVICE = "0000180f-0000-1000-8000-00805f9b34fb"
         const val BATTERY_LEVEL = "00002a19-0000-1000-8000-00805f9b34fb"
     }

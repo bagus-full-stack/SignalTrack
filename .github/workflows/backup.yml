@@ -1,7 +1,7 @@
 name: Sauvegarde quotidienne
 
 # NF-18 : au plus 24 h de données perdues. Chaque sauvegarde est restaurée dans une base jetable avant d'être gardée.
-# Secrets : DATABASE_URL, BACKUP_PASSPHRASE (chiffrement de l'archive). Sans eux, le travail ne fait rien.
+# Secrets : DATABASE_URL, BACKUP_PASSPHRASE (chiffrement de l'archive). Sans eux, le travail ne fait qu'avertir.
 # Les fichiers du Storage (rapports partagés, exports) ne sont pas couverts : ils se régénèrent depuis l'application.
 
 on:
@@ -28,19 +28,23 @@ jobs:
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
-      RESTORE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      RESTORE_URL: postgresql://supabase_admin:postgres@localhost:5432/postgres
     steps:
+      - name: Secrets absents
+        if: env.DATABASE_URL == '' || env.BACKUP_PASSPHRASE == ''
+        run: echo "::warning::Aucune sauvegarde : DATABASE_URL ou BACKUP_PASSPHRASE manque."
       - name: Sauvegarde
         if: env.DATABASE_URL != '' && env.BACKUP_PASSPHRASE != ''
-        run: pg_dump "$DATABASE_URL" --format=custom --schema=public --schema=auth --file=backup.dump
+        run: pg_dump "$DATABASE_URL" --format=custom --schema=public --schema=private --schema=auth --file=backup.dump
       - name: Restauration d'essai
         if: env.DATABASE_URL != '' && env.BACKUP_PASSPHRASE != ''
         run: |
-          # Les clés étrangères vers auth.users sont ignorées : le schéma auth de la base jetable est vide.
-          pg_restore --no-owner --dbname="$RESTORE_URL" backup.dump || echo "avertissements de restauration"
-          count=$(psql "$RESTORE_URL" -tAc "select count(*) from information_schema.tables where table_schema = 'public'")
-          test "$count" -ge 10
-          psql "$RESTORE_URL" -tAc "select count(*) from public.tracked_device"
+          # Le schéma auth de l'image est plus ancien ou vide : sans suppression, les comptes ne sont pas restaurés.
+          psql "$RESTORE_URL" -v ON_ERROR_STOP=1 -c "drop schema auth cascade"
+          pg_restore --no-owner --dbname="$RESTORE_URL" backup.dump > restore.log 2>&1 || true
+          # Seule erreur attendue : le schéma public existe déjà dans toute base.
+          if grep "ERROR:" restore.log | grep -v 'schema "public" already exists'; then exit 1; fi
+          psql "$RESTORE_URL" -v ON_ERROR_STOP=1 -tAc "select (select count(*) from auth.users), (select count(*) from public.tracked_device)"
       - name: Chiffrement
         if: env.DATABASE_URL != '' && env.BACKUP_PASSPHRASE != ''
         run: gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$BACKUP_PASSPHRASE" --output backup.dump.gpg backup.dump

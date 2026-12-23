@@ -5,6 +5,8 @@ import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -39,6 +41,7 @@ import dev.assami.signaltrack.shared.platform.FileSharer
 import dev.assami.signaltrack.shared.platform.NetworkStatus
 import dev.assami.signaltrack.shared.platform.Notifier
 import dev.assami.signaltrack.shared.platform.PdfRenderer
+import dev.assami.signaltrack.shared.platform.RadioState
 import dev.assami.signaltrack.shared.platform.SecureStore
 import dev.assami.signaltrack.shared.platform.WifiProvider
 import kotlinx.coroutines.Dispatchers
@@ -408,4 +411,17 @@ class AndroidPdfRenderer : PdfRenderer {
             doc.close()
             out.toByteArray()
         }
+}
+
+/** État Bluetooth : absent, autorisation de scan refusée (Android 12+), éteint ou allumé. */
+fun androidRadioState(context: Context): RadioState {
+    val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return RadioState.UNSUPPORTED
+    val denied =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED
+    return when {
+        denied -> RadioState.UNAUTHORIZED
+        adapter.state == BluetoothAdapter.STATE_ON -> RadioState.ON
+        else -> RadioState.OFF
+    }
 }

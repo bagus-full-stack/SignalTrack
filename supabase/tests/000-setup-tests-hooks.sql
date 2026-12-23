@@ -53,3 +53,8 @@ create or replace function tests.rls_enabled(schema_name text) returns text lang
 $$;
 
 grant execute on all functions in schema tests to anon, authenticated, service_role;
+
+-- pg_prove exige un plan dans chaque fichier, y compris celui des outils.
+select plan(1);
+select pass('outils de test chargés');
+select * from finish();

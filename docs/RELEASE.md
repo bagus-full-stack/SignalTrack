@@ -42,12 +42,16 @@ L'environnement `production` exige une approbation manuelle.
 
 ## Sauvegardes et reprise (NF-18)
 
-`backup.yml` sauvegarde chaque nuit les schémas `public` et `auth`, essaie de le restaurer dans une base jetable,
+`backup.yml` sauvegarde chaque nuit les schémas `public`, `private` et `auth`, essaie de le restaurer dans une base jetable,
 puis garde l'archive chiffrée 30 jours. Restauration (objectif : moins de 4 h) :
 
 1. Télécharger l'artefact `daily-backup-*` puis `gpg --decrypt backup.dump.gpg > backup.dump`.
-2. Sur le serveur remis en place : `supabase db push`, puis `pg_restore --data-only --no-owner --dbname="$DATABASE_URL" backup.dump`.
+2. Sur le serveur remis en place : `supabase db push`, puis, avec une connexion `supabase_admin` (`$ADMIN_URL`) :
+   `psql "$ADMIN_URL" -c "truncate public.app_version_policy"`, puis
+   `PGOPTIONS="-c session_replication_role=replica" pg_restore --data-only --no-owner --dbname="$ADMIN_URL" backup.dump`.
+   Sans ce réglage, les déclencheurs renverraient les anciennes alertes. Des doublons sur les tables
+   `schema_migrations` sont sans conséquence.
 3. Vérifier la connexion d'un compte et la synchronisation.
 
 Limite : les fichiers du Storage ne sont pas dans cette archive ; sauvegarder aussi le volume Storage du
-serveur auto-hébergé. La restauration complète n'a encore jamais été essayée sur le serveur réel.
+serveur auto-hébergé. Procédure essayée sur une base Supabase locale, jamais sur le serveur réel.
