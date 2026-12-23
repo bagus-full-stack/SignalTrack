@@ -155,6 +155,14 @@ class Repository(
 
     suspend fun renameThisDevice(device: AppDeviceRecord, name: String) = saveAppDevice(device.copy(name = name.trim().take(60).ifEmpty { device.name }))
 
+    /** F-SEN-01 : retire un téléphone du compte (suppression logique, propagée par la synchronisation). */
+    suspend fun removePhone(device: AppDeviceRecord) {
+        val now = clock.nowMs()
+        val removed = device.copy(deletedMs = now, modifiedMs = now)
+        store.upsertAppDevice(removed)
+        enqueue(Codecs.APP_DEVICE, device.id, Codecs.encodeAppDevice(removed).toString(), delete = true)
+    }
+
     suspend fun setRoomOffset(device: AppDeviceRecord, offsetDb: Double) = saveAppDevice(device.copy(roomOffsetDb = offsetDb.coerceIn(-30.0, 30.0)))
 
     private suspend fun saveAppDevice(record: AppDeviceRecord): AppDeviceRecord {

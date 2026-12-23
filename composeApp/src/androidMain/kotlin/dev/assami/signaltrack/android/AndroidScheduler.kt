@@ -64,8 +64,7 @@ class AndroidScheduler(private val context: Context) : BackgroundScheduler {
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val g = applicationContext.graph
-        if (!g.isSignedIn()) return Result.success()
-        return runCatching { g.sync?.syncOnce() }.fold({ Result.success() }, { Result.retry() })
+        return runCatching { g.syncNow() }.fold({ Result.success() }, { Result.retry() })
     }
 }
 
@@ -74,7 +73,7 @@ class LineWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val g = applicationContext.graph
         if (!g.store.settings().lineMonitoring) return Result.success()
         runCatching { g.line.runOnce() }
-        if (g.isSignedIn()) runCatching { g.sync?.syncOnce() }
+        runCatching { g.syncNow() }
         return Result.success()
     }
 }

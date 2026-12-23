@@ -130,6 +130,10 @@ export class MemoryStore implements Store {
   async deleteUserObjects(userId: string) {
     for (const k of [...this.objects.keys()]) if (k.startsWith(`${userId}/`)) this.objects.delete(k);
   }
+  erasedUsers: string[] = [];
+  async eraseUserData(userId: string) {
+    this.erasedUsers.push(userId);
+  }
   async deleteUser(userId: string) {
     this.users.delete(userId);
     this.deletedUsers.push(userId);

@@ -38,5 +38,8 @@ interface ServerApi {
     suspend fun minVersion(platform: String): VersionPolicy?
     suspend fun appleToken(authorizationCode: String)
     suspend fun deleteAccount()
+
+    /** F-DAT-04 : efface toutes les données du compte sur le serveur, sans supprimer le compte. */
+    suspend fun eraseData()
     suspend fun featureFlags(platform: String): Map<String, Int>
 }

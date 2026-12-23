@@ -42,6 +42,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
@@ -86,6 +87,10 @@ data class AppStatus(
     val updateRequired: Boolean = false,
     val updateAvailable: String? = null,
     val onboardingDone: Boolean = false,
+    /** F-SYN-01 : rien ne part vers le serveur tant que l'utilisateur n'a pas accepté. */
+    val syncConsent: Boolean = false,
+    /** F-SEN-01 : consentement dédié (jeton push, heartbeat, événements). */
+    val sentinelConsent: Boolean = false,
 )
 
 /** Assemblage des services (injection manuelle, sans framework). */
@@ -95,7 +100,7 @@ class AppGraph(val platform: PlatformServices) {
     val auth get() = platform.auth
 
     val repo = Repository(platform.store, platform.clock, platform.ids) {
-        platform.auth?.state?.value is AuthState.SignedIn
+        canSync()
     }
 
     private val _status = MutableStateFlow(AppStatus())
@@ -123,7 +128,7 @@ class AppGraph(val platform: PlatformServices) {
     val tracking = TrackingEngine(repo, platform.clock, platform.notifier)
     val sync: SyncEngine? = platform.remote?.let { SyncEngine(platform.store, it, platform.clock) }
     val sentinel: SentinelCoordinator? = if (platform.api != null && platform.remote != null) {
-        SentinelCoordinator(repo, platform.api, platform.remote, platform.clock, platform.info, ::isSignedIn)
+        SentinelCoordinator(repo, platform.api, platform.remote, platform.clock, platform.info, ::canSentinel)
     } else null
     val line = LineMonitorService(
         repo = repo,
@@ -148,6 +153,40 @@ class AppGraph(val platform: PlatformServices) {
     private var loops: Job? = null
 
     fun isSignedIn() = platform.auth?.state?.value is AuthState.SignedIn
+
+    fun canSync() = isSignedIn() && _status.value.syncConsent
+
+    fun canSentinel() = canSync() && _status.value.sentinelConsent
+
+    /** Seul point d'entrée de la synchronisation : sans consentement, aucune requête ne part. */
+    suspend fun syncNow() {
+        loadConsents()
+        if (canSync()) sync?.syncOnce()
+    }
+
+    private suspend fun loadConsents() {
+        _status.value = _status.value.copy(
+            syncConsent = store.meta(META_SYNC_CONSENT) == "1",
+            sentinelConsent = store.meta(META_SENTINEL_CONSENT) == "1",
+        )
+    }
+
+    suspend fun setSyncConsent(granted: Boolean) {
+        if (!granted) {
+            setSentinelConsent(false)
+            // Retrait : plus aucun envoi ; à la réactivation, tout est remis en file.
+            store.removeOutbox(store.outbox(10_000).map { it.id })
+            store.putMeta(META_LINKED, null)
+        }
+        store.putMeta(META_SYNC_CONSENT, if (granted) "1" else null)
+        _status.value = _status.value.copy(syncConsent = granted)
+    }
+
+    suspend fun setSentinelConsent(granted: Boolean) {
+        if (!granted && thisDevice().role == DeviceRole.SENTINEL) setRole(DeviceRole.RECEIVER, thisDevice().room)
+        store.putMeta(META_SENTINEL_CONSENT, if (granted) "1" else null)
+        _status.value = _status.value.copy(sentinelConsent = granted)
+    }
     val hasBackend get() = platform.auth != null
 
     suspend fun thisDevice(): AppDeviceRecord =
@@ -163,6 +202,7 @@ class AppGraph(val platform: PlatformServices) {
         tracking.advertisementListeners += unknown
         sentinel?.let { tracking.presenceListeners += it }
         scope.launch {
+            loadConsents()
             val device = thisDevice()
             sentinel?.bind(device)
             val settings = store.settings()
@@ -188,9 +228,8 @@ class AppGraph(val platform: PlatformServices) {
         }
         platform.auth?.let { a ->
             scope.launch {
-                a.state.collect { st ->
-                    if (st is AuthState.SignedIn) onSignedIn()
-                }
+                a.state.combine(status.map { it.syncConsent }) { st, consent -> st is AuthState.SignedIn && consent }
+                    .distinctUntilChanged().collect { if (it) onSignedIn() }
             }
         }
         loops = scope.launch {
@@ -200,7 +239,7 @@ class AppGraph(val platform: PlatformServices) {
                 minute++
                 runCatching { sentinel?.onMinute() }
                 runCatching { unknown.evaluate() }
-                if (isSignedIn() && minute % 5 == 0) runCatching { sync?.syncOnce() }
+                if (minute % 5 == 0) runCatching { syncNow() }
             }
         }
     }
@@ -218,7 +257,7 @@ class AppGraph(val platform: PlatformServices) {
             store.putMeta(META_LINKED, "1")
         }
         thisDevice()
-        runCatching { sync?.syncOnce() }
+        runCatching { syncNow() }
         platform.scheduler.schedulePeriodicSync()
     }
 
@@ -248,6 +287,7 @@ class AppGraph(val platform: PlatformServices) {
     }
 
     suspend fun setRole(role: DeviceRole, room: String?) {
+        if (role == DeviceRole.SENTINEL && !canSentinel()) return
         val updated = repo.setRole(thisDevice(), role, room)
         _status.value = _status.value.copy(thisDevice = updated)
         sentinel?.bind(updated)
@@ -278,9 +318,8 @@ class AppGraph(val platform: PlatformServices) {
 
     /** Déconnexion : les données locales restent, la file d'envoi est vidée (F-ACC-05). */
     suspend fun signOut(wipe: Boolean) {
+        setSyncConsent(false)
         platform.auth?.signOut()
-        store.putMeta(META_LINKED, null)
-        store.removeOutbox(store.outbox(10_000).map { it.id })
         if (wipe) {
             store.wipe()
             _status.value = AppStatus(ready = true, onboardingDone = true)
@@ -293,6 +332,19 @@ class AppGraph(val platform: PlatformServices) {
         _status.value = AppStatus(ready = true, onboardingDone = true)
     }
 
+    /** F-DAT-04 : suppression totale, locale et distante. Si le serveur échoue, rien n'est effacé ici. */
+    suspend fun eraseAllData() {
+        if (isSignedIn()) platform.api?.eraseData()
+        stopScan()
+        platform.scheduler.stopBackgroundTracking()
+        platform.scheduler.cancelLineMonitor()
+        store.wipe()
+        store.putMeta(META_ONBOARDING, "1")
+        _status.value = AppStatus(ready = true, onboardingDone = true)
+        sentinel?.bind(thisDevice())
+        tracking.reload()
+    }
+
     val platformKind: Platform get() = platform.info.platform
 
     companion object {
@@ -300,5 +352,7 @@ class AppGraph(val platform: PlatformServices) {
         const val META_ONBOARDING = "onboarding_done"
         const val META_DEMO = "demo_mode"
         const val META_LINKED = "account_linked"
+        const val META_SYNC_CONSENT = "sync_consent"
+        const val META_SENTINEL_CONSENT = "sentinel_consent"
     }
 }

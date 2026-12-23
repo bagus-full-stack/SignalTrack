@@ -332,6 +332,16 @@ async function deleteAccount(userId: string, d: Deps) {
   return revokeFailures;
 }
 
+export async function dataErase(req: Request, d: Deps): Promise<Response> {
+  const user = await requireUser(req, d.store);
+  await limit(d.store, `erase:${user.id}`, 5, 86_400);
+  const body = await readJson(req);
+  if (body.confirmation !== "DELETE") throw new HttpError(400, "confirmation_required", "Confirmation requise");
+  await d.store.deleteUserObjects(user.id);
+  await d.store.eraseUserData(user.id);
+  return json(200, { status: "erased" });
+}
+
 export async function accountDelete(req: Request, d: Deps): Promise<Response> {
   const user = await requireUser(req, d.store);
   await limit(d.store, `delete:${user.id}`, 3, 86_400);

@@ -162,6 +162,17 @@ export class SupabaseStore implements Store {
     if (data?.length) await this.db.storage.from("exports").remove(data.map((f) => `${userId}/${f.name}`));
   }
 
+  async eraseUserData(userId: string) {
+    // Enfants avant parents ; le compte et ses jetons de fournisseur sont conservés.
+    const tables = ["notification_status", "sentinel_event", "device_sighting", "measurement_minute", "session_note",
+      "alert_rule", "journal_event", "line_probe", "line_episode", "share_link", "device_token", "tracked_device",
+      "app_device", "user_setting"];
+    for (const table of tables) {
+      const { error } = await this.db.from(table).delete().eq("user_id", userId);
+      if (error) throw new Error(`erase_${table}`);
+    }
+  }
+
   async deleteUser(userId: string) {
     const { error } = await this.db.auth.admin.deleteUser(userId);
     if (error) throw new Error("auth_delete");

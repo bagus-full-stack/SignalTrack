@@ -183,6 +183,10 @@ class SupabaseServerApi(
         call("apple-token", body = buildJsonObject { put("authorization_code", authorizationCode) })
     }
 
+    override suspend fun eraseData() {
+        call("data-erase", body = buildJsonObject { put("confirmation", "DELETE") })
+    }
+
     override suspend fun deleteAccount() {
         call("account-delete", body = buildJsonObject { put("confirmation", "DELETE") })
     }

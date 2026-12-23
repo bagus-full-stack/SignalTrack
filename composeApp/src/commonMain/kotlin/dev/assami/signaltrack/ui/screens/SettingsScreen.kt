@@ -41,6 +41,7 @@ import dev.assami.signaltrack.core.signal.FilterKind
 import dev.assami.signaltrack.shared.auth.AuthState
 import dev.assami.signaltrack.shared.auth.PasswordRules
 import dev.assami.signaltrack.shared.auth.SocialProvider
+import dev.assami.signaltrack.shared.model.AppDeviceRecord
 import dev.assami.signaltrack.shared.model.ThemeMode
 import dev.assami.signaltrack.shared.model.UserSettings
 import dev.assami.signaltrack.shared.sync.SyncStatus
@@ -80,6 +81,15 @@ fun SettingsScreen() {
     val sync = graph.sync?.status?.collectAsState()
     val perms by platform.permissions.collectAsState()
     fun save(change: (UserSettings) -> UserSettings) = act { graph.repo.updateSettings(change) }
+    var eraseAsk by remember { mutableStateOf(false) }
+    if (eraseAsk) AlertDialog(
+        onDismissRequest = { eraseAsk = false },
+        title = { Text(tr("Tout supprimer ?", "Delete everything?")) },
+        text = { Text(tr("Appareils suivis, mesures, journal, notes et réglages seront effacés de ce téléphone et, si la synchronisation est active, du serveur. C'est définitif.",
+            "Tracked devices, readings, log, notes and settings will be erased from this phone and, if sync is on, from the server. This cannot be undone.")) },
+        confirmButton = { TextButton(onClick = { eraseAsk = false; act { graph.eraseAllData() } }) { Text(tr("Supprimer", "Delete"), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { eraseAsk = false }) { Text(tr("Annuler", "Cancel")) } },
+    )
 
     Screen(tr("Réglages", "Settings")) {
         // --- Compte ---------------------------------------------------------------------------
@@ -88,7 +98,7 @@ fun SettingsScreen() {
                 when (val a = auth?.value) {
                     null -> Text(tr("Mode local : aucun serveur n'est configuré, tout reste sur ce téléphone.", "Local mode: no server configured, everything stays on this phone."))
                     is AuthState.SignedIn -> {
-                        NavRow(Icons.Outlined.AccountCircle, a.account.email ?: tr("Connecté", "Signed in"), syncLabel(sync?.value, now)) { nav.go(Route.Account) }
+                        NavRow(Icons.Outlined.AccountCircle, a.account.email ?: tr("Connecté", "Signed in"), if (status.syncConsent) syncLabel(sync?.value, now) else tr("Synchronisation désactivée", "Sync is off")) { nav.go(Route.Account) }
                     }
                     else -> NavRow(Icons.Outlined.AccountCircle, tr("Se connecter", "Sign in"),
                         tr("Facultatif : synchronise vos appareils et active les sentinelles", "Optional: syncs your devices and enables sentinels")) { nav.go(Route.Account) }
@@ -104,7 +114,9 @@ fun SettingsScreen() {
                 ChoiceChips(
                     listOf(DeviceRole.RECEIVER.name to tr("Mon téléphone", "My phone"), DeviceRole.SENTINEL.name to tr("Sentinelle", "Sentinel")),
                     (d?.role ?: DeviceRole.RECEIVER).name,
-                ) { r -> act { graph.setRole(DeviceRole.valueOf(r), d?.room) } }
+                ) { r ->
+                    if (r == DeviceRole.SENTINEL.name && !graph.canSentinel()) nav.go(Route.Sentinels) else act { graph.setRole(DeviceRole.valueOf(r), d?.room) }
+                }
                 Text(
                     if (d?.role == DeviceRole.SENTINEL) tr("Ce téléphone reste à la maison et prévient vos autres téléphones.", "This phone stays home and warns your other phones.")
                     else tr("Vous recevez les alertes de vos sentinelles.", "You receive alerts from your sentinels."),
@@ -164,6 +176,7 @@ fun SettingsScreen() {
                 SliderRow(tr("Conserver les mesures", "Keep readings"), tr("${days.toInt()} jours", "${days.toInt()} days"), days, 1f..365f, 0, { days = it }) {
                     save { it.copy(retentionDays = days.toInt()) }
                 }
+                TextButton(onClick = { eraseAsk = true }) { Text(tr("Supprimer toutes mes données", "Delete all my data"), color = MaterialTheme.colorScheme.error) }
             }
         }
 
@@ -210,6 +223,7 @@ fun AccountScreen() {
     val lang = LocalLang.current
     val act = rememberAction()
     val now = rememberNow(30_000)
+    val appStatus by graph.status.collectAsState()
     val auth = graph.auth
     val state = auth?.state?.collectAsState()
     val sync = graph.sync?.status?.collectAsState()
@@ -235,8 +249,18 @@ fun AccountScreen() {
                     SectionCard {
                         KeyValue(tr("E-mail", "E-mail"), st.account.email ?: "—")
                         KeyValue(tr("Connexion", "Sign-in"), st.account.providers.joinToString().ifEmpty { "email" })
-                        KeyValue(tr("Synchronisation", "Sync"), syncLabel(sync?.value, now))
-                        SecondaryAction(tr("Synchroniser maintenant", "Sync now")) { act { graph.sync?.syncOnce() } }
+                        KeyValue(tr("Synchronisation", "Sync"), if (appStatus.syncConsent) syncLabel(sync?.value, now) else tr("Désactivée", "Off"))
+                        if (appStatus.syncConsent) SecondaryAction(tr("Synchroniser maintenant", "Sync now")) { act { graph.syncNow() } }
+                    }
+                }
+                item {
+                    SectionCard(tr("Synchronisation", "Sync")) {
+                        Text(tr("Données envoyées à votre serveur si vous l'activez : noms et empreintes des appareils suivis (jamais leur adresse Bluetooth), règles d'alerte, journal, notes, résumés par minute du signal, mesures de ligne, réglages, liste de vos téléphones.",
+                            "Sent to your server if you turn it on: names and fingerprints of tracked devices (never their Bluetooth address), alert rules, activity log, notes, per-minute signal summaries, line measurements, settings, your phone list."),
+                            style = MaterialTheme.typography.bodySmall)
+                        SwitchRow(tr("Synchroniser mes données", "Sync my data"), tr("Retirable à tout moment.", "You can turn it off at any time."), appStatus.syncConsent) { v ->
+                            act { graph.setSyncConsent(v) }
+                        }
                     }
                 }
                 item { SecondaryAction(tr("Se déconnecter", "Sign out")) { signOutAsk = true } }
@@ -347,6 +371,8 @@ fun SentinelScreen() {
     val sentinelState = graph.sentinel?.state?.collectAsState()
     val me = status.thisDevice
     var room by remember(me?.room) { mutableStateOf(me?.room ?: "") }
+    var consentAsk by remember { mutableStateOf<DeviceRole?>(null) }
+    var editing by remember { mutableStateOf<AppDeviceRecord?>(null) }
 
     Screen(tr("Sentinelles et pièces", "Sentinels & rooms"), back = true) {
         item {
@@ -354,13 +380,18 @@ fun SentinelScreen() {
                 "A sentinel is a phone or tablet that stays home, plugged in. It watches your things and warns your other phones."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (!graph.isSignedIn()) item { Banner(tr("Connectez-vous sur chaque téléphone avec le même compte pour utiliser les sentinelles.",
-            "Sign in on each phone with the same account to use sentinels."), BannerTone.WARNING) }
+        if (!graph.canSync()) item { Banner(tr("Connectez-vous avec le même compte et activez la synchronisation sur chaque téléphone.",
+            "Sign in with the same account and turn on sync on each phone."), BannerTone.WARNING) }
 
         item {
             SectionCard(tr("Ce téléphone", "This phone")) {
-                SwitchRow(tr("Utiliser comme sentinelle", "Use as a sentinel"), checked = me?.role == DeviceRole.SENTINEL, enabled = graph.isSignedIn()) { on ->
-                    act { graph.setRole(if (on) DeviceRole.SENTINEL else DeviceRole.RECEIVER, room.ifBlank { null }) }
+                SwitchRow(tr("Services de sentinelle", "Sentinel services"),
+                    tr("Autorise l'envoi du jeton de notification, du signal de présence et des événements. Nécessaire pour recevoir les alertes.",
+                        "Allows sending the notification token, heartbeat and events. Required to receive alerts."),
+                    status.sentinelConsent, enabled = graph.canSync()) { v -> act { graph.setSentinelConsent(v) } }
+                SwitchRow(tr("Utiliser comme sentinelle", "Use as a sentinel"), checked = me?.role == DeviceRole.SENTINEL, enabled = graph.canSync()) { on ->
+                    val role = if (on) DeviceRole.SENTINEL else DeviceRole.RECEIVER
+                    if (on && !status.sentinelConsent) consentAsk = role else act { graph.setRole(role, room.ifBlank { null }) }
                 }
                 OutlinedTextField(room, { room = it.take(40) }, label = { Text(tr("Pièce (ex. Salon)", "Room (e.g. Living room)")) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth())
@@ -382,6 +413,14 @@ fun SentinelScreen() {
             }
         }
 
+        item { Text(tr("Vos téléphones", "Your phones"), style = MaterialTheme.typography.titleMedium) }
+        items(phones, key = { "phone-" + it.id }) { p ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(p.name + if (p.id == me?.id) tr(" (celui-ci)", " (this one)") else "", modifier = Modifier.weight(1f))
+                TextButton(onClick = { editing = p }) { Text(tr("Renommer", "Rename")) }
+                if (p.id != me?.id) TextButton(onClick = { act { graph.repo.removePhone(p) } }) { Text(tr("Retirer", "Remove"), color = MaterialTheme.colorScheme.error) }
+            }
+        }
         val sentinels = phones.filter { it.role == DeviceRole.SENTINEL }
         item { Text(tr("Vos sentinelles", "Your sentinels"), style = MaterialTheme.typography.titleMedium) }
         if (sentinels.isEmpty()) item {
@@ -423,6 +462,27 @@ fun SentinelScreen() {
                 }
             }
         }
+    }
+
+    consentAsk?.let { role ->
+        AlertDialog(
+            onDismissRequest = { consentAsk = null },
+            title = { Text(tr("Services de sentinelle", "Sentinel services")) },
+            text = { Text(tr("Ce téléphone enverra au serveur son jeton de notification, un signal de présence (batterie, charge, version) et les événements de vos appareils suivis.",
+                "This phone will send the server its notification token, a heartbeat (battery, charging, version) and events about your tracked devices.")) },
+            confirmButton = { TextButton(onClick = { consentAsk = null; act { graph.setSentinelConsent(true); graph.setRole(role, room.ifBlank { null }) } }) { Text(tr("J'accepte", "I agree")) } },
+            dismissButton = { TextButton(onClick = { consentAsk = null }) { Text(tr("Annuler", "Cancel")) } },
+        )
+    }
+    editing?.let { p ->
+        var name by remember(p.id) { mutableStateOf(p.name) }
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text(tr("Renommer le téléphone", "Rename phone")) },
+            text = { OutlinedTextField(name, { name = it.take(60) }, singleLine = true) },
+            confirmButton = { TextButton(onClick = { editing = null; act { graph.repo.renameThisDevice(p, name) } }) { Text(tr("Enregistrer", "Save")) } },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text(tr("Annuler", "Cancel")) } },
+        )
     }
 }
 

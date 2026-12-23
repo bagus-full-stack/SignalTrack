@@ -242,6 +242,16 @@ Deno.test("suppression de compte : révocation des jetons, fichiers, utilisateur
   assertEquals(t.email.outbox.at(-1)?.subject, "SignalTrack : compte supprimé");
 });
 
+Deno.test("effacement des données : confirmation exigée, fichiers effacés, compte conservé", async () => {
+  const t = setup();
+  const noConfirm = await route(["POST"], (r) => h.dataErase(r, t.deps))(req("POST", {}, auth(t.alice.jwt)));
+  assertEquals(noConfirm.status, 400);
+  const res = await h.dataErase(req("POST", { confirmation: "DELETE" }, auth(t.alice.jwt)), t.deps);
+  assertEquals(res.status, 200);
+  assertEquals(t.store.erasedUsers, [t.alice.id]);
+  assertEquals(t.store.deletedUsers, []);
+});
+
 Deno.test("suppression hors application : réponse identique avec ou sans compte, lien à usage unique", async () => {
   const t = setup();
   const unknown = await h.deletionRequest(req("POST", { email: "personne@test.dev" }), t.deps);

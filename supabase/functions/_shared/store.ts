@@ -80,6 +80,7 @@ export interface Store {
   saveProviderToken(userId: string, provider: "apple" | "google", encryptedToken: string): Promise<void>;
   providerTokens(userId: string): Promise<{ provider: "apple" | "google"; token: string }[]>;
   deleteUserObjects(userId: string): Promise<void>;
+  eraseUserData(userId: string): Promise<void>;
   deleteUser(userId: string): Promise<void>;
   userIdByEmail(email: string): Promise<string | null>;
   createDeletionRequest(email: string, tokenHash: string, expiresAt: string): Promise<void>;

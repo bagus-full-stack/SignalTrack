@@ -33,6 +33,9 @@ import dev.assami.signaltrack.ui.PlatformUi
 import io.github.jan.supabase.auth.handleDeeplinks
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -57,8 +60,9 @@ class MainActivity : ComponentActivity(), PlatformUi {
         }
         // Jeton FCM enregistré dès qu'un compte est connecté.
         lifecycleScope.launch {
-            graph.auth?.state?.collect { st ->
-                if (st is AuthState.SignedIn) runCatching {
+            // Après connexion et consentement aux services de sentinelle seulement.
+            graph.status.map { it.sentinelConsent }.distinctUntilChanged().combine(graph.auth?.state ?: return@launch) { consent, st -> consent && st is AuthState.SignedIn }.collect { ready ->
+                if (ready) runCatching {
                     FirebaseMessaging.getInstance().token.addOnSuccessListener { t ->
                         lifecycleScope.launch { PushService.registerToken(application as SignalTrackApp, t) }
                     }

@@ -133,6 +133,8 @@ class FakeApi : ServerApi {
     val uploads = mutableListOf<String>()
 
     override suspend fun registerPushToken(appDeviceId: String, platform: String, token: String) {}
+    var erased = false
+    override suspend fun eraseData() { erased = true }
     override suspend fun heartbeat(appDeviceId: String, batteryPercent: Int?, charging: Boolean?, appVersion: String?) { heartbeats += batteryPercent }
     override suspend fun sentinelEvent(idempotencyKey: String, sentinelId: String, trackedDeviceId: String?, type: String, occurredAtIso: String): String? {
         eventError?.let { throw it }

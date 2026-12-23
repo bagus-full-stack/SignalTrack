@@ -28,6 +28,9 @@ import platform.Foundation.NSURL
 import io.ktor.client.engine.darwin.Darwin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.SupervisorJob
 
@@ -85,7 +88,8 @@ object IosBootstrap {
         // Jeton APNs reçu avant la connexion : enregistré dès qu'un compte est connecté.
         graph.auth?.let { auth ->
             scope.launch {
-                auth.state.collect { st -> if (st is AuthState.SignedIn) pushToken?.let { registerPushToken(it) } }
+                auth.state.combine(graph.status.map { it.sentinelConsent }) { st, consent -> st is AuthState.SignedIn && consent }
+                    .distinctUntilChanged().collect { if (it) pushToken?.let { t -> registerPushToken(t) } }
             }
         }
         return graph
@@ -127,14 +131,14 @@ object IosBootstrap {
         pushToken = token
         scope.launchSafe {
             val api = graph.platform.api ?: return@launchSafe
-            if (graph.isSignedIn()) api.registerPushToken(graph.thisDevice().id, "ios", token)
+            if (graph.canSentinel()) api.registerPushToken(graph.thisDevice().id, "ios", token)
         }
     }
 
     /** BGAppRefreshTask / BGProcessingTask : synchronisation et sonde de ligne, en moins de 30 s. */
     fun runBackgroundRefresh(completion: (Boolean) -> Unit) {
         scope.launchAndComplete(completion) {
-            runCatching { graph.sync?.syncOnce() }
+            runCatching { graph.syncNow() }
             runCatching { graph.sentinel?.onMinute() }
             if (graph.store.settings().lineMonitoring) runCatching { graph.line.runOnce() }
             true
