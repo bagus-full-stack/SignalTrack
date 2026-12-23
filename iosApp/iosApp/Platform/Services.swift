@@ -25,7 +25,7 @@ final class WifiService: NSObject, WifiProvider {
 final class NetworkService: NSObject, NetworkStatus {
     static let shared = NetworkService()
     private let monitor = NWPathMonitor()
-    private var path: NWPath?
+    private var path: Network.NWPath?
 
     private override init() {
         super.init()
