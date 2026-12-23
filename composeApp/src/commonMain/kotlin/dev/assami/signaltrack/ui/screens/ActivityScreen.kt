@@ -1,5 +1,7 @@
 package dev.assami.signaltrack.ui.screens
 
+import dev.assami.signaltrack.core.signal.downsample
+import dev.assami.signaltrack.ui.components.SignalChart
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -70,10 +72,12 @@ fun ActivityScreen() {
     val devices by graph.store.observeTrackedDevices().collectAsState(emptyList())
     val suspicious by graph.unknown.alerts.collectAsState()
     var filter by remember { mutableStateOf(JournalFilter.ALL) }
+    var deviceFilter by remember { mutableStateOf("") }
+    var days by remember { mutableStateOf(0) }
     val names = devices.associate { it.id to it.displayName }
 
     val shown = journal.filter {
-        when (filter) {
+        (deviceFilter.isEmpty() || it.deviceId == deviceFilter) && (days == 0 || it.occurredMs >= now - days * 86_400_000L) && when (filter) {
             JournalFilter.ALL -> true
             JournalFilter.DEVICES -> it.type in setOf(JournalType.LOST, JournalType.RECOVERED, JournalType.THRESHOLD_CROSSED, JournalType.UNKNOWN_DEVICE)
             JournalFilter.CONNECTION -> it.type in setOf(JournalType.LINE_OUTAGE, JournalType.LINE_RESTORED, JournalType.WIFI_CHANGED)
@@ -105,6 +109,8 @@ fun ActivityScreen() {
                 ),
                 filter.name,
             ) { filter = JournalFilter.valueOf(it) }
+            ChoiceChips(listOf("0" to tr("Toute la période", "All time"), "1" to "24 h", "7" to tr("7 jours", "7 days"), "30" to tr("30 jours", "30 days")), days.toString()) { days = it.toInt() }
+            if (devices.size > 1) ChoiceChips(listOf("" to tr("Tous les appareils", "All devices")) + devices.map { it.id to it.displayName }, deviceFilter) { deviceFilter = it }
         }
         if (shown.isEmpty()) item {
             EmptyState(Icons.Outlined.History, tr("Rien à signaler", "Nothing to report"),
@@ -189,6 +195,11 @@ fun CompareScreen(deviceId: String) {
         if (ia != null && ib != null && ia != ib) item {
             val c = SessionComparison(SessionStats.of(sessions[ia])!!, SessionStats.of(sessions[ib])!!)
             SectionCard(tr("Résultat", "Result")) {
+                SignalChart(
+                    values = remember(sessions, ib) { downsample(sessions[ib].map { it.rssiSmoothed }, 300) },
+                    compare = remember(sessions, ia) { downsample(sessions[ia].map { it.rssiSmoothed }, 300) },
+                )
+                Text(tr("Trait plein : B. Pointillés : A.", "Solid line: B. Dashed: A."), style = MaterialTheme.typography.bodySmall)
                 KeyValue(tr("Écart moyen", "Average difference"), "${(c.meanDeltaDb * 10).toInt() / 10.0} dB")
                 KeyValue(tr("Stabilité", "Stability"), "${(c.stabilityDeltaDb * 10).toInt() / 10.0} dB")
                 Text(c.verdict(), style = MaterialTheme.typography.titleMedium)

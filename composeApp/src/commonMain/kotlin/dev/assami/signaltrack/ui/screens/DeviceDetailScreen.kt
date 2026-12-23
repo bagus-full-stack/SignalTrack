@@ -1,5 +1,8 @@
 package dev.assami.signaltrack.ui.screens
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import dev.assami.signaltrack.shared.engine.Report
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -101,6 +104,8 @@ fun DeviceDetailScreen(deviceId: String) {
     var noteText by remember { mutableStateOf("") }
     var shareTtl by remember { mutableStateOf(ShareTtl.DEFAULT) }
     var lastLink by remember { mutableStateOf<Pair<String, String>?>(null) }
+    /** Aperçu en attente de validation : le rapport montré et l'action à lancer. */
+    var preview by remember { mutableStateOf<Pair<Report, suspend () -> Unit>?>(null) }
 
     DisposableEffect(finding) {
         platform.keepScreenOn(finding)
@@ -291,7 +296,8 @@ fun DeviceDetailScreen(deviceId: String) {
                         TextButton(onClick = {
                             act {
                                 val to = graph.clock.nowMs()
-                                graph.export.build(deviceId, to - windowMs, to, f)?.let { graph.export.share(it) }
+                                val send: suspend () -> Unit = { graph.export.build(deviceId, to - windowMs, to, f)?.let { graph.export.share(it) } }
+                                if (f == ExportFormat.PDF) graph.export.report(deviceId, to - windowMs, to)?.let { preview = it to send } else send()
                             }
                         }) { Icon(Icons.Outlined.IosShare, null); Text(" " + f.extension.uppercase()) }
                     }
@@ -304,11 +310,15 @@ fun DeviceDetailScreen(deviceId: String) {
                         TextButton(onClick = {
                             act {
                                 val to = graph.clock.nowMs()
-                                val file = graph.export.build(deviceId, to - windowMs, to, ExportFormat.PDF)
-                                if (file != null) {
-                                    val link = graph.export.createLink(file, shareTtl)
-                                    lastLink = link.id to link.url
-                                    platform.shareText(link.url)
+                                graph.export.report(deviceId, to - windowMs, to)?.let { report ->
+                                    preview = report to suspend {
+                                        graph.export.build(deviceId, to - windowMs, to, ExportFormat.PDF)?.let { file ->
+                                            val link = graph.export.createLink(file, shareTtl)
+                                            lastLink = link.id to link.url
+                                            platform.shareText(link.url)
+                                        }
+                                        Unit
+                                    }
                                 }
                             }
                         }) { Icon(Icons.Outlined.Link, null); Text(" " + tr("Créer le lien", "Create link")) }
@@ -328,6 +338,21 @@ fun DeviceDetailScreen(deviceId: String) {
             }
         }
         if (!graph.hasBackend) item { Banner(tr("Mode local : aucune donnée n'est envoyée.", "Local mode: no data is sent.")) }
+    }
+
+    preview?.let { (report, send) ->
+        AlertDialog(
+            onDismissRequest = { preview = null },
+            title = { Text(report.title) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    report.lines.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    SignalChart(report.chart)
+                }
+            },
+            confirmButton = { TextButton(onClick = { preview = null; act { send() } }) { Text(tr("Partager", "Share")) } },
+            dismissButton = { TextButton(onClick = { preview = null }) { Text(tr("Annuler", "Cancel")) } },
+        )
     }
 
     if (renaming) {

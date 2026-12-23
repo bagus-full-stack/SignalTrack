@@ -168,11 +168,14 @@ fun SignalChart(
     threshold: Int? = null,
     minDb: Double = -100.0,
     maxDb: Double = -30.0,
+    /** Seconde série superposée, en pointillés (comparaison de sessions). */
+    compare: List<Double> = emptyList(),
 ) {
     val line = MaterialTheme.colorScheme.primary
     val rawColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
     val grid = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
     val warn = MaterialTheme.colorScheme.error
+    val other = MaterialTheme.colorScheme.secondary
     val summary = values.lastOrNull()?.let { "${it.toInt()} dBm" } ?: "—"
     Canvas(modifier.fillMaxWidth().height(180.dp).semantics { contentDescription = summary }) {
         fun y(v: Double) = (size.height * (1 - ((v.coerceIn(minDb, maxDb) - minDb) / (maxDb - minDb)))).toFloat()
@@ -190,6 +193,7 @@ fun SignalChart(
             }
         }
         path(raw)?.let { drawPath(it, rawColor, style = Stroke(1.5f)) }
+        path(compare)?.let { drawPath(it, other, style = Stroke(3f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 6f)))) }
         path(values)?.let { drawPath(it, line, style = Stroke(3f, cap = StrokeCap.Round)) }
     }
 }
