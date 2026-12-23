@@ -9,7 +9,7 @@
 | `GOOGLE_WEB_CLIENT_ID` | variable | client OAuth « Web » (audience du jeton Google natif) |
 | `WEB_BASE_URL`, `WEB_BASE_URL_STAGING` | variable | pages confidentialité / suppression de compte |
 | `DATABASE_URL` | secret | connexion Postgres pour migrations et sauvegarde |
-| `BACKUP_PASSPHRASE` | secret (`production`) | chiffrement de la sauvegarde quotidienne |
+| `BACKUP_PASSPHRASE` | secret (environnement `backup`, avec `DATABASE_URL`, sans approbation) | chiffrement de la sauvegarde quotidienne |
 | `DEPLOY_HOST`, `FUNCTIONS_ROOT` | secret / variable | serveur et dossier des Edge Functions |
 | `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | secrets | signature Android |
 | `GOOGLE_SERVICES_JSON` | secret | configuration Firebase (FCM uniquement) |
