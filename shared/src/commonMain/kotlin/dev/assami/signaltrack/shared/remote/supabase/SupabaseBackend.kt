@@ -12,6 +12,7 @@ import dev.assami.signaltrack.shared.remote.VersionPolicy
 import dev.assami.signaltrack.shared.util.IsoTime
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.Apple
 import io.github.jan.supabase.auth.providers.Google
@@ -225,6 +226,12 @@ class SupabaseAuthService(
     }
 
     override suspend fun sendPasswordReset(email: String) = mapErrors { client.auth.resetPasswordForEmail(email.trim()) }
+
+    override suspend fun resetPassword(email: String, code: String, newPassword: String) = mapErrors {
+        client.auth.verifyEmailOtp(type = OtpType.Email.RECOVERY, email = email.trim(), token = code.trim())
+        client.auth.updateUser { password = newPassword }
+        Unit
+    }
 
     /** Parcours navigateur (iOS → Google, et repli quand la connexion native n'est pas disponible). */
     override suspend fun signInWith(provider: SocialProvider) = mapErrors {

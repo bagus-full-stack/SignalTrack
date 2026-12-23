@@ -22,6 +22,9 @@ interface AuthService {
     suspend fun signInWithEmail(email: String, password: String)
     suspend fun signUpWithEmail(email: String, password: String)
     suspend fun sendPasswordReset(email: String)
+
+    /** Valide le code reçu par e-mail puis enregistre le nouveau mot de passe. */
+    suspend fun resetPassword(email: String, code: String, newPassword: String)
     /** Connexion par le navigateur (OAuth + lien profond) : repli universel. */
     suspend fun signInWith(provider: SocialProvider)
     /**

@@ -233,6 +233,7 @@ fun AccountScreen() {
     var busy by remember { mutableStateOf(false) }
     var signOutAsk by remember { mutableStateOf(false) }
     var deleteAsk by remember { mutableStateOf(false) }
+    var resetting by remember { mutableStateOf(false) }
 
     fun social(p: SocialProvider) {
         if (auth == null) return
@@ -315,13 +316,43 @@ fun AccountScreen() {
                                 Text(if (creating) tr("J'ai déjà un compte", "I already have an account") else tr("Créer un compte", "Create an account"))
                             }
                             if (!creating) TextButton(enabled = PasswordRules.isValidEmail(email), onClick = {
-                                act { auth.sendPasswordReset(email); snackbar.showSnackbar(trIn(lang, "E-mail de réinitialisation envoyé.", "Reset e-mail sent.")) }
+                                act { auth.sendPasswordReset(email); resetting = true }
                             }) { Text(tr("Mot de passe oublié", "Forgot password")) }
                         }
                     }
                 }
             }
         }
+    }
+
+    if (resetting && auth != null) {
+        var code by remember { mutableStateOf("") }
+        var fresh by remember { mutableStateOf("") }
+        val problems = PasswordRules.problems(fresh)
+        AlertDialog(
+            onDismissRequest = { resetting = false },
+            title = { Text(tr("Nouveau mot de passe", "New password")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("Saisissez le code envoyé à $email.", "Enter the code sent to $email."))
+                    OutlinedTextField(code, { code = it.trim().take(10) }, label = { Text(tr("Code", "Code")) }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    OutlinedTextField(fresh, { fresh = it }, label = { Text(tr("Nouveau mot de passe", "New password")) }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+                    if (fresh.isNotEmpty()) problems.forEach { Text("• " + it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = code.length >= 6 && fresh.isNotEmpty() && problems.isEmpty(), onClick = {
+                    act {
+                        auth.resetPassword(email, code, fresh)
+                        resetting = false
+                        snackbar.showSnackbar(trIn(lang, "Mot de passe modifié.", "Password changed."))
+                    }
+                }) { Text(tr("Valider", "Confirm")) }
+            },
+            dismissButton = { TextButton(onClick = { resetting = false }) { Text(tr("Annuler", "Cancel")) } },
+        )
     }
 
     if (signOutAsk) AlertDialog(
