@@ -20,23 +20,31 @@ class KtorProber(
     private val http: HttpClient,
     private val network: NetworkStatus,
 ) : NetworkProber {
-    override suspend fun probe(target: ProbeTarget, count: Int): ProbeResult {
+    override suspend fun probe(
+        target: ProbeTarget,
+        count: Int,
+    ): ProbeResult {
         val url = "https://${target.host}${if (target.port == 443) "" else ":${target.port}"}${target.path}"
-        val rtts = (0 until count).map { i ->
-            if (i > 0) delay(1_000) // F-NET-06 : au plus une sonde par seconde
-            val mark = TimeSource.Monotonic.markNow()
-            runCatching {
-                http.head(url) {
-                    header("Cache-Control", "no-cache")
-                    timeout { requestTimeoutMillis = 3_000; connectTimeoutMillis = 3_000 }
-                }
-                mark.elapsedNow().inWholeMicroseconds / 1000.0
-            }.getOrNull()
-        }
+        val rtts =
+            (0 until count).map { i ->
+                if (i > 0) delay(1_000) // F-NET-06 : au plus une sonde par seconde
+                val mark = TimeSource.Monotonic.markNow()
+                runCatching {
+                    http.head(url) {
+                        header("Cache-Control", "no-cache")
+                        timeout {
+                            requestTimeoutMillis = 3_000
+                            connectTimeoutMillis = 3_000
+                        }
+                    }
+                    mark.elapsedNow().inWholeMicroseconds / 1000.0
+                }.getOrNull()
+            }
         return ProbeResult.of(rtts)
     }
 
     override fun currentNetworkType() = network.type()
+
     override fun isOnline() = network.isOnline()
 
     companion object {

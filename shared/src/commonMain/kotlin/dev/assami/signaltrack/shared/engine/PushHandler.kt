@@ -17,7 +17,12 @@ class PushHandler(
     private val clock: Clock,
 ) {
     /** [showLocally] est faux quand le système a déjà affiché la notification (APNs alert, FCM notification). */
-    suspend fun onMessage(data: Map<String, String>, title: String?, body: String?, showLocally: Boolean): Boolean {
+    suspend fun onMessage(
+        data: Map<String, String>,
+        title: String?,
+        body: String?,
+        showLocally: Boolean,
+    ): Boolean {
         val type = data["type"] ?: return false
         if (showLocally && title != null && body != null) {
             notifier.show(
@@ -36,15 +41,16 @@ class PushHandler(
     }
 
     companion object {
-        fun kindOf(type: String) = when (type) {
-            "lost" -> NotificationKind.LOST
-            "recovered" -> NotificationKind.RECOVERED
-            "threshold_crossed" -> NotificationKind.THRESHOLD
-            "sentinel_offline" -> NotificationKind.SENTINEL_OFFLINE
-            "low_battery" -> NotificationKind.LOW_BATTERY
-            "line_outage" -> NotificationKind.LINE_OUTAGE
-            "line_restored" -> NotificationKind.LINE_RESTORED
-            else -> NotificationKind.UNKNOWN_DEVICE
-        }
+        fun kindOf(type: String) =
+            when (type) {
+                "lost" -> NotificationKind.LOST
+                "recovered" -> NotificationKind.RECOVERED
+                "threshold_crossed" -> NotificationKind.THRESHOLD
+                "sentinel_offline" -> NotificationKind.SENTINEL_OFFLINE
+                "low_battery" -> NotificationKind.LOW_BATTERY
+                "line_outage" -> NotificationKind.LINE_OUTAGE
+                "line_restored" -> NotificationKind.LINE_RESTORED
+                else -> NotificationKind.UNKNOWN_DEVICE
+            }
     }
 }

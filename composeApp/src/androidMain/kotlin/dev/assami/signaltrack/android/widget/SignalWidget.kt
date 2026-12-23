@@ -1,7 +1,5 @@
 package dev.assami.signaltrack.android.widget
 
-import dev.assami.signaltrack.ui.i18n.UiStrings
-import dev.assami.signaltrack.core.L10n.t
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -33,9 +31,11 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import dev.assami.signaltrack.android.MainActivity
+import dev.assami.signaltrack.core.L10n.t
 import dev.assami.signaltrack.shared.platform.WidgetBridge
 import dev.assami.signaltrack.shared.platform.WidgetItem
 import dev.assami.signaltrack.shared.platform.WidgetSnapshot
+import dev.assami.signaltrack.ui.i18n.UiStrings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -51,15 +51,25 @@ import kotlinx.serialization.json.put
 
 /** Widget d'écran d'accueil (F-WID-01) : jusqu'à 4 appareils, proximité et dernière détection. */
 class SignalWidget : GlanceAppWidget() {
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
+    override suspend fun provideGlance(
+        context: Context,
+        id: GlanceId,
+    ) {
         val items = GlanceWidgetBridge.read(context)
         provideContent { GlanceTheme { Content(items, System.currentTimeMillis()) } }
     }
 
     @Composable
-    private fun Content(items: List<WidgetItem>, now: Long) {
+    private fun Content(
+        items: List<WidgetItem>,
+        now: Long,
+    ) {
         Column(
-            GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(20.dp).padding(12.dp)
+            GlanceModifier
+                .fillMaxSize()
+                .background(GlanceTheme.colors.widgetBackground)
+                .cornerRadius(20.dp)
+                .padding(12.dp)
                 .clickable(actionStartActivity<MainActivity>()),
         ) {
             Text("SignalTrack", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp, color = GlanceTheme.colors.onSurface))
@@ -76,22 +86,52 @@ class SignalWidget : GlanceAppWidget() {
         }
     }
 
-    private fun color(p: String) = when (p) {
-        "VERY_CLOSE" -> Color(0xFF16A34A); "CLOSE" -> Color(0xFF0D9488); "FAR" -> Color(0xFFD97706); else -> Color(0xFF94A3B8)
-    }
+    private fun color(p: String) =
+        when (p) {
+            "VERY_CLOSE" -> Color(0xFF16A34A)
+            "CLOSE" -> Color(0xFF0D9488)
+            "FAR" -> Color(0xFFD97706)
+            else -> Color(0xFF94A3B8)
+        }
 
     /** Niveau, RSSI lissé et heure de la dernière valeur ; « ancien » au-delà de 10 min (F-WGT-01). */
-    private fun value(i: WidgetItem, now: Long): String {
+    private fun value(
+        i: WidgetItem,
+        now: Long,
+    ): String {
         val seen = i.lastSeenMs ?: return label(i, now)
-        val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(seen))
+        val time =
+            java.text.DateFormat
+                .getTimeInstance(java.text.DateFormat.SHORT)
+                .format(java.util.Date(seen))
         val old = if (now - seen > STALE_MS) " · " + t(UiStrings.old) else ""
         return listOfNotNull(label(i, now), i.rssi?.let { "$it dBm" }, time).joinToString(" · ") + old
     }
 
-    private fun label(i: WidgetItem, now: Long): String = when (i.proximity) {
-        "VERY_CLOSE" -> t(UiStrings.veryClose); "CLOSE" -> t(UiStrings.close); "FAR" -> t(UiStrings.far)
-        else -> i.lastSeenMs?.let { val m = (now - it) / 60_000; if (m < 60) t(UiStrings.minAgo(m)) else t(UiStrings.hAgo(m / 60)) } ?: "—"
-    }
+    private fun label(
+        i: WidgetItem,
+        now: Long,
+    ): String =
+        when (i.proximity) {
+            "VERY_CLOSE" -> {
+                t(UiStrings.veryClose)
+            }
+
+            "CLOSE" -> {
+                t(UiStrings.close)
+            }
+
+            "FAR" -> {
+                t(UiStrings.far)
+            }
+
+            else -> {
+                i.lastSeenMs?.let {
+                    val m = (now - it) / 60_000
+                    if (m < 60) t(UiStrings.minAgo(m)) else t(UiStrings.hAgo(m / 60))
+                } ?: "—"
+            }
+        }
 }
 
 private const val STALE_MS = 10 * 60_000L
@@ -101,27 +141,43 @@ class SignalWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 /** Publie l'état dans les préférences et rafraîchit le widget, au plus une fois toutes les 30 s. */
-class GlanceWidgetBridge(private val context: Context, private val scope: CoroutineScope) : WidgetBridge {
+class GlanceWidgetBridge(
+    private val context: Context,
+    private val scope: CoroutineScope,
+) : WidgetBridge {
     private var pending: Job? = null
+
     @Volatile private var dirty = false
 
     override fun publish(snapshot: WidgetSnapshot) {
-        val json = JsonArray(snapshot.items.map { i ->
-            buildJsonObject {
-                put("id", i.deviceId); put("label", i.label); put("p", i.proximity); put("rssi", i.rssi); put("seen", i.lastSeenMs)
-            }
-        })
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, json.toString()).apply()
+        val json =
+            JsonArray(
+                snapshot.items.map { i ->
+                    buildJsonObject {
+                        put("id", i.deviceId)
+                        put("label", i.label)
+                        put("p", i.proximity)
+                        put("rssi", i.rssi)
+                        put("seen", i.lastSeenMs)
+                    }
+                },
+            )
+        context
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY, json.toString())
+            .apply()
         dirty = true
         if (pending?.isActive == true) return
-        pending = scope.launch {
-            // Mise à jour immédiate puis, si l'état a encore changé pendant 30 s, une mise à jour finale.
-            while (dirty) {
-                dirty = false
-                runCatching { SignalWidget().updateAll(context) }
-                delay(30_000)
+        pending =
+            scope.launch {
+                // Mise à jour immédiate puis, si l'état a encore changé pendant 30 s, une mise à jour finale.
+                while (dirty) {
+                    dirty = false
+                    runCatching { SignalWidget().updateAll(context) }
+                    delay(30_000)
+                }
             }
-        }
     }
 
     companion object {
@@ -134,12 +190,14 @@ class GlanceWidgetBridge(private val context: Context, private val scope: Corout
                 Json.parseToJsonElement(raw).jsonArray.map {
                     val o = it.jsonObject
                     WidgetItem(
-                        o["id"]!!.jsonPrimitive.content, o["label"]!!.jsonPrimitive.content, o["p"]!!.jsonPrimitive.content,
-                        o["rssi"]?.jsonPrimitive?.contentOrNull?.toIntOrNull(), o["seen"]?.jsonPrimitive?.contentOrNull?.toLongOrNull(),
+                        o["id"]!!.jsonPrimitive.content,
+                        o["label"]!!.jsonPrimitive.content,
+                        o["p"]!!.jsonPrimitive.content,
+                        o["rssi"]?.jsonPrimitive?.contentOrNull?.toIntOrNull(),
+                        o["seen"]?.jsonPrimitive?.contentOrNull?.toLongOrNull(),
                     )
                 }
             }.getOrDefault(emptyList())
         }
-
     }
 }

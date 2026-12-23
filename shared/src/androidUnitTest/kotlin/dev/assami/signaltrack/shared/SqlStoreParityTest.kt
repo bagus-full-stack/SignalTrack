@@ -30,14 +30,15 @@ import kotlin.test.assertEquals
 
 /** La base SQL de production doit se comporter comme la base en mémoire utilisée par les autres tests. */
 class SqlStoreParityTest {
-    @Test fun sameReadsAsInMemoryStore() = runTest {
-        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
-        SignalDatabase.Schema.create(driver)
-        val expected = scenario(InMemoryLocalStore())
-        val actual = scenario(SqlDelightLocalStore(driver, Dispatchers.Unconfined))
-        assertEquals(expected.size, actual.size)
-        expected.indices.forEach { assertEquals(expected[it], actual[it], "lecture n° $it") }
-    }
+    @Test fun sameReadsAsInMemoryStore() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            SignalDatabase.Schema.create(driver)
+            val expected = scenario(InMemoryLocalStore())
+            val actual = scenario(SqlDelightLocalStore(driver, Dispatchers.Unconfined))
+            assertEquals(expected.size, actual.size)
+            expected.indices.forEach { assertEquals(expected[it], actual[it], "lecture n° $it") }
+        }
 
     private suspend fun scenario(s: LocalStore): List<Any?> {
         val out = mutableListOf<Any?>()

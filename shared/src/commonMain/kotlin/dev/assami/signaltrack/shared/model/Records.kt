@@ -1,7 +1,7 @@
 package dev.assami.signaltrack.shared.model
 
-import dev.assami.signaltrack.core.line.QualityThresholds
 import dev.assami.signaltrack.core.alerts.QuietHours
+import dev.assami.signaltrack.core.line.QualityThresholds
 import dev.assami.signaltrack.core.model.Platform
 import dev.assami.signaltrack.core.sentinel.DeviceRole
 import dev.assami.signaltrack.core.signal.FilterKind
@@ -43,7 +43,12 @@ data class TrackedDeviceRecord(
     override val deletedMs: Long? = null,
 ) : Syncable
 
-enum class AlertType(val api: String) { THRESHOLD("threshold"), LOSS("loss") }
+enum class AlertType(
+    val api: String,
+) {
+    THRESHOLD("threshold"),
+    LOSS("loss"),
+}
 
 data class AlertRuleRecord(
     override val id: String,
@@ -56,10 +61,19 @@ data class AlertRuleRecord(
     override val deletedMs: Long? = null,
 ) : Syncable
 
-enum class JournalType(val api: String) {
-    LOST("lost"), RECOVERED("recovered"), THRESHOLD_CROSSED("threshold_crossed"),
-    SENTINEL_OFFLINE("sentinel_offline"), WIFI_CHANGED("wifi_changed"), LOW_BATTERY("low_battery"),
-    LINE_OUTAGE("line_outage"), LINE_RESTORED("line_restored"), UNKNOWN_DEVICE("unknown_device");
+enum class JournalType(
+    val api: String,
+) {
+    LOST("lost"),
+    RECOVERED("recovered"),
+    THRESHOLD_CROSSED("threshold_crossed"),
+    SENTINEL_OFFLINE("sentinel_offline"),
+    WIFI_CHANGED("wifi_changed"),
+    LOW_BATTERY("low_battery"),
+    LINE_OUTAGE("line_outage"),
+    LINE_RESTORED("line_restored"),
+    UNKNOWN_DEVICE("unknown_device"),
+    ;
 
     companion object {
         fun fromApi(v: String) = entries.firstOrNull { it.api == v }
@@ -143,14 +157,14 @@ data class UserSettings(
     val lineMonitoring: Boolean = false,
     val lineIntervalMinutes: Int = 15,
     val lineTarget: String? = null,
-    /** Sondes par diagnostic (F-NET-02). */
+    // Sondes par diagnostic (F-NET-02).
     val lineProbes: Int = 20,
-    /** F-MON-07 : pas de test sur réseau mobile sans accord explicite. */
+    // F-MON-07 : pas de test sur réseau mobile sans accord explicite.
     val lineOnCellular: Boolean = false,
     val lineDegradedLossPct: Int = 5,
     val lineLatencyFactor: Int = 3,
-    /** Seuils de la qualité de connexion (F-NET-03). */
-    /** Écart minimal entre deux sentinelles pour annoncer une pièce (F-ROM-03). */
+    // Seuils de la qualité de connexion (F-NET-03).
+    // Écart minimal entre deux sentinelles pour annoncer une pièce (F-ROM-03).
     val roomMarginDb: Int = 6,
     val qualityGoodLatencyMs: Int = 60,
     val qualityPoorLatencyMs: Int = 200,
@@ -165,13 +179,13 @@ data class UserSettings(
     val closeOffset: Int = 10,
     val trackerMinutes: Int = 30,
     val trackerContexts: Int = 3,
-    /** Cible de contrôle choisie (F-MON-08), null : DNS public par défaut. */
+    // Cible de contrôle choisie (F-MON-08), null : DNS public par défaut.
     val lineControlTarget: String? = null,
-    /** Durée d'une coupure avant alerte (F-MON-06). */
+    // Durée d'une coupure avant alerte (F-MON-06).
     val lineOutageAlertMinutes: Int = 5,
-    /** Relance d'une alerte sans accusé après ce délai, 0 : jamais (F-SEN-10). */
+    // Relance d'une alerte sans accusé après ce délai, 0 : jamais (F-SEN-10).
     val ackRelaunchMinutes: Int = 0,
-    /** Plage sans surveillance par les sentinelles, heures locales (F-SEN-09). */
+    // Plage sans surveillance par les sentinelles, heures locales (F-SEN-09).
     val suspendFromHour: Int? = null,
     val suspendToHour: Int? = null,
     val signalInPercent: Boolean = false,
@@ -179,12 +193,17 @@ data class UserSettings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val language: String? = null,
     val emailFallback: Boolean = true,
-    /** Sel partagé par les téléphones du compte pour l'empreinte des appareils (jamais l'adresse BLE). */
+    // Sel partagé par les téléphones du compte pour l'empreinte des appareils (jamais l'adresse BLE).
     val fingerprintSalt: String? = null,
     val modifiedMs: Long = 0,
 )
 
-fun UserSettings.qualityThresholds() = QualityThresholds(
-    qualityGoodLatencyMs.toDouble(), qualityPoorLatencyMs.toDouble(),
-    qualityGoodLossPct.toDouble(), qualityPoorLossPct.toDouble(), qualityGoodRssi, qualityPoorRssi,
-)
+fun UserSettings.qualityThresholds() =
+    QualityThresholds(
+        qualityGoodLatencyMs.toDouble(),
+        qualityPoorLatencyMs.toDouble(),
+        qualityGoodLossPct.toDouble(),
+        qualityPoorLossPct.toDouble(),
+        qualityGoodRssi,
+        qualityPoorRssi,
+    )

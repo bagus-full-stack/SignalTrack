@@ -6,7 +6,9 @@ import kotlin.math.sqrt
 interface RssiFilter {
     /** Ajoute une mesure brute et renvoie la valeur lissée. */
     fun update(rssi: Int): Double
+
     val current: Double?
+
     fun reset()
 }
 
@@ -26,20 +28,25 @@ data class FilterSettings(
         require(processNoise > 0 && measurementNoise > 0) { "les bruits doivent être positifs" }
     }
 
-    fun create(): RssiFilter = when (kind) {
-        FilterKind.MOVING_AVERAGE -> MovingAverageFilter(window)
-        FilterKind.KALMAN -> KalmanFilter(processNoise, measurementNoise)
-    }
+    fun create(): RssiFilter =
+        when (kind) {
+            FilterKind.MOVING_AVERAGE -> MovingAverageFilter(window)
+            FilterKind.KALMAN -> KalmanFilter(processNoise, measurementNoise)
+        }
 }
 
 /** Moyenne glissante sur les [window] dernières mesures, en O(1) par mesure. */
-class MovingAverageFilter(private val window: Int) : RssiFilter {
+class MovingAverageFilter(
+    private val window: Int,
+) : RssiFilter {
     private val buffer = IntArray(window)
     private var count = 0
     private var index = 0
     private var sum = 0L
 
-    init { require(window >= 1) }
+    init {
+        require(window >= 1)
+    }
 
     override fun update(rssi: Int): Double {
         if (count == window) sum -= buffer[index] else count++
@@ -52,7 +59,9 @@ class MovingAverageFilter(private val window: Int) : RssiFilter {
     override val current: Double? get() = if (count == 0) null else sum.toDouble() / count
 
     override fun reset() {
-        count = 0; index = 0; sum = 0
+        count = 0
+        index = 0
+        sum = 0
     }
 }
 
@@ -95,6 +104,12 @@ fun standardDeviation(values: List<Double>): Double {
 }
 
 /** Réduit une série à [max] points (moyenne par tranche) pour tracer 24 h sans geler l'écran. */
-fun downsample(values: List<Double>, max: Int): List<Double> =
-    if (values.size <= max) values
-    else List(max) { i -> values.subList((i.toLong() * values.size / max).toInt(), ((i + 1L) * values.size / max).toInt()).average() }
+fun downsample(
+    values: List<Double>,
+    max: Int,
+): List<Double> =
+    if (values.size <= max) {
+        values
+    } else {
+        List(max) { i -> values.subList((i.toLong() * values.size / max).toInt(), ((i + 1L) * values.size / max).toInt()).average() }
+    }

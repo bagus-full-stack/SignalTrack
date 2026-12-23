@@ -22,7 +22,10 @@ class PushService : FirebaseMessagingService() {
     }
 
     companion object {
-        suspend fun registerToken(app: SignalTrackApp, token: String) {
+        suspend fun registerToken(
+            app: SignalTrackApp,
+            token: String,
+        ) {
             val g = app.graph
             val api = g.platform.api ?: return
             if (g.canSentinel()) runCatching { api.registerPushToken(g.thisDevice().id, "android", token) }

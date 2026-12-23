@@ -1,7 +1,5 @@
 package dev.assami.signaltrack.android
 
-import dev.assami.signaltrack.ui.i18n.UiStrings
-import dev.assami.signaltrack.core.L10n
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
@@ -13,7 +11,9 @@ import androidx.core.app.ServiceCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import dev.assami.signaltrack.R
+import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.shared.platform.android.AndroidNotifier
+import dev.assami.signaltrack.ui.i18n.UiStrings
 import kotlinx.coroutines.launch
 
 /**
@@ -25,11 +25,18 @@ class TrackingService : LifecycleService() {
         super.onCreate()
         val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0
         runCatching { ServiceCompat.startForeground(this, ID, notification(this), type) }
-            .onFailure { stopSelf(); return }
+            .onFailure {
+                stopSelf()
+                return
+            }
         graph.startScan()
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int,
+    ): Int {
         super.onStartCommand(intent, flags, startId)
         if (intent?.action == ACTION_STOP) {
             graph.stopScan()
@@ -50,15 +57,23 @@ class TrackingService : LifecycleService() {
 
         fun notification(context: Context): Notification {
             val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-            return NotificationCompat.Builder(context, AndroidNotifier.CHANNEL_SERVICE)
+            return NotificationCompat
+                .Builder(context, AndroidNotifier.CHANNEL_SERVICE)
                 .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
                 .setContentTitle(context.getString(R.string.service_title))
                 .setContentText(context.getString(R.string.service_text))
                 .setOngoing(true)
                 .setContentIntent(open)
-                .addAction(0, L10n.t(UiStrings.stop), PendingIntent.getService(context, 1,
-                    Intent(context, TrackingService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE))
-                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+                .addAction(
+                    0,
+                    L10n.t(UiStrings.stop),
+                    PendingIntent.getService(
+                        context,
+                        1,
+                        Intent(context, TrackingService::class.java).setAction(ACTION_STOP),
+                        PendingIntent.FLAG_IMMUTABLE,
+                    ),
+                ).setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
                 .build()
         }
     }
@@ -66,7 +81,10 @@ class TrackingService : LifecycleService() {
 
 /** Redémarrage du téléphone ou mise à jour : on relance la surveillance si nécessaire. */
 class BootReceiver : android.content.BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
         val app = context.applicationContext as SignalTrackApp
         AndroidScheduler(context).resumeIfNeeded(app.graph, app.scope)
     }
@@ -74,18 +92,34 @@ class BootReceiver : android.content.BroadcastReceiver() {
 
 /** Actions « C'est à moi » et « Ignorer » de la notification d'appareil inconnu (F-TRK-02). */
 class TrackerActionReceiver : android.content.BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
         val key = intent.getStringExtra("fingerprint") ?: return
         val app = context.applicationContext as SignalTrackApp
         val pending = goAsync()
         app.scope.launch {
             try {
                 when (intent.action) {
-                    AndroidNotifier.ACTION_KNOWN -> app.graph.unknown.markKnown(key)
-                    AndroidNotifier.ACTION_IGNORE -> app.graph.unknown.ignore(key)
-                    AndroidNotifier.ACTION_SEEN -> runCatching { app.graph.platform.api?.ackNotification(key, seen = true) }
+                    AndroidNotifier.ACTION_KNOWN -> {
+                        app.graph.unknown.markKnown(key)
+                    }
+
+                    AndroidNotifier.ACTION_IGNORE -> {
+                        app.graph.unknown.ignore(key)
+                    }
+
+                    AndroidNotifier.ACTION_SEEN -> {
+                        runCatching {
+                            app.graph.platform.api
+                                ?.ackNotification(key, seen = true)
+                        }
+                    }
                 }
-                androidx.core.app.NotificationManagerCompat.from(context).cancel(intent.getIntExtra("notification_id", 0))
+                androidx.core.app.NotificationManagerCompat
+                    .from(context)
+                    .cancel(intent.getIntExtra("notification_id", 0))
             } finally {
                 pending.finish()
             }

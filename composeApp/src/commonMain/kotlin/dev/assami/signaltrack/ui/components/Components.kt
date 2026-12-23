@@ -1,6 +1,5 @@
 package dev.assami.signaltrack.ui.components
 
-import dev.assami.signaltrack.ui.i18n.UiStrings
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -57,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import dev.assami.signaltrack.core.model.ProximityLevel
 import dev.assami.signaltrack.ui.i18n.Lang
 import dev.assami.signaltrack.ui.i18n.LocalLang
+import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.ui.i18n.tr
 import dev.assami.signaltrack.ui.i18n.trIn
 import dev.assami.signaltrack.ui.theme.Proximity
@@ -65,15 +65,20 @@ import dev.assami.signaltrack.ui.theme.isDark
 // --- Libellés --------------------------------------------------------------------------------
 
 @Composable
-fun proximityLabel(level: ProximityLevel): String = when (level) {
-    ProximityLevel.VERY_CLOSE -> tr(UiStrings.veryClose)
-    ProximityLevel.CLOSE -> tr(UiStrings.nearby)
-    ProximityLevel.FAR -> tr(UiStrings.far)
-    ProximityLevel.OUT_OF_RANGE -> tr(UiStrings.outOfRange)
-}
+fun proximityLabel(level: ProximityLevel): String =
+    when (level) {
+        ProximityLevel.VERY_CLOSE -> tr(UiStrings.veryClose)
+        ProximityLevel.CLOSE -> tr(UiStrings.nearby)
+        ProximityLevel.FAR -> tr(UiStrings.far)
+        ProximityLevel.OUT_OF_RANGE -> tr(UiStrings.outOfRange)
+    }
 
 /** « il y a 3 min », « à l'instant », « hier à 14:05 ». */
-fun relativeTime(lang: Lang, thenMs: Long?, nowMs: Long): String {
+fun relativeTime(
+    lang: Lang,
+    thenMs: Long?,
+    nowMs: Long,
+): String {
     if (thenMs == null) return trIn(lang, UiStrings.neverSeen)
     val s = ((nowMs - thenMs) / 1000).coerceAtLeast(0)
     return when {
@@ -86,9 +91,15 @@ fun relativeTime(lang: Lang, thenMs: Long?, nowMs: Long): String {
 }
 
 @Composable
-fun rel(thenMs: Long?, nowMs: Long) = relativeTime(LocalLang.current, thenMs, nowMs)
+fun rel(
+    thenMs: Long?,
+    nowMs: Long,
+) = relativeTime(LocalLang.current, thenMs, nowMs)
 
-fun duration(lang: Lang, ms: Long): String {
+fun duration(
+    lang: Lang,
+    ms: Long,
+): String {
     val m = ms / 60_000
     return when {
         m < 1 -> trIn(lang, UiStrings.underAMinute)
@@ -97,7 +108,10 @@ fun duration(lang: Lang, ms: Long): String {
     }
 }
 
-fun clock(epochMs: Long, offsetMinutes: Int): String {
+fun clock(
+    epochMs: Long,
+    offsetMinutes: Int,
+): String {
     val m = ((epochMs / 60_000 + offsetMinutes) % 1440 + 1440) % 1440
     return "${(m / 60).toString().padStart(2, '0')}:${(m % 60).toString().padStart(2, '0')}"
 }
@@ -109,7 +123,12 @@ fun clock(epochMs: Long, offsetMinutes: Int): String {
  * Couleur + nombre d'anneaux + texte : l'information ne repose jamais sur la couleur seule.
  */
 @Composable
-fun ProximityRings(level: ProximityLevel, modifier: Modifier = Modifier, pulsing: Boolean = true, size: Int = 160) {
+fun ProximityRings(
+    level: ProximityLevel,
+    modifier: Modifier = Modifier,
+    pulsing: Boolean = true,
+    size: Int = 160,
+) {
     val color = Proximity.color(level, isDark())
     val filled = 4 - level.order
     val pulse = rememberInfiniteTransition(label = "pulse")
@@ -137,13 +156,19 @@ fun ProximityRings(level: ProximityLevel, modifier: Modifier = Modifier, pulsing
 }
 
 @Composable
-fun ProximityDot(level: ProximityLevel, modifier: Modifier = Modifier) {
+fun ProximityDot(
+    level: ProximityLevel,
+    modifier: Modifier = Modifier,
+) {
     Box(modifier.size(12.dp).clip(CircleShape).background(Proximity.color(level, isDark())))
 }
 
 /** Jauge horizontale de -100 à -30 dBm, pour le mode « chaud / froid ». */
 @Composable
-fun SignalBar(rssi: Double?, modifier: Modifier = Modifier) {
+fun SignalBar(
+    rssi: Double?,
+    modifier: Modifier = Modifier,
+) {
     val target = rssi?.let { ((it + 100) / 70).toFloat().coerceIn(0f, 1f) } ?: 0f
     val v by animateFloatAsState(target, tween(400), label = "bar")
     val track = MaterialTheme.colorScheme.surfaceVariant
@@ -187,9 +212,15 @@ fun SignalChart(
         fun y(v: Double) = (size.height * (1 - ((v.coerceIn(minDb, maxDb) - minDb) / (maxDb - minDb)))).toFloat()
         for (db in gridLines) drawLine(grid, Offset(0f, y(db.toDouble())), Offset(size.width, y(db.toDouble())), 1f)
         threshold?.let {
-            drawLine(warn, Offset(0f, y(it.toDouble())), Offset(size.width, y(it.toDouble())), 2f,
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)))
+            drawLine(
+                warn,
+                Offset(0f, y(it.toDouble())),
+                Offset(size.width, y(it.toDouble())),
+                2f,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)),
+            )
         }
+
         fun path(series: List<Double>): Path? {
             if (series.size < 2) return null
             val step = size.width / (series.size - 1)
@@ -207,7 +238,11 @@ fun SignalChart(
 
 /** Barres verticales simples (canaux Wi-Fi, disponibilité par jour). */
 @Composable
-fun Bars(values: List<Pair<String, Float>>, modifier: Modifier = Modifier, highlight: String? = null) {
+fun Bars(
+    values: List<Pair<String, Float>>,
+    modifier: Modifier = Modifier,
+    highlight: String? = null,
+) {
     val color = MaterialTheme.colorScheme.primary
     val hi = MaterialTheme.colorScheme.secondary
     val max = values.maxOfOrNull { it.second }?.takeIf { it > 0 } ?: 1f
@@ -220,7 +255,9 @@ fun Bars(values: List<Pair<String, Float>>, modifier: Modifier = Modifier, highl
                 drawRect(
                     if (k == highlight) hi else color.copy(alpha = 0.75f),
                     topLeft = Offset(i * w + w * 0.15f, size.height - h),
-                    size = androidx.compose.ui.geometry.Size(w * 0.7f, h),
+                    size =
+                        androidx.compose.ui.geometry
+                            .Size(w * 0.7f, h),
                 )
             }
         }
@@ -259,7 +296,13 @@ fun SectionCard(
 }
 
 @Composable
-fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}) {
+fun EmptyState(
+    icon: ImageVector,
+    title: String,
+    body: String,
+    modifier: Modifier = Modifier,
+    actions: @Composable () -> Unit = {},
+) {
     Column(
         modifier.fillMaxWidth().padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -277,7 +320,12 @@ fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifie
 enum class BannerTone { INFO, WARNING }
 
 @Composable
-fun Banner(text: String, tone: BannerTone = BannerTone.INFO, actionLabel: String? = null, onAction: () -> Unit = {}) {
+fun Banner(
+    text: String,
+    tone: BannerTone = BannerTone.INFO,
+    actionLabel: String? = null,
+    onAction: () -> Unit = {},
+) {
     val bg = if (tone == BannerTone.WARNING) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
     Surface(color = bg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -290,7 +338,13 @@ fun Banner(text: String, tone: BannerTone = BannerTone.INFO, actionLabel: String
 }
 
 @Composable
-fun SwitchRow(title: String, subtitle: String? = null, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+fun SwitchRow(
+    title: String,
+    subtitle: String? = null,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onChange: (Boolean) -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().clickable(enabled = enabled) { onChange(!checked) }.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -304,8 +358,15 @@ fun SwitchRow(title: String, subtitle: String? = null, checked: Boolean, enabled
 }
 
 @Composable
-fun SliderRow(title: String, valueLabel: String, value: Float, range: ClosedFloatingPointRange<Float>, steps: Int = 0, onChange: (Float) -> Unit,
-    onDone: () -> Unit = {}) {
+fun SliderRow(
+    title: String,
+    valueLabel: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    steps: Int = 0,
+    onChange: (Float) -> Unit,
+    onDone: () -> Unit = {},
+) {
     Column {
         Row {
             Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
@@ -316,7 +377,12 @@ fun SliderRow(title: String, valueLabel: String, value: Float, range: ClosedFloa
 }
 
 @Composable
-fun NavRow(icon: ImageVector, title: String, subtitle: String? = null, onClick: () -> Unit) {
+fun NavRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String? = null,
+    onClick: () -> Unit,
+) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.width(14.dp))
@@ -328,7 +394,10 @@ fun NavRow(icon: ImageVector, title: String, subtitle: String? = null, onClick: 
 }
 
 @Composable
-fun KeyValue(key: String, value: String) {
+fun KeyValue(
+    key: String,
+    value: String,
+) {
     Row(Modifier.fillMaxWidth()) {
         Text(key, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
         Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
@@ -336,7 +405,11 @@ fun KeyValue(key: String, value: String) {
 }
 
 @Composable
-fun ChoiceChips(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
+fun ChoiceChips(
+    options: List<Pair<String, String>>,
+    selected: String,
+    onSelect: (String) -> Unit,
+) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (key, label) ->
             androidx.compose.material3.FilterChip(selected = key == selected, onClick = { onSelect(key) }, label = { Text(label) })
@@ -345,12 +418,22 @@ fun ChoiceChips(options: List<Pair<String, String>>, selected: String, onSelect:
 }
 
 @Composable
-fun PrimaryAction(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+fun PrimaryAction(
+    text: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
     Button(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth().height(52.dp)) { Text(text) }
 }
 
 @Composable
-fun SecondaryAction(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+fun SecondaryAction(
+    text: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
     OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth().height(48.dp)) { Text(text) }
 }
 
@@ -358,5 +441,4 @@ fun SecondaryAction(text: String, modifier: Modifier = Modifier, enabled: Boolea
 val LocalSignalPercent = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 @Composable
-fun signalText(dbm: Number): String =
-    if (LocalSignalPercent.current) "${((dbm.toInt() + 100) * 100 / 70).coerceIn(0, 100)} %" else "${dbm.toInt()} dBm"
+fun signalText(dbm: Number): String = if (LocalSignalPercent.current) "${((dbm.toInt() + 100) * 100 / 70).coerceIn(0, 100)} %" else "${dbm.toInt()} dBm"

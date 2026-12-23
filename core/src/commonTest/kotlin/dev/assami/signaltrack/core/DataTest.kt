@@ -58,7 +58,12 @@ class DataTest {
         assertNull(Fingerprint.of(Advertisement("x", null, -60, 0), "sel-a"), "appareil anonyme")
     }
 
-    private data class Row(override val id: String, override val modifiedMs: Long, override val deletedMs: Long? = null, val v: String = "") : Syncable
+    private data class Row(
+        override val id: String,
+        override val modifiedMs: Long,
+        override val deletedMs: Long? = null,
+        val v: String = "",
+    ) : Syncable
 
     @Test
     fun lastModificationWins() {
@@ -87,11 +92,12 @@ class DataTest {
         assertEquals(1_000, Backoff.delayMs(1))
         assertEquals(4_000, Backoff.delayMs(3))
         assertEquals(Backoff.MAX_DELAY_MS, Backoff.delayMs(50))
-        val entries = listOf(
-            OutboxEntry(1, "alert_rule", "a", OutboxOp.UPSERT, "{}", 0),
-            OutboxEntry(2, "alert_rule", "b", OutboxOp.UPSERT, "{}", 0),
-            OutboxEntry(3, "alert_rule", "a", OutboxOp.DELETE, "{}", 0),
-        )
+        val entries =
+            listOf(
+                OutboxEntry(1, "alert_rule", "a", OutboxOp.UPSERT, "{}", 0),
+                OutboxEntry(2, "alert_rule", "b", OutboxOp.UPSERT, "{}", 0),
+                OutboxEntry(3, "alert_rule", "a", OutboxOp.DELETE, "{}", 0),
+            )
         assertEquals(listOf(2L, 3L), Outbox.compact(entries).map { it.id })
         assertTrue(needsFullResync(null, 0))
         assertTrue(needsFullResync(0, 31L * 86_400_000))
@@ -117,8 +123,12 @@ class DataTest {
 
     @Test
     fun jsonExportEscapesText() {
-        val json = JsonExporter.export("Tag \"valise\"", ExportMetadata("1.0.0", "android", "moyenne glissante", 0),
-            listOf(Measurement("d", 1_000, -70, -70.0)))
+        val json =
+            JsonExporter.export(
+                "Tag \"valise\"",
+                ExportMetadata("1.0.0", "android", "moyenne glissante", 0),
+                listOf(Measurement("d", 1_000, -70, -70.0)),
+            )
         assertTrue(json.contains("\"device_label\": \"Tag \\\"valise\\\"\""))
         assertTrue(json.contains("\"rssi_raw_dbm\": -70"))
         assertTrue(JsonExporter.export("x", ExportMetadata("1", "ios", "k", 0), emptyList()).contains("\"measurements\": []"))
@@ -211,9 +221,13 @@ class DataTest {
 class JournalExportTest {
     @Test
     fun escapesFormulasAndCommas() {
-        val csv = dev.assami.signaltrack.core.export.JournalExporter.csv(
-            listOf(dev.assami.signaltrack.core.export.JournalLine(0, "lost", "=1+1", "a,b")),
-        )
+        val csv =
+            dev.assami.signaltrack.core.export.JournalExporter.csv(
+                listOf(
+                    dev.assami.signaltrack.core.export
+                        .JournalLine(0, "lost", "=1+1", "a,b"),
+                ),
+            )
         assertTrue(csv.lines()[1].endsWith(",lost,'=1+1,\"a,b\""))
     }
 }
@@ -221,7 +235,11 @@ class JournalExportTest {
 class SuspensionTest {
     @Test
     fun rangeCrossingMidnight() {
-        val inside = (0..23).filter { dev.assami.signaltrack.core.sentinel.isWithinHours(it, 22, 6) }
+        val inside =
+            (0..23).filter {
+                dev.assami.signaltrack.core.sentinel
+                    .isWithinHours(it, 22, 6)
+            }
         assertTrue(inside == listOf(0, 1, 2, 3, 4, 5, 22, 23))
     }
 }

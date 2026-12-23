@@ -14,7 +14,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class WifiTest {
-    private fun net(ssid: String, bssid: String, freq: Int, rssi: Int?) = WifiNetwork(ssid, bssid, rssi, freq)
+    private fun net(
+        ssid: String,
+        bssid: String,
+        freq: Int,
+        rssi: Int?,
+    ) = WifiNetwork(ssid, bssid, rssi, freq)
 
     @Test
     fun channelsAndBands() {
@@ -32,15 +37,22 @@ class WifiTest {
 
     @Test
     fun bestChannelAvoidsCrowdedOnes() {
-        val nearby = listOf(
-            net("A", "1", 2412, -45), net("B", "2", 2412, -50), net("C", "3", 2437, -55), net("D", "4", 2442, -60),
-        )
+        val nearby =
+            listOf(
+                net("A", "1", 2412, -45),
+                net("B", "2", 2412, -50),
+                net("C", "3", 2437, -55),
+                net("D", "4", 2442, -60),
+            )
         assertEquals(11, ChannelAnalyzer.bestChannel(nearby, WifiBand.GHZ_2_4)!!.channel)
     }
 
-    private val crowded = listOf(
-        net("Voisin1", "v1", 2412, -45), net("Voisin2", "v2", 2417, -50), net("Voisin3", "v3", 2412, -48),
-    )
+    private val crowded =
+        listOf(
+            net("Voisin1", "v1", 2412, -45),
+            net("Voisin2", "v2", 2417, -50),
+            net("Voisin3", "v3", 2412, -48),
+        )
 
     @Test
     fun advisorSuggestsAChannelChangeOnAndroid() {

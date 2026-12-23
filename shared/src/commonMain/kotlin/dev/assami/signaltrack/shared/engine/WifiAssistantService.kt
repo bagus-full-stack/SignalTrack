@@ -1,6 +1,5 @@
 package dev.assami.signaltrack.shared.engine
 
-import dev.assami.signaltrack.shared.model.qualityThresholds
 import dev.assami.signaltrack.core.line.ProbeResult
 import dev.assami.signaltrack.core.line.QualityThresholds
 import dev.assami.signaltrack.core.model.WifiBand
@@ -11,6 +10,7 @@ import dev.assami.signaltrack.core.wifi.ChannelLoad
 import dev.assami.signaltrack.core.wifi.WifiAdvisor
 import dev.assami.signaltrack.core.wifi.WifiContext
 import dev.assami.signaltrack.shared.model.JournalType
+import dev.assami.signaltrack.shared.model.qualityThresholds
 import dev.assami.signaltrack.shared.platform.Clock
 import dev.assami.signaltrack.shared.platform.NetworkProber
 import dev.assami.signaltrack.shared.platform.ProbeTarget
@@ -72,22 +72,32 @@ class WifiAssistantService(
             val connected = runCatching { wifi.connected() }.getOrNull()
             val nearby = if (wifi.capabilities.wifiScan) runCatching { wifi.scan() }.getOrDefault(emptyList()) else emptyList()
             val probe = if (prober.isOnline()) runCatching { prober.probe(target(), repo.store.settings().lineProbes) }.getOrNull() else null
-            val quality = probe?.let { repo.store.settings().qualityThresholds().classify(it, connected?.rssi) }
+            val quality =
+                probe?.let {
+                    repo.store
+                        .settings()
+                        .qualityThresholds()
+                        .classify(it, connected?.rssi)
+                }
             val advice = WifiAdvisor.advise(WifiContext(connected, nearby, probe, quality, wifi.capabilities))
-            val d = WifiDiagnosis(
-                atMs = clock.nowMs(),
-                connected = connected,
-                nearby = nearby.sortedByDescending { it.rssi ?: -127 },
-                probe = probe,
-                advice = advice,
-                channels24 = ChannelAnalyzer.load(nearby, WifiBand.GHZ_2_4),
-                channels5 = ChannelAnalyzer.load(nearby, WifiBand.GHZ_5),
-                scanThrottled = wifi.scanThrottled,
-            )
+            val d =
+                WifiDiagnosis(
+                    atMs = clock.nowMs(),
+                    connected = connected,
+                    nearby = nearby.sortedByDescending { it.rssi ?: -127 },
+                    probe = probe,
+                    advice = advice,
+                    channels24 = ChannelAnalyzer.load(nearby, WifiBand.GHZ_2_4),
+                    channels5 = ChannelAnalyzer.load(nearby, WifiBand.GHZ_5),
+                    scanThrottled = wifi.scanThrottled,
+                )
             val baseline = _state.value.baseline
-            val comparison = if (baseline?.probe != null && probe != null) {
-                WifiAdvisor.compare(baseline.probe, probe, baseline.connected?.rssi, connected?.rssi)
-            } else null
+            val comparison =
+                if (baseline?.probe != null && probe != null) {
+                    WifiAdvisor.compare(baseline.probe, probe, baseline.connected?.rssi, connected?.rssi)
+                } else {
+                    null
+                }
             _state.value = _state.value.copy(diagnosis = d, comparison = comparison)
             return d
         } finally {

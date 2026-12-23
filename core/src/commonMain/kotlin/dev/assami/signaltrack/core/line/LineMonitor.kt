@@ -50,7 +50,10 @@ data class QualityThresholds(
     val poorRssi: Int = -80,
 ) {
     /** [rssi] est null sur iOS, qui ne fournit pas le RSSI Wi-Fi. */
-    fun classify(result: ProbeResult, rssi: Int?): LineQuality {
+    fun classify(
+        result: ProbeResult,
+        rssi: Int?,
+    ): LineQuality {
         val latency = result.medianMs ?: return LineQuality.POOR
         val loss = result.lossPct
         val poor = latency > poorLatencyMs || loss > poorLossPct || (rssi != null && rssi < poorRssi)
@@ -97,39 +100,58 @@ data class EpisodeConfig(
 )
 
 /** Conclusion prudente sur un épisode, avec les mesures qui la fondent (F-MON-05). */
-fun LineMonitor.conclude(episode: LineEpisode, samples: List<LineSample>, nowMs: Long): String {
+fun LineMonitor.conclude(
+    episode: LineEpisode,
+    samples: List<LineSample>,
+    nowMs: Long,
+): String {
     val during = samples.filter { it.timestampMs in episode.startMs..(episode.endMs ?: nowMs) }
     if (during.isEmpty()) return t(CoreStrings.notEnoughReadingsToConclude)
     val weak = during.count { it.rssi != null && it.rssi < -75 }
     val cellular = during.count { it.networkType == NetworkType.CELLULAR }
     val level = if (during.size >= 3) t(CoreStrings.mediumConfidence) else t(CoreStrings.lowConfidence)
-    val conclusion = when {
-        weak * 2 > during.size -> t(CoreStrings.wiFiWasWeakOf(weak, during.size))
-        episode.cause == OutageCause.TARGET_DOWN -> t(CoreStrings.theControlTargetAnsweredThe)
-        cellular * 2 > during.size -> t(CoreStrings.readingsTakenOnTheMobile)
-        else -> t(CoreStrings.wiFiSignalDoesNot(during.size))
-    }
+    val conclusion =
+        when {
+            weak * 2 > during.size -> t(CoreStrings.wiFiWasWeakOf(weak, during.size))
+            episode.cause == OutageCause.TARGET_DOWN -> t(CoreStrings.theControlTargetAnsweredThe)
+            cellular * 2 > during.size -> t(CoreStrings.readingsTakenOnTheMobile)
+            else -> t(CoreStrings.wiFiSignalDoesNot(during.size))
+        }
     return "$conclusion ($level)"
 }
 
-class LineMonitor(private val config: EpisodeConfig = EpisodeConfig()) {
-
+class LineMonitor(
+    private val config: EpisodeConfig = EpisodeConfig(),
+) {
     fun isOutage(s: LineSample) = s.lossPct >= 100.0
 
-    fun isDegraded(s: LineSample, baselineMs: Double): Boolean =
-        !isOutage(s) && (s.lossPct > config.degradationLossPct ||
-            (s.medianMs != null && s.medianMs > baselineMs * config.degradationLatencyFactor))
+    fun isDegraded(
+        s: LineSample,
+        baselineMs: Double,
+    ): Boolean =
+        !isOutage(s) && (
+            s.lossPct > config.degradationLossPct ||
+                (s.medianMs != null && s.medianMs > baselineMs * config.degradationLatencyFactor)
+        )
 
     /** Médiane des latences des 24 h précédant [atMs]. */
-    fun baselineAt(samples: List<LineSample>, atMs: Long): Double {
-        val window = samples.filter { it.timestampMs < atMs && atMs - it.timestampMs <= config.baselineWindowMs }
-            .mapNotNull { it.medianMs }
+    fun baselineAt(
+        samples: List<LineSample>,
+        atMs: Long,
+    ): Double {
+        val window =
+            samples
+                .filter { it.timestampMs < atMs && atMs - it.timestampMs <= config.baselineWindowMs }
+                .mapNotNull { it.medianMs }
         return if (window.size < config.minBaselineSamples) config.fallbackBaselineMs else median(window)!!
     }
 
     /** Détecte les épisodes de coupure et de dégradation (F-MON-03). */
     @Suppress("NestedBlockDepth")
-    fun detectEpisodes(samples: List<LineSample>, intervalMs: Long): List<LineEpisode> {
+    fun detectEpisodes(
+        samples: List<LineSample>,
+        intervalMs: Long,
+    ): List<LineEpisode> {
         val sorted = samples.sortedBy { it.timestampMs }
         val episodes = mutableListOf<LineEpisode>()
         var open: LineEpisode? = null
@@ -142,22 +164,28 @@ class LineMonitor(private val config: EpisodeConfig = EpisodeConfig()) {
                 episodes += open.copy(endMs = prev.timestampMs + intervalMs)
                 open = null
             }
-            val kind = when {
-                isOutage(s) -> EpisodeKind.OUTAGE
-                isDegraded(s, baselineAt(sorted, s.timestampMs)) -> EpisodeKind.DEGRADATION
-                else -> null
-            }
+            val kind =
+                when {
+                    isOutage(s) -> EpisodeKind.OUTAGE
+                    isDegraded(s, baselineAt(sorted, s.timestampMs)) -> EpisodeKind.DEGRADATION
+                    else -> null
+                }
             val current = open
             if (current != null && current.kind != kind) {
                 episodes += current.copy(endMs = s.timestampMs)
                 open = null
             }
             if (kind != null && open == null) {
-                val cause = if (kind == EpisodeKind.OUTAGE) when (s.controlReachable) {
-                    true -> OutageCause.TARGET_DOWN
-                    false -> OutageCause.LINE_DOWN
-                    null -> OutageCause.UNKNOWN
-                } else OutageCause.UNKNOWN
+                val cause =
+                    if (kind == EpisodeKind.OUTAGE) {
+                        when (s.controlReachable) {
+                            true -> OutageCause.TARGET_DOWN
+                            false -> OutageCause.LINE_DOWN
+                            null -> OutageCause.UNKNOWN
+                        }
+                    } else {
+                        OutageCause.UNKNOWN
+                    }
                 open = LineEpisode(kind, s.timestampMs, null, cause)
             }
             previous = s
@@ -167,12 +195,19 @@ class LineMonitor(private val config: EpisodeConfig = EpisodeConfig()) {
     }
 
     /** Rapport de stabilité sur une période (F-MON-04). */
-    fun report(samples: List<LineSample>, intervalMs: Long, fromMs: Long, toMs: Long): StabilityReport {
+    fun report(
+        samples: List<LineSample>,
+        intervalMs: Long,
+        fromMs: Long,
+        toMs: Long,
+    ): StabilityReport {
         val inPeriod = samples.filter { it.timestampMs in fromMs..toMs }.sortedBy { it.timestampMs }
         val episodes = detectEpisodes(inPeriod, intervalMs)
         val measuredMs = measuredTime(inPeriod, intervalMs, toMs)
-        val outageMs = episodes.filter { it.kind == EpisodeKind.OUTAGE && it.cause != OutageCause.TARGET_DOWN }
-            .sumOf { it.durationMs(toMs) }
+        val outageMs =
+            episodes
+                .filter { it.kind == EpisodeKind.OUTAGE && it.cause != OutageCause.TARGET_DOWN }
+                .sumOf { it.durationMs(toMs) }
         val latencies = inPeriod.mapNotNull { it.medianMs }
         return StabilityReport(
             fromMs = fromMs,
@@ -186,7 +221,11 @@ class LineMonitor(private val config: EpisodeConfig = EpisodeConfig()) {
         )
     }
 
-    private fun measuredTime(samples: List<LineSample>, intervalMs: Long, toMs: Long): Long {
+    private fun measuredTime(
+        samples: List<LineSample>,
+        intervalMs: Long,
+        toMs: Long,
+    ): Long {
         if (samples.isEmpty()) return 0
         val maxGap = (intervalMs * config.gapFactor).toLong()
         var total = 0L
@@ -218,14 +257,21 @@ data class StabilityReport(
 object DataBudget {
     const val MONTHLY_CAP_BYTES = 50L * 1024 * 1024
 
-    fun monthlyBytes(intervalMinutes: Int, probesPerTest: Int, bytesPerProbe: Int = 600): Long {
+    fun monthlyBytes(
+        intervalMinutes: Int,
+        probesPerTest: Int,
+        bytesPerProbe: Int = 600,
+    ): Long {
         require(intervalMinutes >= 1 && probesPerTest >= 1)
         val testsPerMonth = 30L * 24 * 60 / intervalMinutes
         return testsPerMonth * probesPerTest * bytesPerProbe
     }
 
-    fun fitsCap(intervalMinutes: Int, probesPerTest: Int, bytesPerProbe: Int = 600) =
-        monthlyBytes(intervalMinutes, probesPerTest, bytesPerProbe) <= MONTHLY_CAP_BYTES
+    fun fitsCap(
+        intervalMinutes: Int,
+        probesPerTest: Int,
+        bytesPerProbe: Int = 600,
+    ) = monthlyBytes(intervalMinutes, probesPerTest, bytesPerProbe) <= MONTHLY_CAP_BYTES
 }
 
 fun median(values: List<Double>): Double? {
@@ -235,7 +281,10 @@ fun median(values: List<Double>): Double? {
 }
 
 /** Percentile par la méthode du rang le plus proche. */
-fun percentile(values: List<Double>, p: Double): Double? {
+fun percentile(
+    values: List<Double>,
+    p: Double,
+): Double? {
     if (values.isEmpty()) return null
     val s = values.sorted()
     val rank = ceil(p / 100.0 * s.size).toInt().coerceIn(1, s.size)

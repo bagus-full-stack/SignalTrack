@@ -12,5 +12,6 @@ class RandomIds : IdGenerator {
 /** État du réseau fourni par la plateforme (ConnectivityManager / NWPathMonitor). */
 interface NetworkStatus {
     fun type(): dev.assami.signaltrack.core.line.NetworkType
+
     fun isOnline(): Boolean
 }

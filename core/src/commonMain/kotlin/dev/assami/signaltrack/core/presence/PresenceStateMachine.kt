@@ -13,13 +13,23 @@ sealed class PresenceEvent {
     abstract val timestampMs: Long
 
     /** Le RSSI lissé est resté sous le seuil pendant [PresenceConfig.weakDelayMs] (F-ALR-01). */
-    data class ThresholdCrossed(override val timestampMs: Long, val rssi: Double, val thresholdDbm: Int) : PresenceEvent()
+    data class ThresholdCrossed(
+        override val timestampMs: Long,
+        val rssi: Double,
+        val thresholdDbm: Int,
+    ) : PresenceEvent()
 
     /** Aucune détection pendant le délai de perte (F-ALR-02). */
-    data class Lost(override val timestampMs: Long, val lastSeenMs: Long) : PresenceEvent()
+    data class Lost(
+        override val timestampMs: Long,
+        val lastSeenMs: Long,
+    ) : PresenceEvent()
 
     /** Première détection après une perte. */
-    data class Recovered(override val timestampMs: Long, val lostForMs: Long) : PresenceEvent()
+    data class Recovered(
+        override val timestampMs: Long,
+        val lostForMs: Long,
+    ) : PresenceEvent()
 }
 
 data class PresenceConfig(
@@ -51,7 +61,9 @@ data class PresenceSnapshot(
     val lastLossAlertMs: Long?,
 )
 
-class PresenceStateMachine(config: PresenceConfig = PresenceConfig()) {
+class PresenceStateMachine(
+    config: PresenceConfig = PresenceConfig(),
+) {
     var config: PresenceConfig = config
         private set
 
@@ -72,7 +84,10 @@ class PresenceStateMachine(config: PresenceConfig = PresenceConfig()) {
     }
 
     /** Nouvelle mesure lissée reçue à [timestampMs]. */
-    fun onSample(smoothedRssi: Double, timestampMs: Long): List<PresenceEvent> {
+    fun onSample(
+        smoothedRssi: Double,
+        timestampMs: Long,
+    ): List<PresenceEvent> {
         val events = mutableListOf<PresenceEvent>()
         lastSeenMs = timestampMs
         when (state) {
@@ -84,8 +99,14 @@ class PresenceStateMachine(config: PresenceConfig = PresenceConfig()) {
                 belowSinceMs = null
                 aboveSinceMs = null
             }
-            PresenceState.UNKNOWN, PresenceState.ABSENT -> state = PresenceState.PRESENT
-            else -> Unit
+
+            PresenceState.UNKNOWN, PresenceState.ABSENT -> {
+                state = PresenceState.PRESENT
+            }
+
+            else -> {
+                Unit
+            }
         }
         val threshold = config.thresholdDbm ?: return events
         when {
@@ -101,6 +122,7 @@ class PresenceStateMachine(config: PresenceConfig = PresenceConfig()) {
                     }
                 }
             }
+
             smoothedRssi >= threshold + config.hysteresisDb -> {
                 belowSinceMs = null
                 if (state == PresenceState.WEAK) {
@@ -111,7 +133,10 @@ class PresenceStateMachine(config: PresenceConfig = PresenceConfig()) {
                     }
                 }
             }
-            else -> aboveSinceMs = null
+
+            else -> {
+                aboveSinceMs = null
+            }
         }
         return events
     }

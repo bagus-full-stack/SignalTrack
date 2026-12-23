@@ -22,13 +22,20 @@ data class SessionStats(
          * Calcule les statistiques ; deux mesures séparées de plus de [gapMs] marquent
          * une absence, qui n'est pas comptée dans la durée de présence.
          */
-        fun of(measurements: List<Measurement>, gapMs: Long = 10_000): SessionStats? {
+        fun of(
+            measurements: List<Measurement>,
+            gapMs: Long = 10_000,
+        ): SessionStats? {
             if (measurements.isEmpty()) return null
             val sorted = measurements.sortedBy { it.timestampMs }
             val values = sorted.map { it.rssiRaw }
             val mean = values.average()
-            val variance = if (values.size < 2) 0.0
-            else values.sumOf { (it - mean) * (it - mean) } / (values.size - 1)
+            val variance =
+                if (values.size < 2) {
+                    0.0
+                } else {
+                    values.sumOf { (it - mean) * (it - mean) } / (values.size - 1)
+                }
             var presence = 0L
             for (i in 1 until sorted.size) {
                 val delta = sorted[i].timestampMs - sorted[i - 1].timestampMs
@@ -49,16 +56,20 @@ data class SessionStats(
 }
 
 /** Comparaison de deux sessions (F-JRN-03). */
-data class SessionComparison(val a: SessionStats, val b: SessionStats) {
+data class SessionComparison(
+    val a: SessionStats,
+    val b: SessionStats,
+) {
     /** Écart de RSSI moyen, en dB : positif si la session B a un meilleur signal. */
     val meanDeltaDb: Double get() = b.mean - a.mean
     val stabilityDeltaDb: Double get() = a.stdDev - b.stdDev
 
-    fun verdict(): String = when {
-        meanDeltaDb >= 3 -> t(CoreStrings.signalIsDbBetterIn(fmt(meanDeltaDb)))
-        meanDeltaDb <= -3 -> t(CoreStrings.signalIsDbWorseIn(fmt(-meanDeltaDb)))
-        else -> t(CoreStrings.noSignificantSignalDifferenceDb(fmt(meanDeltaDb)))
-    }
+    fun verdict(): String =
+        when {
+            meanDeltaDb >= 3 -> t(CoreStrings.signalIsDbBetterIn(fmt(meanDeltaDb)))
+            meanDeltaDb <= -3 -> t(CoreStrings.signalIsDbWorseIn(fmt(-meanDeltaDb)))
+            else -> t(CoreStrings.noSignificantSignalDifferenceDb(fmt(meanDeltaDb)))
+        }
 
     private fun fmt(v: Double): String = ((v * 10).toLong() / 10.0).toString()
 }
@@ -75,7 +86,8 @@ data class MinuteAggregate(
 
 object MinuteAggregator {
     fun aggregate(measurements: List<Measurement>): List<MinuteAggregate> =
-        measurements.groupBy { it.deviceId to (it.timestampMs / 60_000) * 60_000 }
+        measurements
+            .groupBy { it.deviceId to (it.timestampMs / 60_000) * 60_000 }
             .map { (key, list) ->
                 MinuteAggregate(
                     deviceId = key.first,
@@ -85,15 +97,19 @@ object MinuteAggregator {
                     rssiMax = list.maxOf { it.rssiRaw },
                     samples = list.size,
                 )
-            }
-            .sortedWith(compareBy({ it.deviceId }, { it.minuteStartMs }))
+            }.sortedWith(compareBy({ it.deviceId }, { it.minuteStartMs }))
 }
 
 /** Échantillonnage de l'historique : au plus une mesure par seconde et par appareil (section 10). */
-class SamplingGate(private val minIntervalMs: Long = 1_000) {
+class SamplingGate(
+    private val minIntervalMs: Long = 1_000,
+) {
     private val last = HashMap<String, Long>()
 
-    fun accept(deviceId: String, timestampMs: Long): Boolean {
+    fun accept(
+        deviceId: String,
+        timestampMs: Long,
+    ): Boolean {
         val previous = last[deviceId]
         if (previous != null && timestampMs - previous < minIntervalMs) return false
         last[deviceId] = timestampMs

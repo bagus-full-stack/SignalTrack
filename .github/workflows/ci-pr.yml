@@ -26,6 +26,8 @@ jobs:
         run: ./gradlew :core:jvmTest :shared:testDebugUnitTest
       - name: Detekt
         run: ./gradlew detekt
+      - name: ktlint
+        run: ./gradlew ktlintCheck
       - name: Couverture (seuil 80 %)
         run: ./gradlew koverVerify koverXmlReport
       - uses: actions/upload-artifact@v5

@@ -3,6 +3,8 @@ package dev.assami.signaltrack.shared.platform.ios
 import dev.assami.signaltrack.shared.AppGraph
 import dev.assami.signaltrack.shared.BackgroundScheduler
 import dev.assami.signaltrack.shared.PlatformServices
+import dev.assami.signaltrack.shared.auth.AuthState
+import dev.assami.signaltrack.shared.auth.SocialProvider
 import dev.assami.signaltrack.shared.platform.DeviceInfo
 import dev.assami.signaltrack.shared.platform.FileSharer
 import dev.assami.signaltrack.shared.platform.NetworkStatus
@@ -20,19 +22,17 @@ import dev.assami.signaltrack.shared.remote.supabase.SupabaseRemoteSync
 import dev.assami.signaltrack.shared.remote.supabase.SupabaseServerApi
 import dev.assami.signaltrack.shared.remote.supabase.createBackendClient
 import dev.assami.signaltrack.shared.store.sql.SqlDelightLocalStore
-import dev.assami.signaltrack.shared.auth.AuthState
-import dev.assami.signaltrack.shared.auth.SocialProvider
 import io.github.jan.supabase.auth.handleDeeplinks
 import io.ktor.client.HttpClient
-import platform.Foundation.NSURL
 import io.ktor.client.engine.darwin.Darwin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.SupervisorJob
+import platform.Foundation.NSURL
 
 /**
  * Point d'entrée appelé depuis Swift : les services propres à iOS (Keychain, Wi-Fi, notifications,
@@ -63,33 +63,36 @@ object IosBootstrap {
         val client = if (configured) createBackendClient(BackendConfig(backendUrl, anonKey, googleServerClientId = null)) else null
         val api = client?.let { SupabaseServerApi(it, "$backendUrl/functions/v1") }
         val http = HttpClient(Darwin)
-        graph = AppGraph(
-            PlatformServices(
-                clock = clock,
-                ble = KableBleScanner(clock, scope),
-                wifi = wifi,
-                prober = KtorProber(KtorProber.client(http), network),
-                notifier = notifier,
-                info = info,
-                secure = secure,
-                ids = RandomIds(),
-                sharer = sharer,
-                pdf = pdf,
-                widgets = widgets,
-                scheduler = scheduler,
-                store = SqlDelightLocalStore(IosDatabaseFactory.driver(databaseHexKey)),
-                auth = if (client != null && api != null) SupabaseAuthService(client, api, scope) else null,
-                api = api,
-                remote = client?.let { SupabaseRemoteSync(it) },
-                pingUrlHost = if (configured) backendUrl.removePrefix("https://").substringBefore('/') else null,
-            ),
-        )
+        graph =
+            AppGraph(
+                PlatformServices(
+                    clock = clock,
+                    ble = KableBleScanner(clock, scope),
+                    wifi = wifi,
+                    prober = KtorProber(KtorProber.client(http), network),
+                    notifier = notifier,
+                    info = info,
+                    secure = secure,
+                    ids = RandomIds(),
+                    sharer = sharer,
+                    pdf = pdf,
+                    widgets = widgets,
+                    scheduler = scheduler,
+                    store = SqlDelightLocalStore(IosDatabaseFactory.driver(databaseHexKey)),
+                    auth = if (client != null && api != null) SupabaseAuthService(client, api, scope) else null,
+                    api = api,
+                    remote = client?.let { SupabaseRemoteSync(it) },
+                    pingUrlHost = if (configured) backendUrl.removePrefix("https://").substringBefore('/') else null,
+                ),
+            )
         graph.start(scope)
         // Jeton APNs reçu avant la connexion : enregistré dès qu'un compte est connecté.
         graph.auth?.let { auth ->
             scope.launch {
-                auth.state.combine(graph.status.map { it.sentinelConsent }) { st, consent -> st is AuthState.SignedIn && consent }
-                    .distinctUntilChanged().collect { if (it) pushToken?.let { t -> registerPushToken(t) } }
+                auth.state
+                    .combine(graph.status.map { it.sentinelConsent }) { st, consent -> st is AuthState.SignedIn && consent }
+                    .distinctUntilChanged()
+                    .collect { if (it) pushToken?.let { t -> registerPushToken(t) } }
             }
         }
         return graph
@@ -104,7 +107,12 @@ object IosBootstrap {
     }
 
     /** Connexion native Apple (AuthenticationServices) : jeton, nonce brut et code d'autorisation. */
-    fun signInWithApple(idToken: String, rawNonce: String, authorizationCode: String?, completion: (String?) -> Unit) {
+    fun signInWithApple(
+        idToken: String,
+        rawNonce: String,
+        authorizationCode: String?,
+        completion: (String?) -> Unit,
+    ) {
         val auth = graph.auth ?: return completion("Aucun serveur configuré")
         scope.launch {
             val error = runCatching { auth.signInWithIdToken(SocialProvider.APPLE, idToken, rawNonce, authorizationCode) }.exceptionOrNull()
@@ -122,13 +130,23 @@ object IosBootstrap {
     fun currentAccessToken(): String? = graph.auth?.accessToken()
 
     /** Réception APNs (AppDelegate / Notification Service Extension). */
-    fun onPush(data: Map<String, String>, title: String?, body: String?, showLocally: Boolean, completion: (Boolean) -> Unit) {
+    fun onPush(
+        data: Map<String, String>,
+        title: String?,
+        body: String?,
+        showLocally: Boolean,
+        completion: (Boolean) -> Unit,
+    ) {
         val handler = graph.push ?: return completion(false)
         scope.launchAndComplete(completion) { handler.onMessage(data, title, body, showLocally) }
     }
 
     /** Bouton d'une notification (F-TRK-02, F-SEN-10) : [key] est l'empreinte ou l'identifiant de notification. */
-    fun onNotificationAction(action: String, key: String, completion: (Boolean) -> Unit) {
+    fun onNotificationAction(
+        action: String,
+        key: String,
+        completion: (Boolean) -> Unit,
+    ) {
         scope.launchAndComplete(completion) {
             when (action) {
                 "KNOWN" -> graph.unknown.markKnown(key)
@@ -162,6 +180,9 @@ private fun CoroutineScope.launchSafe(block: suspend () -> Unit) {
     launch { runCatching { block() } }
 }
 
-private fun CoroutineScope.launchAndComplete(completion: (Boolean) -> Unit, block: suspend () -> Boolean) {
+private fun CoroutineScope.launchAndComplete(
+    completion: (Boolean) -> Unit,
+    block: suspend () -> Boolean,
+) {
     launch { completion(runCatching { block() }.getOrDefault(false)) }
 }

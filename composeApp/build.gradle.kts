@@ -10,9 +10,18 @@ plugins {
 }
 
 // Valeurs injectées par la CI (secrets) ; valeurs publiques de développement sinon.
-val localProps = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
-fun prop(name: String): String = System.getenv(name.uppercase().replace('.', '_'))
-    ?: localProps.getProperty(name) ?: (project.findProperty(name) as String?) ?: ""
+val localProps =
+    Properties().apply {
+        rootProject
+            .file("local.properties")
+            .takeIf { it.exists() }
+            ?.inputStream()
+            ?.use { load(it) }
+    }
+
+fun prop(name: String): String =
+    System.getenv(name.uppercase().replace('.', '_'))
+        ?: localProps.getProperty(name) ?: (project.findProperty(name) as String?) ?: ""
 
 kotlin {
     androidTarget { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
@@ -60,12 +69,21 @@ kotlin {
 
 android {
     namespace = "dev.assami.signaltrack"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdk =
+        libs.versions.android.compileSdk
+            .get()
+            .toInt()
 
     defaultConfig {
         applicationId = "dev.assami.signaltrack"
-        minSdk = libs.versions.android.minSdk.get().toInt()
-        targetSdk = libs.versions.android.targetSdk.get().toInt()
+        minSdk =
+            libs.versions.android.minSdk
+                .get()
+                .toInt()
+        targetSdk =
+            libs.versions.android.targetSdk
+                .get()
+                .toInt()
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("VERSION_NAME") ?: "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -97,7 +115,10 @@ android {
         }
         debug { applicationIdSuffix = ".debug" }
     }
-    buildFeatures { buildConfig = true; compose = true }
+    buildFeatures {
+        buildConfig = true
+        compose = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -112,4 +133,11 @@ android {
 }
 
 // google-services.json n'est pas versionné : le plugin n'est appliqué que s'il est présent (CI release).
-if (file("google-services.json").exists()) apply(plugin = libs.plugins.googleServices.get().pluginId)
+if (file("google-services.json").exists()) {
+    apply(
+        plugin =
+            libs.plugins.googleServices
+                .get()
+                .pluginId,
+    )
+}

@@ -1,6 +1,8 @@
 build:
   maxIssues: 0
 complexity:
+  LargeClass:
+    excludes: ["**/Strings.kt"]
   LongMethod:
     threshold: 120
     excludes: ["**/ui/**"]          # écrans Compose : fonctions longues mais linéaires

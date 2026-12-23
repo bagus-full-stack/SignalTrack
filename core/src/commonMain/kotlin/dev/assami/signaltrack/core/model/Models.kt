@@ -1,6 +1,6 @@
 package dev.assami.signaltrack.core.model
 
-/**
+/*
  * Types de base partagés par toute l'application.
  * Les horodatages sont en millisecondes depuis l'epoch Unix, en UTC.
  */
@@ -49,8 +49,13 @@ data class Measurement(
 )
 
 /** Niveau de proximité affiché à la place d'une distance en mètres. */
-enum class ProximityLevel(val order: Int) {
-    VERY_CLOSE(0), CLOSE(1), FAR(2), OUT_OF_RANGE(3);
+enum class ProximityLevel(
+    val order: Int,
+) {
+    VERY_CLOSE(0),
+    CLOSE(1),
+    FAR(2),
+    OUT_OF_RANGE(3),
 }
 
 /** Bande Wi-Fi. */
@@ -71,20 +76,22 @@ data class WifiNetwork(
     val channel: Int? get() = frequencyMhz?.let { channelOf(it) }
 
     companion object {
-        fun bandOf(freq: Int): WifiBand = when (freq) {
-            in 2400..2500 -> WifiBand.GHZ_2_4
-            in 5150..5895 -> WifiBand.GHZ_5
-            in 5925..7125 -> WifiBand.GHZ_6
-            else -> WifiBand.UNKNOWN
-        }
+        fun bandOf(freq: Int): WifiBand =
+            when (freq) {
+                in 2400..2500 -> WifiBand.GHZ_2_4
+                in 5150..5895 -> WifiBand.GHZ_5
+                in 5925..7125 -> WifiBand.GHZ_6
+                else -> WifiBand.UNKNOWN
+            }
 
-        fun channelOf(freq: Int): Int? = when {
-            freq == 2484 -> 14
-            freq in 2412..2472 -> (freq - 2407) / 5
-            freq in 5150..5895 -> (freq - 5000) / 5
-            freq in 5955..7115 -> (freq - 5950) / 5
-            else -> null
-        }
+        fun channelOf(freq: Int): Int? =
+            when {
+                freq == 2484 -> 14
+                freq in 2412..2472 -> (freq - 2407) / 5
+                freq in 5150..5895 -> (freq - 5000) / 5
+                freq in 5955..7115 -> (freq - 5950) / 5
+                else -> null
+            }
     }
 }
 
@@ -98,18 +105,20 @@ data class PlatformCapabilities(
     val homeWidgets: Boolean = true,
 ) {
     companion object {
-        val ANDROID = PlatformCapabilities(
-            platform = Platform.ANDROID,
-            wifiConnectedRssi = true,
-            wifiScan = true,
-            continuousBackgroundBle = true,
-        )
-        val IOS = PlatformCapabilities(
-            platform = Platform.IOS,
-            wifiConnectedRssi = false,
-            wifiScan = false,
-            continuousBackgroundBle = false,
-        )
+        val ANDROID =
+            PlatformCapabilities(
+                platform = Platform.ANDROID,
+                wifiConnectedRssi = true,
+                wifiScan = true,
+                continuousBackgroundBle = true,
+            )
+        val IOS =
+            PlatformCapabilities(
+                platform = Platform.IOS,
+                wifiConnectedRssi = false,
+                wifiScan = false,
+                continuousBackgroundBle = false,
+            )
 
         fun of(platform: Platform) = if (platform == Platform.ANDROID) ANDROID else IOS
     }

@@ -1,12 +1,5 @@
 package dev.assami.signaltrack.ui.screens
 
-import dev.assami.signaltrack.ui.i18n.UiStrings
-import dev.assami.signaltrack.ui.components.signalText
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
-import dev.assami.signaltrack.core.signal.downsample
-import dev.assami.signaltrack.shared.engine.Report
-import dev.assami.signaltrack.shared.AppGraph
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,9 +11,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.WifiFind
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,8 +33,11 @@ import dev.assami.signaltrack.core.line.EpisodeKind
 import dev.assami.signaltrack.core.line.LineQuality
 import dev.assami.signaltrack.core.model.WifiBand
 import dev.assami.signaltrack.core.model.WifiNetwork
+import dev.assami.signaltrack.core.signal.downsample
 import dev.assami.signaltrack.core.wifi.AdviceKind
 import dev.assami.signaltrack.core.wifi.ChannelAnalyzer
+import dev.assami.signaltrack.shared.AppGraph
+import dev.assami.signaltrack.shared.engine.Report
 import dev.assami.signaltrack.shared.model.UserSettings
 import dev.assami.signaltrack.ui.LocalGraph
 import dev.assami.signaltrack.ui.LocalNav
@@ -60,7 +58,9 @@ import dev.assami.signaltrack.ui.components.SwitchRow
 import dev.assami.signaltrack.ui.components.clock
 import dev.assami.signaltrack.ui.components.duration
 import dev.assami.signaltrack.ui.components.rel
+import dev.assami.signaltrack.ui.components.signalText
 import dev.assami.signaltrack.ui.i18n.LocalLang
+import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.ui.i18n.tr
 import dev.assami.signaltrack.ui.rememberAction
 import kotlinx.coroutines.delay
@@ -103,27 +103,32 @@ fun WifiScreen() {
                         Banner(tr(UiStrings.iosDoesNotLetApps))
                     }
                     // F-WIF-01 : un champ indisponible est affiché avec sa raison.
-                    val why = when {
-                        platform.isIos -> tr(UiStrings.unavailableIosLimit)
-                        !perms.wifiDetails -> tr(UiStrings.unavailableLocationPermission)
-                        else -> tr(UiStrings.unavailableNotProvidedByAndroid)
-                    }
+                    val why =
+                        when {
+                            platform.isIos -> tr(UiStrings.unavailableIosLimit)
+                            !perms.wifiDetails -> tr(UiStrings.unavailableLocationPermission)
+                            else -> tr(UiStrings.unavailableNotProvidedByAndroid)
+                        }
                     if (rssi == null && !platform.isIos) KeyValue(tr(UiStrings.signal), why)
                     KeyValue(tr(UiStrings.nameSsid), c.ssid ?: why)
                     KeyValue("BSSID", c.bssid ?: why)
                     KeyValue(tr(UiStrings.band), c.band.takeIf { it != WifiBand.UNKNOWN }?.let { bandLabel(it) } ?: why)
                     KeyValue(tr(UiStrings.channel), c.channel?.toString() ?: why)
                     KeyValue(tr(UiStrings.linkSpeed), c.linkSpeedMbps?.let { "$it Mb/s" } ?: why)
-                    if (c.ssid == null && !perms.wifiDetails) TextButton(onClick = { platform.request(PermissionKind.WIFI_DETAILS) }) {
-                        Text(tr(UiStrings.showTheNetworkName))
+                    if (c.ssid == null && !perms.wifiDetails) {
+                        TextButton(onClick = { platform.request(PermissionKind.WIFI_DETAILS) }) {
+                            Text(tr(UiStrings.showTheNetworkName))
+                        }
                     }
                 }
                 if (wifi.history.size >= 2 && caps.wifiConnectedRssi) SignalChart(wifi.history.map { it.second.toDouble() })
             }
         }
 
-        if (caps.wifiConnectedRssi) item {
-            NavRow(Icons.Outlined.Assessment, tr(UiStrings.coverageMap), tr(UiStrings.measureSignalRoomByRoom)) { nav.go(Route.Heatmap) }
+        if (caps.wifiConnectedRssi) {
+            item {
+                NavRow(Icons.Outlined.Assessment, tr(UiStrings.coverageMap), tr(UiStrings.measureSignalRoomByRoom)) { nav.go(Route.Heatmap) }
+            }
         }
 
         // --- Assistant ----------------------------------------------------------------------------
@@ -131,8 +136,10 @@ fun WifiScreen() {
             SectionCard(tr(UiStrings.troubleshootingAssistant)) {
                 Text(tr(UiStrings.aTestOfAboutSeconds(settings.lineProbes)), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (wifi.running) LinearProgressIndicator(Modifier.fillMaxWidth())
-                PrimaryAction(if (wifi.baseline != null) tr(UiStrings.measureAgain) else tr(UiStrings.diagnoseMyConnection),
-                    enabled = !wifi.running) { act { graph.wifi.diagnose() } }
+                PrimaryAction(
+                    if (wifi.baseline != null) tr(UiStrings.measureAgain) else tr(UiStrings.diagnoseMyConnection),
+                    enabled = !wifi.running,
+                ) { act { graph.wifi.diagnose() } }
                 wifi.comparison?.let { c ->
                     Banner(c)
                     TextButton(onClick = { graph.wifi.clearComparison() }) { Text(tr(UiStrings.endComparison)) }
@@ -152,33 +159,42 @@ fun WifiScreen() {
                                 Text(a.title, style = MaterialTheme.typography.titleMedium)
                                 Text(a.detail, style = MaterialTheme.typography.bodyMedium)
                                 Text(a.evidence, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (a.kind != AdviceKind.NONE && wifi.baseline == null) TextButton(onClick = { graph.wifi.startComparison() }) {
-                                    Text(tr(UiStrings.iLlTryThis))
+                                if (a.kind != AdviceKind.NONE && wifi.baseline == null) {
+                                    TextButton(onClick = { graph.wifi.startComparison() }) {
+                                        Text(tr(UiStrings.iLlTryThis))
+                                    }
                                 }
                             }
                         }
                     }
-                    Text(tr(UiStrings.theAppNeverChangesYour),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        tr(UiStrings.theAppNeverChangesYour),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
 
         // --- Canaux (Android) ------------------------------------------------------------------
         val diag = wifi.diagnosis
-        if (caps.wifiScan && diag != null && diag.nearby.isNotEmpty()) item {
-            SectionCard(tr(UiStrings.s24ghzchannelusage)) {
-                val best = ChannelAnalyzer.bestChannel(diag.nearby, WifiBand.GHZ_2_4)?.channel
-                Bars(diag.channels24.map { it.channel.toString() to it.score.toFloat() }, highlight = best?.toString())
-                best?.let { Text(tr(UiStrings.leastCrowdedChannel(it)), fontWeight = FontWeight.Medium) }
+        if (caps.wifiScan && diag != null && diag.nearby.isNotEmpty()) {
+            item {
+                SectionCard(tr(UiStrings.s24ghzchannelusage)) {
+                    val best = ChannelAnalyzer.bestChannel(diag.nearby, WifiBand.GHZ_2_4)?.channel
+                    Bars(diag.channels24.map { it.channel.toString() to it.score.toFloat() }, highlight = best?.toString())
+                    best?.let { Text(tr(UiStrings.leastCrowdedChannel(it)), fontWeight = FontWeight.Medium) }
+                }
             }
         }
         if (diag?.scanThrottled == true) item { Banner(tr(UiStrings.androidLimitsScanFrequencyShowing)) }
-        if (caps.wifiScan && diag != null && diag.channels5.any { it.score > 0 }) item {
-            SectionCard(tr(UiStrings.s5ghzchannelusage)) {
-                val best = ChannelAnalyzer.bestChannel(diag.nearby, WifiBand.GHZ_5)?.channel
-                Bars(diag.channels5.map { it.channel.toString() to it.score.toFloat() }, highlight = best?.toString())
-                best?.let { Text(tr(UiStrings.leastCrowdedChannel(it)), fontWeight = FontWeight.Medium) }
+        if (caps.wifiScan && diag != null && diag.channels5.any { it.score > 0 }) {
+            item {
+                SectionCard(tr(UiStrings.s5ghzchannelusage)) {
+                    val best = ChannelAnalyzer.bestChannel(diag.nearby, WifiBand.GHZ_5)?.channel
+                    Bars(diag.channels5.map { it.channel.toString() to it.score.toFloat() }, highlight = best?.toString())
+                    best?.let { Text(tr(UiStrings.leastCrowdedChannel(it)), fontWeight = FontWeight.Medium) }
+                }
             }
         }
         if (caps.wifiScan && diag != null && diag.nearby.isNotEmpty()) {
@@ -187,9 +203,12 @@ fun WifiScreen() {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(n.ssid ?: tr(UiStrings.hiddenNetwork))
-                        Text("${bandLabel(n.band)} · ${tr(UiStrings.channel2)} ${n.channel ?: "?"}" +
-                            "${n.security?.let { " · $it" } ?: ""}${n.bssid?.let { " · $it" } ?: ""}",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "${bandLabel(n.band)} · ${tr(UiStrings.channel2)} ${n.channel ?: "?"}" +
+                                "${n.security?.let { " · $it" } ?: ""}${n.bssid?.let { " · $it" } ?: ""}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     Text(n.rssi?.let { signalText(it) } ?: "—")
                 }
@@ -205,15 +224,25 @@ fun WifiScreen() {
                     checked = settings.lineMonitoring,
                 ) { on -> act { graph.setLineMonitoring(on, settings.lineIntervalMinutes) } }
                 if (settings.lineMonitoring) {
-                    ChoiceChips(listOf("1" to "1 min", "5" to "5 min", "15" to "15 min", "30" to "30 min", "60" to "1 h"),
-                        settings.lineIntervalMinutes.toString()) {
+                    ChoiceChips(
+                        listOf("1" to "1 min", "5" to "5 min", "15" to "15 min", "30" to "30 min", "60" to "1 h"),
+                        settings.lineIntervalMinutes.toString(),
+                    ) {
                         act { graph.setLineMonitoring(true, it.toInt()) }
                     }
                     val mb = graph.line.monthlyBudgetBytes(settings.lineIntervalMinutes) / 1_000_000.0
-                    Text(tr(UiStrings.estimatedUsageMbPerMonth((mb * 10).toInt() / 10.0)),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (platform.isIos) Text(tr(UiStrings.onIphoneIosDecidesWhen),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        tr(UiStrings.estimatedUsageMbPerMonth((mb * 10).toInt() / 10.0)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (platform.isIos) {
+                        Text(
+                            tr(UiStrings.onIphoneIosDecidesWhen),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 Text(tr(UiStrings.probesPerDiagnosis), style = MaterialTheme.typography.labelLarge)
                 ChoiceChips(listOf("20" to "20", "50" to "50", "100" to "100"), settings.lineProbes.toString()) { v ->
@@ -221,15 +250,27 @@ fun WifiScreen() {
                 }
                 var target by remember(settings.lineTarget) { mutableStateOf(settings.lineTarget ?: "") }
                 val targetValid = target.isBlank() || AppGraph.isSingleHost(target.trim())
-                OutlinedTextField(target, { target = it.take(253) }, label = { Text(tr(UiStrings.targetEmptyYourServer)) },
-                    singleLine = true, isError = !targetValid, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    target,
+                    { target = it.take(253) },
+                    label = { Text(tr(UiStrings.targetEmptyYourServer)) },
+                    singleLine = true,
+                    isError = !targetValid,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 TextButton(enabled = targetValid && target.trim() != (settings.lineTarget ?: ""), onClick = {
                     act { graph.repo.updateSettings { it.copy(lineTarget = target.trim().ifEmpty { null }) } }
                 }) { Text(tr(UiStrings.saveTarget)) }
                 var control by remember(settings.lineControlTarget) { mutableStateOf(settings.lineControlTarget ?: "") }
                 val controlValid = control.isBlank() || AppGraph.isSingleHost(control.trim())
-                OutlinedTextField(control, { control = it.take(253) }, label = { Text(tr(UiStrings.controlTargetEmpty11)) },
-                    singleLine = true, isError = !controlValid, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    control,
+                    { control = it.take(253) },
+                    label = { Text(tr(UiStrings.controlTargetEmpty11)) },
+                    singleLine = true,
+                    isError = !controlValid,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 TextButton(enabled = controlValid && control.trim() != (settings.lineControlTarget ?: ""), onClick = {
                     act { graph.repo.updateSettings { it.copy(lineControlTarget = control.trim().ifEmpty { null }) } }
                 }) { Text(tr(UiStrings.saveControlTarget)) }
@@ -240,22 +281,39 @@ fun WifiScreen() {
                 SwitchRow(tr(UiStrings.alsoTestOnMobileData), checked = settings.lineOnCellular) { v ->
                     act { graph.repo.updateSettings { it.copy(lineOnCellular = v) } }
                 }
-                Text(tr(UiStrings.slowdownLossAboveOrLatency(settings.lineDegradedLossPct, settings.lineLatencyFactor)),
-                    style = MaterialTheme.typography.bodySmall)
+                Text(
+                    tr(UiStrings.slowdownLossAboveOrLatency(settings.lineDegradedLossPct, settings.lineLatencyFactor)),
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 ChoiceChips(listOf("2", "5", "10", "20").map { it to "$it %" }, settings.lineDegradedLossPct.toString()) { v ->
                     act { graph.repo.updateSettings { it.copy(lineDegradedLossPct = v.toInt()) } }
                 }
                 ChoiceChips(listOf("2", "3", "5").map { it to "$it×" }, settings.lineLatencyFactor.toString()) { v ->
                     act { graph.repo.updateSettings { it.copy(lineLatencyFactor = v.toInt()) } }
                 }
-                if (line.capped) Banner(tr(UiStrings.s50mbmonthlycapreached),
-                    dev.assami.signaltrack.ui.components.BannerTone.WARNING)
-                line.openOutageSinceMs?.let { Banner(tr(UiStrings.outageOngoingFor) + duration(lang, now - it),
-                    dev.assami.signaltrack.ui.components.BannerTone.WARNING) }
+                if (line.capped) {
+                    Banner(
+                        tr(UiStrings.s50mbmonthlycapreached),
+                        dev.assami.signaltrack.ui.components.BannerTone.WARNING,
+                    )
+                }
+                line.openOutageSinceMs?.let {
+                    Banner(
+                        tr(UiStrings.outageOngoingFor) + duration(lang, now - it),
+                        dev.assami.signaltrack.ui.components.BannerTone.WARNING,
+                    )
+                }
                 line.lastProbe?.let { p ->
-                    KeyValue(tr(UiStrings.lastTest), rel(p.probedMs, now) + " · " + when (line.lastQuality) {
-                        LineQuality.GOOD -> tr(UiStrings.good); LineQuality.FAIR -> tr(UiStrings.fair); LineQuality.POOR -> tr(UiStrings.poor); null -> "—"
-                    })
+                    KeyValue(
+                        tr(UiStrings.lastTest),
+                        rel(p.probedMs, now) + " · " +
+                            when (line.lastQuality) {
+                                LineQuality.GOOD -> tr(UiStrings.good)
+                                LineQuality.FAIR -> tr(UiStrings.fair)
+                                LineQuality.POOR -> tr(UiStrings.poor)
+                                null -> "—"
+                            },
+                    )
                 }
                 if (line.running) LinearProgressIndicator(Modifier.fillMaxWidth())
                 SecondaryAction(tr(UiStrings.testNow), enabled = !line.running) { act { graph.line.runOnce(manual = true) } }
@@ -264,23 +322,31 @@ fun WifiScreen() {
                 }
             }
         }
-        if (connected == null && !caps.wifiScan && !platform.isIos) item {
-            dev.assami.signaltrack.ui.components.EmptyState(Icons.Outlined.WifiFind, tr(UiStrings.wiFiUnavailable), "")
+        if (connected == null && !caps.wifiScan && !platform.isIos) {
+            item {
+                dev.assami.signaltrack.ui.components
+                    .EmptyState(Icons.Outlined.WifiFind, tr(UiStrings.wiFiUnavailable), "")
+            }
         }
     }
 }
 
 @Composable
-private fun signalWord(rssi: Int) = when {
-    rssi >= -55 -> tr(UiStrings.excellent)
-    rssi >= -67 -> tr(UiStrings.good2)
-    rssi >= -75 -> tr(UiStrings.fair2)
-    else -> tr(UiStrings.weak)
-}
+private fun signalWord(rssi: Int) =
+    when {
+        rssi >= -55 -> tr(UiStrings.excellent)
+        rssi >= -67 -> tr(UiStrings.good2)
+        rssi >= -75 -> tr(UiStrings.fair2)
+        else -> tr(UiStrings.weak)
+    }
 
-private fun bandLabel(b: WifiBand) = when (b) {
-    WifiBand.GHZ_2_4 -> "2,4 GHz"; WifiBand.GHZ_5 -> "5 GHz"; WifiBand.GHZ_6 -> "6 GHz"; WifiBand.UNKNOWN -> "?"
-}
+private fun bandLabel(b: WifiBand) =
+    when (b) {
+        WifiBand.GHZ_2_4 -> "2,4 GHz"
+        WifiBand.GHZ_5 -> "5 GHz"
+        WifiBand.GHZ_6 -> "6 GHz"
+        WifiBand.UNKNOWN -> "?"
+    }
 
 /** Rapport de stabilité sur 24 h / 7 jours / 30 jours (F-LIN-05). */
 @Composable
@@ -307,9 +373,14 @@ fun LineReportScreen() {
         item { ChoiceChips(listOf("1" to "24 h", "7" to tr(UiStrings.s7days), "30" to tr(UiStrings.s30days)), days.toString()) { days = it.toInt() } }
         val r = report
         val availability = r?.availabilityPct
-        if (r == null || availability == null) item {
-            dev.assami.signaltrack.ui.components.EmptyState(Icons.Outlined.Assessment, tr(UiStrings.noReadingsYet),
-                tr(UiStrings.turnOnMonitoringOrRun))
+        if (r == null || availability == null) {
+            item {
+                dev.assami.signaltrack.ui.components.EmptyState(
+                    Icons.Outlined.Assessment,
+                    tr(UiStrings.noReadingsYet),
+                    tr(UiStrings.turnOnMonitoringOrRun),
+                )
+            }
         } else {
             item {
                 SectionCard {
@@ -340,16 +411,22 @@ fun LineReportScreen() {
                 Row(Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f)) {
                         Text(if (e.kind == EpisodeKind.OUTAGE) tr(UiStrings.outage) else tr(UiStrings.slowdown), fontWeight = FontWeight.Medium)
-                        Text("${rel(e.startMs, now)} · ${clock(e.startMs, off)}" + (e.endMs?.let { " → ${clock(it, off)}" } ?: tr(UiStrings.ongoing)),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "${rel(e.startMs, now)} · ${clock(e.startMs, off)}" + (e.endMs?.let { " → ${clock(it, off)}" } ?: tr(UiStrings.ongoing)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         conclusions[e.startMs]?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     }
                     Text(duration(lang, e.durationMs(now)))
                 }
             }
             item {
-                Text(tr(UiStrings.periodsWithoutReadingsPhoneOff),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    tr(UiStrings.periodsWithoutReadingsPhoneOff),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -358,9 +435,23 @@ fun LineReportScreen() {
         AlertDialog(
             onDismissRequest = { preview = null },
             title = { Text(p.title) },
-            text = { Column { Text(tr(UiStrings.shareWarning), style = MaterialTheme.typography.bodySmall); p.lines.forEach { Text(it,
-                style = MaterialTheme.typography.bodySmall) } } },
-            confirmButton = { TextButton(onClick = { preview = null; act { graph.export.shareReport(p) } }) { Text(tr(UiStrings.share)) } },
+            text = {
+                Column {
+                    Text(tr(UiStrings.shareWarning), style = MaterialTheme.typography.bodySmall)
+                    p.lines.forEach {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    preview = null
+                    act { graph.export.shareReport(p) }
+                }) { Text(tr(UiStrings.share)) }
+            },
             dismissButton = { TextButton(onClick = { preview = null }) { Text(tr(UiStrings.cancel)) } },
         )
     }

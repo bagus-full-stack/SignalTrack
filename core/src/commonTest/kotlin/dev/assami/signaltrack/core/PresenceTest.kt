@@ -17,8 +17,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PresenceTest {
-    private fun machine(threshold: Int? = -75, loss: Long = 30_000) =
-        PresenceStateMachine(PresenceConfig(thresholdDbm = threshold, lossDelayMs = loss))
+    private fun machine(
+        threshold: Int? = -75,
+        loss: Long = 30_000,
+    ) = PresenceStateMachine(PresenceConfig(thresholdDbm = threshold, lossDelayMs = loss))
 
     @Test
     fun thresholdAlertFiresOnceAfterWeakDelay() {
@@ -37,7 +39,8 @@ class PresenceTest {
     @Test
     fun hysteresisIsRequiredToLeaveWeakState() {
         val m = machine()
-        m.onSample(-80.0, 0); m.onSample(-80.0, 6_000)
+        m.onSample(-80.0, 0)
+        m.onSample(-80.0, 6_000)
         assertEquals(PresenceState.WEAK, m.state)
         m.onSample(-74.0, 7_000) // au-dessus du seuil mais dans l'hystérésis
         m.onSample(-74.0, 20_000)
@@ -66,7 +69,8 @@ class PresenceTest {
     @Test
     fun snapshotRestoresState() {
         val m = machine()
-        m.onSample(-60.0, 0); m.onTick(40_000)
+        m.onSample(-60.0, 0)
+        m.onTick(40_000)
         val copy = machine()
         copy.restore(m.snapshot())
         assertEquals(PresenceState.LOST, copy.state)
@@ -82,12 +86,13 @@ class PresenceTest {
 
     @Test
     fun rulesBuildTheConfiguration() {
-        val rules = listOf(
-            AlertRule.Threshold("1", "d", -80),
-            AlertRule.Threshold("2", "d", -70),
-            AlertRule.Loss("3", "d", 45),
-            AlertRule.Loss("4", "d", 20, enabled = false),
-        )
+        val rules =
+            listOf(
+                AlertRule.Threshold("1", "d", -80),
+                AlertRule.Threshold("2", "d", -70),
+                AlertRule.Loss("3", "d", 45),
+                AlertRule.Loss("4", "d", 20, enabled = false),
+            )
         val config = presenceConfigFor(rules)
         assertEquals(-70, config.thresholdDbm)
         assertEquals(45_000, config.lossDelayMs)

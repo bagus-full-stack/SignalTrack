@@ -1,12 +1,10 @@
 package dev.assami.signaltrack.shared.engine
 
-import dev.assami.signaltrack.shared.SharedStrings
-import dev.assami.signaltrack.shared.model.qualityThresholds
-import dev.assami.signaltrack.core.line.conclude
-import kotlinx.coroutines.delay
-import dev.assami.signaltrack.core.line.EpisodeConfig
 import dev.assami.signaltrack.core.L10n.t
+import dev.assami.signaltrack.core.alerts.AlertNotification
+import dev.assami.signaltrack.core.alerts.NotificationKind
 import dev.assami.signaltrack.core.line.DataBudget
+import dev.assami.signaltrack.core.line.EpisodeConfig
 import dev.assami.signaltrack.core.line.EpisodeKind
 import dev.assami.signaltrack.core.line.LineEpisode
 import dev.assami.signaltrack.core.line.LineMonitor
@@ -16,11 +14,12 @@ import dev.assami.signaltrack.core.line.NetworkType
 import dev.assami.signaltrack.core.line.ProbeResult
 import dev.assami.signaltrack.core.line.QualityThresholds
 import dev.assami.signaltrack.core.line.StabilityReport
-import dev.assami.signaltrack.core.alerts.AlertNotification
-import dev.assami.signaltrack.core.alerts.NotificationKind
+import dev.assami.signaltrack.core.line.conclude
+import dev.assami.signaltrack.shared.SharedStrings
 import dev.assami.signaltrack.shared.model.JournalType
 import dev.assami.signaltrack.shared.model.LineEpisodeRecord
 import dev.assami.signaltrack.shared.model.LineProbeRecord
+import dev.assami.signaltrack.shared.model.qualityThresholds
 import dev.assami.signaltrack.shared.platform.Clock
 import dev.assami.signaltrack.shared.platform.IdGenerator
 import dev.assami.signaltrack.shared.platform.NetworkProber
@@ -28,6 +27,7 @@ import dev.assami.signaltrack.shared.platform.Notifier
 import dev.assami.signaltrack.shared.platform.ProbeTarget
 import dev.assami.signaltrack.shared.platform.WifiProvider
 import dev.assami.signaltrack.shared.store.Repository
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -62,7 +62,10 @@ class LineMonitorService(
     val state: StateFlow<LineState> = _state.asStateFlow()
 
     /** Exécute une mesure (appelée par le planificateur ou le bouton « Tester maintenant »). */
-    suspend fun runOnce(manual: Boolean = false, probes: Int = PROBES_PER_TEST): LineProbeRecord? {
+    suspend fun runOnce(
+        manual: Boolean = false,
+        probes: Int = PROBES_PER_TEST,
+    ): LineProbeRecord? {
         // F-MON-07 : les tests automatiques évitent le réseau mobile et s'arrêtent au plafond mensuel.
         if (!manual) {
             if (prober.currentNetworkType() == NetworkType.CELLULAR && !repo.store.settings().lineOnCellular) return null
@@ -76,32 +79,48 @@ class LineMonitorService(
             val type = prober.currentNetworkType()
             val result: ProbeResult = if (prober.isOnline()) prober.probe(primaryTarget(), probes) else ProbeResult.of(List(probes) { null })
             // Cible témoin seulement en cas d'échec total : distingue ligne coupée et cible en panne.
-            val control = if (result.received == 0 && prober.isOnline()) {
-                delay(1_000)
-                prober.probe(controlTarget(), 2).received > 0
-            } else null
+            val control =
+                if (result.received == 0 && prober.isOnline()) {
+                    delay(1_000)
+                    prober.probe(controlTarget(), 2).received > 0
+                } else {
+                    null
+                }
             val rssi = if (type == NetworkType.WIFI) runCatching { wifi.connected()?.rssi }.getOrNull() else null
-            val record = LineProbeRecord(
-                id = ids.uuid(),
-                appDeviceId = appDeviceId(),
-                probedMs = now,
-                medianMs = result.medianMs,
-                lossPct = result.lossPct,
-                jitterMs = result.jitterMs,
-                networkType = type.name.lowercase(),
-                rssi = rssi,
-                controlReachable = control,
-            )
+            val record =
+                LineProbeRecord(
+                    id = ids.uuid(),
+                    appDeviceId = appDeviceId(),
+                    probedMs = now,
+                    medianMs = result.medianMs,
+                    lossPct = result.lossPct,
+                    jitterMs = result.jitterMs,
+                    networkType = type.name.lowercase(),
+                    rssi = rssi,
+                    controlReachable = control,
+                )
             repo.store.insertProbe(record)
             updateEpisodes(now)
-            _state.value = _state.value.copy(lastProbe = record, lastQuality = repo.store.settings().qualityThresholds().classify(result, rssi))
+            _state.value =
+                _state.value.copy(
+                    lastProbe = record,
+                    lastQuality =
+                        repo.store
+                            .settings()
+                            .qualityThresholds()
+                            .classify(result, rssi),
+                )
             return record
         } finally {
             _state.value = _state.value.copy(running = false)
         }
     }
 
-    private suspend fun controlTarget() = repo.store.settings().lineControlTarget?.let { ProbeTarget(it, 443, useHttp = false) } ?: ProbeTarget.CONTROL
+    private suspend fun controlTarget() =
+        repo.store
+            .settings()
+            .lineControlTarget
+            ?.let { ProbeTarget(it, 443, useHttp = false) } ?: ProbeTarget.CONTROL
 
     private suspend fun capReached(): Boolean {
         val now = clock.nowMs()
@@ -114,19 +133,31 @@ class LineMonitorService(
         return LineMonitor(EpisodeConfig(degradationLossPct = s.lineDegradedLossPct.toDouble(), degradationLatencyFactor = s.lineLatencyFactor.toDouble()))
     }
 
-    suspend fun conclusions(episodes: List<LineEpisode>, fromMs: Long, toMs: Long): Map<Long, String> {
+    suspend fun conclusions(
+        episodes: List<LineEpisode>,
+        fromMs: Long,
+        toMs: Long,
+    ): Map<Long, String> {
         val all = samples(fromMs, toMs)
         val m = monitor()
         return episodes.associate { it.startMs to m.conclude(it, all, toMs) }
     }
 
     /** Couples (RSSI, latence) sur une même chronologie (F-NET-04). */
-    suspend fun timeline(fromMs: Long, toMs: Long): List<Pair<Int, Double>> =
-        samples(fromMs, toMs).sortedBy { it.timestampMs }.mapNotNull { s -> s.rssi?.let { r -> s.medianMs?.let { r to it } } }
+    suspend fun timeline(
+        fromMs: Long,
+        toMs: Long,
+    ): List<Pair<Int, Double>> = samples(fromMs, toMs).sortedBy { it.timestampMs }.mapNotNull { s -> s.rssi?.let { r -> s.medianMs?.let { r to it } } }
 
-    suspend fun latencies(fromMs: Long, toMs: Long): List<Double> = samples(fromMs, toMs).sortedBy { it.timestampMs }.mapNotNull { it.medianMs }
+    suspend fun latencies(
+        fromMs: Long,
+        toMs: Long,
+    ): List<Double> = samples(fromMs, toMs).sortedBy { it.timestampMs }.mapNotNull { it.medianMs }
 
-    private suspend fun samples(fromMs: Long, toMs: Long): List<LineSample> =
+    private suspend fun samples(
+        fromMs: Long,
+        toMs: Long,
+    ): List<LineSample> =
         repo.store.probes(fromMs, toMs).map {
             LineSample(
                 timestampMs = it.probedMs,
@@ -148,15 +179,16 @@ class LineMonitorService(
         val deviceId = appDeviceId()
         for (e in episodes) {
             val existing = known.firstOrNull { it.startedMs == e.startMs && it.kind == e.kind.name.lowercase() }
-            val record = LineEpisodeRecord(
-                id = existing?.id ?: ids.uuid(),
-                appDeviceId = deviceId,
-                kind = e.kind.name.lowercase(),
-                cause = e.cause.name.lowercase(),
-                startedMs = e.startMs,
-                endedMs = e.endMs,
-                modifiedMs = nowMs,
-            )
+            val record =
+                LineEpisodeRecord(
+                    id = existing?.id ?: ids.uuid(),
+                    appDeviceId = deviceId,
+                    kind = e.kind.name.lowercase(),
+                    cause = e.cause.name.lowercase(),
+                    startedMs = e.startMs,
+                    endedMs = e.endMs,
+                    modifiedMs = nowMs,
+                )
             if (existing == null || existing.endedMs != record.endedMs || existing.cause != record.cause) repo.saveLineEpisode(record)
         }
         val openOutage = episodes.lastOrNull { it.kind == EpisodeKind.OUTAGE && it.endMs == null }
@@ -165,8 +197,12 @@ class LineMonitorService(
         if (openOutage != null && alerted == null && nowMs - openOutage.startMs >= delayMs) {
             repo.store.putMeta(META_ALERTED_OUTAGE, openOutage.startMs.toString())
             repo.log(JournalType.LINE_OUTAGE, null, openOutage.startMs, mapOf("cause" to openOutage.cause.name.lowercase()))
-            notify(NotificationKind.LINE_OUTAGE, t(SharedStrings.connectionLost),
-                t(SharedStrings.theConnectionHasNotResponded(fmtTime(openOutage.startMs, nowMs))), nowMs)
+            notify(
+                NotificationKind.LINE_OUTAGE,
+                t(SharedStrings.connectionLost),
+                t(SharedStrings.theConnectionHasNotResponded(fmtTime(openOutage.startMs, nowMs))),
+                nowMs,
+            )
             onLineEvent(true, openOutage.startMs)
         } else if (openOutage == null && alerted != null) {
             repo.store.putMeta(META_ALERTED_OUTAGE, null)
@@ -177,21 +213,35 @@ class LineMonitorService(
         _state.value = _state.value.copy(openOutageSinceMs = openOutage?.startMs, enabled = settings.lineMonitoring)
     }
 
-    private fun notify(kind: NotificationKind, title: String, body: String, at: Long) {
+    private fun notify(
+        kind: NotificationKind,
+        title: String,
+        body: String,
+        at: Long,
+    ) {
         notifier.show(AlertNotification(kind, null, title, body, at))
     }
 
-    private fun fmtTime(startMs: Long, nowMs: Long): String {
+    private fun fmtTime(
+        startMs: Long,
+        nowMs: Long,
+    ): String {
         val min = ((nowMs - startMs) / 60_000).coerceAtLeast(1)
         return if (min < 60) "$min min" else "${min / 60} h ${min % 60} min"
     }
 
-    suspend fun report(fromMs: Long, toMs: Long): StabilityReport {
+    suspend fun report(
+        fromMs: Long,
+        toMs: Long,
+    ): StabilityReport {
         val interval = repo.store.settings().lineIntervalMinutes * 60_000L
         return monitor().report(samples(fromMs, toMs), interval, fromMs, toMs)
     }
 
-    suspend fun episodes(fromMs: Long, toMs: Long): List<LineEpisode> {
+    suspend fun episodes(
+        fromMs: Long,
+        toMs: Long,
+    ): List<LineEpisode> {
         val interval = repo.store.settings().lineIntervalMinutes * 60_000L
         return monitor().detectEpisodes(samples(fromMs, toMs), interval)
     }

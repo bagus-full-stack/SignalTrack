@@ -61,27 +61,40 @@ class ScanRegistry(
     private val entries = LinkedHashMap<String, Entry>()
 
     fun onAdvertisement(ad: Advertisement): ScannedDevice {
-        val entry = entries.getOrPut(ad.platformId) {
-            Entry(
-                device = ScannedDevice(ad.platformId, ad.name, ad.rssi, ad.rssi.toDouble(), ProximityLevel.FAR,
-                    ad.timestampMs, ad.timestampMs, ad.serviceUuids, ad.manufacturerId, true),
-                filter = filterSettings.create(),
-                classifier = ProximityClassifier(thresholds(ad.platformId)),
-            )
-        }
+        val entry =
+            entries.getOrPut(ad.platformId) {
+                Entry(
+                    device =
+                        ScannedDevice(
+                            ad.platformId,
+                            ad.name,
+                            ad.rssi,
+                            ad.rssi.toDouble(),
+                            ProximityLevel.FAR,
+                            ad.timestampMs,
+                            ad.timestampMs,
+                            ad.serviceUuids,
+                            ad.manufacturerId,
+                            true,
+                        ),
+                    filter = filterSettings.create(),
+                    classifier = ProximityClassifier(thresholds(ad.platformId)),
+                )
+            }
         if (!entry.device.inRange) entry.filter.reset()
         val smoothed = entry.filter.update(ad.rssi)
         entry.classifier.thresholds = thresholds(ad.platformId)
-        entry.device = entry.device.copy(
-            name = ad.name ?: entry.device.name,
-            rssi = ad.rssi,
-            smoothedRssi = smoothed,
-            proximity = entry.classifier.classify(smoothed),
-            lastSeenMs = ad.timestampMs,
-            serviceUuids = (entry.device.serviceUuids + ad.serviceUuids).distinct(),
-            manufacturerId = ad.manufacturerId ?: entry.device.manufacturerId,
-            inRange = true,
-        )
+        entry.device =
+            entry.device.copy(
+                name = ad.name ?: entry.device.name,
+                rssi = ad.rssi,
+                smoothedRssi = smoothed,
+                proximity = entry.classifier.classify(smoothed),
+                lastSeenMs = ad.timestampMs,
+                serviceUuids = (entry.device.serviceUuids + ad.serviceUuids).distinct(),
+                manufacturerId = ad.manufacturerId ?: entry.device.manufacturerId,
+                inRange = true,
+            )
         return entry.device
     }
 
@@ -91,7 +104,10 @@ class ScanRegistry(
         while (iterator.hasNext()) {
             val e = iterator.next().value
             val silence = nowMs - e.device.lastSeenMs
-            if (silence >= forgetAfterMs) { iterator.remove(); continue }
+            if (silence >= forgetAfterMs) {
+                iterator.remove()
+                continue
+            }
             if (e.device.inRange && silence >= outOfRangeAfterMs) {
                 e.device = e.device.copy(inRange = false, proximity = e.classifier.classify(null, present = false))
             }
@@ -100,7 +116,10 @@ class ScanRegistry(
 
     fun get(platformId: String): ScannedDevice? = entries[platformId]?.device
 
-    fun list(filter: DeviceFilter = DeviceFilter(), order: SortOrder = SortOrder.SIGNAL): List<ScannedDevice> {
+    fun list(
+        filter: DeviceFilter = DeviceFilter(),
+        order: SortOrder = SortOrder.SIGNAL,
+    ): List<ScannedDevice> {
         val all = entries.values.map { it.device }.filter(filter::matches)
         return when (order) {
             SortOrder.SIGNAL -> all.sortedWith(compareByDescending<ScannedDevice> { it.inRange }.thenByDescending { it.smoothedRssi })
@@ -113,11 +132,15 @@ class ScanRegistry(
 }
 
 /** Durée de vie d'un lien de partage (F-SHR-02). */
-enum class ShareTtl(val apiValue: String, val ms: Long) {
+enum class ShareTtl(
+    val apiValue: String,
+    val ms: Long,
+) {
     ONE_HOUR("1h", 3_600_000L),
     ONE_DAY("24h", 86_400_000L),
     SEVEN_DAYS("7d", 7 * 86_400_000L),
-    THIRTY_DAYS("30d", 30 * 86_400_000L);
+    THIRTY_DAYS("30d", 30 * 86_400_000L),
+    ;
 
     companion object {
         val DEFAULT = SEVEN_DAYS
@@ -125,8 +148,12 @@ enum class ShareTtl(val apiValue: String, val ms: Long) {
 }
 
 /** Politique de rétention locale (F-DAT-04). */
-data class RetentionPolicy(val days: Int = 30) {
-    init { require(days in 1..365) { "La rétention doit être comprise entre 1 et 365 jours" } }
+data class RetentionPolicy(
+    val days: Int = 30,
+) {
+    init {
+        require(days in 1..365) { "La rétention doit être comprise entre 1 et 365 jours" }
+    }
 
     fun cutoffMs(nowMs: Long): Long = nowMs - days * 86_400_000L
 }

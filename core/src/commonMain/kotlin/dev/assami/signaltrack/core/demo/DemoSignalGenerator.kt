@@ -28,19 +28,32 @@ class DemoSignalGenerator(
     private val random = Random(seed)
 
     /** Annonces émises à l'instant [nowMs] depuis le début de la démo [startMs]. */
-    fun tick(startMs: Long, nowMs: Long): List<Advertisement> {
+    fun tick(
+        startMs: Long,
+        nowMs: Long,
+    ): List<Advertisement> {
         val t = (nowMs - startMs) / 1000.0
         return devices.mapNotNull { d ->
-            val rssi: Double = when (d.profile) {
-                DemoProfile.STABLE -> d.baseRssi + gaussian(1.5)
-                DemoProfile.NOISY -> d.baseRssi + gaussian(6.0)
-                DemoProfile.DRIFT -> d.baseRssi - 15 * (0.5 - 0.5 * sin(2 * PI * t / 120.0)) + gaussian(3.0)
-                DemoProfile.DISAPPEARING -> {
-                    // Visible 60 s, absent 45 s, en boucle.
-                    if ((t % 105.0) > 60.0) return@mapNotNull null
-                    d.baseRssi + gaussian(4.0)
+            val rssi: Double =
+                when (d.profile) {
+                    DemoProfile.STABLE -> {
+                        d.baseRssi + gaussian(1.5)
+                    }
+
+                    DemoProfile.NOISY -> {
+                        d.baseRssi + gaussian(6.0)
+                    }
+
+                    DemoProfile.DRIFT -> {
+                        d.baseRssi - 15 * (0.5 - 0.5 * sin(2 * PI * t / 120.0)) + gaussian(3.0)
+                    }
+
+                    DemoProfile.DISAPPEARING -> {
+                        // Visible 60 s, absent 45 s, en boucle.
+                        if ((t % 105.0) > 60.0) return@mapNotNull null
+                        d.baseRssi + gaussian(4.0)
+                    }
                 }
-            }
             Advertisement(
                 platformId = d.platformId,
                 name = d.name,
@@ -60,20 +73,27 @@ class DemoSignalGenerator(
     }
 
     companion object {
-        val DEFAULT_DEVICES get() = listOf(
-            DemoDevice("DEMO:00:00:00:00:01", L10n.t(CoreStrings.demoKeys), DemoProfile.STABLE, -58),
-            DemoDevice("DEMO:00:00:00:00:02", L10n.t(CoreStrings.demoHeadset), DemoProfile.DRIFT, -66, 0x0075),
-            DemoDevice("DEMO:00:00:00:00:03", L10n.t(CoreStrings.demoSensor), DemoProfile.NOISY, -72, null),
-            DemoDevice("DEMO:00:00:00:00:04", L10n.t(CoreStrings.demoTag), DemoProfile.DISAPPEARING, -78, 0x0059),
-        )
+        val DEFAULT_DEVICES get() =
+            listOf(
+                DemoDevice("DEMO:00:00:00:00:01", L10n.t(CoreStrings.demoKeys), DemoProfile.STABLE, -58),
+                DemoDevice("DEMO:00:00:00:00:02", L10n.t(CoreStrings.demoHeadset), DemoProfile.DRIFT, -66, 0x0075),
+                DemoDevice("DEMO:00:00:00:00:03", L10n.t(CoreStrings.demoSensor), DemoProfile.NOISY, -72, null),
+                DemoDevice("DEMO:00:00:00:00:04", L10n.t(CoreStrings.demoTag), DemoProfile.DISAPPEARING, -78, 0x0059),
+            )
     }
 }
 
 /** Réseau simulé pour la démo de la surveillance de ligne : latences en ms, null = sonde perdue. */
-class DemoLineGenerator(seed: Long = 7L) {
+class DemoLineGenerator(
+    seed: Long = 7L,
+) {
     private val random = Random(seed)
 
-    fun probes(count: Int, outage: Boolean = false, degraded: Boolean = false): List<Double?> =
+    fun probes(
+        count: Int,
+        outage: Boolean = false,
+        degraded: Boolean = false,
+    ): List<Double?> =
         List(count) {
             when {
                 outage -> null

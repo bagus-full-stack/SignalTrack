@@ -1,9 +1,9 @@
 package dev.assami.signaltrack.ui.screens
 
-import dev.assami.signaltrack.ui.i18n.UiStrings
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -20,11 +20,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.assami.signaltrack.ui.LocalGraph
 import dev.assami.signaltrack.ui.LocalNav
+import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.ui.i18n.tr
 import kotlinx.coroutines.delay
 
@@ -33,7 +33,12 @@ import kotlinx.coroutines.delay
 fun rememberNow(periodMs: Long = 1_000): Long {
     val clock = LocalGraph.current.clock
     var now by remember { mutableLongStateOf(clock.nowMs()) }
-    LaunchedEffect(periodMs) { while (true) { delay(periodMs); now = clock.nowMs() } }
+    LaunchedEffect(periodMs) {
+        while (true) {
+            delay(periodMs)
+            now = clock.nowMs()
+        }
+    }
     return now
 }
 

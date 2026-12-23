@@ -27,14 +27,19 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AnalysisTest {
-    private fun m(ts: Long, rssi: Int, id: String = "d") = Measurement(id, ts, rssi, rssi.toDouble())
+    private fun m(
+        ts: Long,
+        rssi: Int,
+        id: String = "d",
+    ) = Measurement(id, ts, rssi, rssi.toDouble())
 
     @Test
     fun sessionStatsAndPresence() {
         val s = assertNotNull(SessionStats.of(listOf(m(0, -60), m(1_000, -70), m(2_000, -80), m(60_000, -70))))
         assertEquals(4, s.samples)
         assertEquals(-70.0, s.mean)
-        assertEquals(-80, s.min); assertEquals(-60, s.max)
+        assertEquals(-80, s.min)
+        assertEquals(-60, s.max)
         assertEquals(2_000, s.presenceMs, "le trou de 58 s n'est pas compté")
         assertNull(SessionStats.of(emptyList()))
     }
@@ -74,11 +79,12 @@ class AnalysisTest {
         assertNull(est.estimate(listOf(SentinelReading("a", "Salon", -60.0, now)), now).room, "une seule sentinelle")
         val close = listOf(SentinelReading("a", "Salon", -60.0, now), SentinelReading("b", "Cuisine", -64.0, now))
         assertNull(est.estimate(close, now).room, "écart inférieur à 6 dB")
-        val clear = listOf(
-            SentinelReading("a", "Salon", -55.0, now),
-            SentinelReading("b", "Cuisine", -70.0, now),
-            SentinelReading("c", "Chambre", -80.0, now),
-        )
+        val clear =
+            listOf(
+                SentinelReading("a", "Salon", -55.0, now),
+                SentinelReading("b", "Cuisine", -70.0, now),
+                SentinelReading("c", "Chambre", -80.0, now),
+            )
         val r = est.estimate(clear, now)
         assertEquals("Salon", r.room)
         assertEquals(Confidence.HIGH, r.confidence)
@@ -123,33 +129,43 @@ class AnalysisTest {
         assertEquals(LineQuality.POOR, q.classify(ProbeResult.of(listOf(null)), null))
     }
 
-    private fun sample(t: Long, median: Double?, loss: Double, control: Boolean? = null) =
-        LineSample(t, median, loss, null, controlReachable = control)
+    private fun sample(
+        t: Long,
+        median: Double?,
+        loss: Double,
+        control: Boolean? = null,
+    ) = LineSample(t, median, loss, null, controlReachable = control)
 
     @Test
     fun episodesAreDetectedAndGapsAreNotOutages() {
         val i = 60_000L
-        val samples = listOf(
-            sample(0, 20.0, 0.0), sample(i, 20.0, 0.0),
-            sample(2 * i, null, 100.0, control = false), sample(3 * i, null, 100.0),
-            sample(4 * i, 20.0, 0.0),
-            sample(5 * i, 20.0, 20.0), sample(6 * i, 20.0, 0.0),
-            // Trou de 1 heure : pas une coupure.
-            sample(66 * i, 20.0, 0.0),
-        )
+        val samples =
+            listOf(
+                sample(0, 20.0, 0.0),
+                sample(i, 20.0, 0.0),
+                sample(2 * i, null, 100.0, control = false),
+                sample(3 * i, null, 100.0),
+                sample(4 * i, 20.0, 0.0),
+                sample(5 * i, 20.0, 20.0),
+                sample(6 * i, 20.0, 0.0),
+                // Trou de 1 heure : pas une coupure.
+                sample(66 * i, 20.0, 0.0),
+            )
         val episodes = LineMonitor().detectEpisodes(samples, i)
         assertEquals(2, episodes.size)
         assertEquals(EpisodeKind.OUTAGE, episodes[0].kind)
         assertEquals(OutageCause.LINE_DOWN, episodes[0].cause)
-        assertEquals(2 * i, episodes[0].startMs); assertEquals(4 * i, episodes[0].endMs)
+        assertEquals(2 * i, episodes[0].startMs)
+        assertEquals(4 * i, episodes[0].endMs)
         assertEquals(EpisodeKind.DEGRADATION, episodes[1].kind)
     }
 
     @Test
     fun targetDownIsNotCountedAgainstAvailability() {
         val i = 60_000L
-        val samples = (0 until 10).map { sample(it * i, 20.0, 0.0) } +
-            sample(10 * i, null, 100.0, control = true) + sample(11 * i, 20.0, 0.0)
+        val samples =
+            (0 until 10).map { sample(it * i, 20.0, 0.0) } +
+                sample(10 * i, null, 100.0, control = true) + sample(11 * i, 20.0, 0.0)
         val report = LineMonitor().report(samples, i, 0, 12 * i)
         assertEquals(1, report.outages)
         assertEquals(OutageCause.TARGET_DOWN, report.episodes.single().cause)

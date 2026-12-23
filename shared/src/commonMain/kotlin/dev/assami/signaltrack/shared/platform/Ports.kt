@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 interface Clock {
     fun nowMs(): Long
+
     /** Minute de la journée (0..1439) dans le fuseau du téléphone, pour les heures calmes. */
     fun minuteOfDay(epochMs: Long): Int
 }
@@ -25,23 +26,33 @@ enum class RadioState { ON, OFF, UNAUTHORIZED, UNSUPPORTED }
 
 interface BleScanner {
     val radioState: StateFlow<RadioState>
+
     /** Flux d'annonces tant qu'il est collecté ; l'arrêt de la collecte arrête le scan. */
     fun advertisements(): Flow<Advertisement>
+
     /** Lecture du service Batterie GATT (0x180F), lecture seule, null si absent ou refusé. */
     suspend fun readBatteryLevel(platformId: String): Int?
 }
 
 interface WifiProvider {
     val capabilities: PlatformCapabilities
+
     /** Réseau connecté. Sur iOS, le RSSI est toujours null (aucune API publique). */
     suspend fun connected(): WifiNetwork?
+
     /** Réseaux voisins. Liste vide sur iOS ou si le système limite les scans. */
     suspend fun scan(): List<WifiNetwork>
+
     /** Vrai si le système a refusé le dernier scan (F-WIF-02). */
     val scanThrottled: Boolean get() = false
 }
 
-data class ProbeTarget(val host: String, val port: Int = 443, val useHttp: Boolean = true, val path: String = "/") {
+data class ProbeTarget(
+    val host: String,
+    val port: Int = 443,
+    val useHttp: Boolean = true,
+    val path: String = "/",
+) {
     companion object {
         /** Cible principale : la fonction ping du backend. Cible témoin : un DNS public. */
         val CONTROL = ProbeTarget("1.1.1.1", 443, useHttp = false)
@@ -49,13 +60,19 @@ data class ProbeTarget(val host: String, val port: Int = 443, val useHttp: Boole
 }
 
 interface NetworkProber {
-    suspend fun probe(target: ProbeTarget, count: Int): ProbeResult
+    suspend fun probe(
+        target: ProbeTarget,
+        count: Int,
+    ): ProbeResult
+
     fun currentNetworkType(): NetworkType
+
     fun isOnline(): Boolean
 }
 
 interface Notifier {
     fun show(notification: AlertNotification)
+
     fun canNotify(): Boolean
 }
 
@@ -63,16 +80,24 @@ interface DeviceInfo {
     val platform: Platform
     val appVersion: String
     val defaultDeviceName: String
+
     /** Code de langue du système (« fr », « en »…). */
     val language: String
+
     fun batteryPercent(): Int?
+
     fun isCharging(): Boolean?
 }
 
 /** Stockage clé-valeur chiffré (Keystore Android, Keychain iOS). */
 interface SecureStore {
     fun get(key: String): String?
-    fun put(key: String, value: String)
+
+    fun put(
+        key: String,
+        value: String,
+    )
+
     fun remove(key: String)
 }
 
@@ -82,13 +107,22 @@ interface IdGenerator {
 
 /** Partage d'un fichier par la feuille de partage du système. */
 interface FileSharer {
-    suspend fun share(fileName: String, mimeType: String, bytes: ByteArray)
+    suspend fun share(
+        fileName: String,
+        mimeType: String,
+        bytes: ByteArray,
+    )
 }
 
 /** Rendu d'un rapport PDF (Canvas Android, UIGraphicsPDFRenderer iOS). */
 interface PdfRenderer {
     /** [unit] : « dBm » pour le signal, « ms » pour la latence (échelle depuis zéro). */
-    suspend fun render(title: String, lines: List<String>, chart: List<Double>, unit: String): ByteArray
+    suspend fun render(
+        title: String,
+        lines: List<String>,
+        chart: List<Double>,
+        unit: String,
+    ): ByteArray
 }
 
 /** Rafraîchissement des widgets d'écran d'accueil. */

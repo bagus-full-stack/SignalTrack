@@ -18,25 +18,32 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 /** WorkManager (15 min minimum) et service de premier plan Android. */
-class AndroidScheduler(private val context: Context) : BackgroundScheduler {
+class AndroidScheduler(
+    private val context: Context,
+) : BackgroundScheduler {
     private val wm get() = WorkManager.getInstance(context)
 
     override fun schedulePeriodicSync() {
         wm.enqueueUniquePeriodicWork(
-            SYNC, ExistingPeriodicWorkPolicy.KEEP,
+            SYNC,
+            ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<SyncWorker>(30, TimeUnit.MINUTES)
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build(),
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build(),
         )
     }
 
     override fun scheduleLineMonitor(intervalMinutes: Int) {
         wm.enqueueUniquePeriodicWork(
-            LINE, ExistingPeriodicWorkPolicy.UPDATE,
+            LINE,
+            ExistingPeriodicWorkPolicy.UPDATE,
             PeriodicWorkRequestBuilder<LineWorker>(intervalMinutes.coerceAtLeast(15).toLong(), TimeUnit.MINUTES).build(),
         )
     }
 
-    override fun cancelLineMonitor() { wm.cancelUniqueWork(LINE) }
+    override fun cancelLineMonitor() {
+        wm.cancelUniqueWork(LINE)
+    }
 
     override fun startBackgroundTracking() {
         ContextCompat.startForegroundService(context, Intent(context, TrackingService::class.java))
@@ -47,7 +54,10 @@ class AndroidScheduler(private val context: Context) : BackgroundScheduler {
     }
 
     /** Au démarrage : reprend le service si ce téléphone est sentinelle ou si des alertes sont actives. */
-    fun resumeIfNeeded(graph: AppGraph, scope: CoroutineScope) {
+    fun resumeIfNeeded(
+        graph: AppGraph,
+        scope: CoroutineScope,
+    ) {
         scope.launch {
             val device = graph.thisDevice()
             val hasAlerts = graph.store.alertRules().any { it.enabled }
@@ -61,14 +71,20 @@ class AndroidScheduler(private val context: Context) : BackgroundScheduler {
     }
 }
 
-class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+class SyncWorker(
+    context: Context,
+    params: WorkerParameters,
+) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val g = applicationContext.graph
         return runCatching { g.syncNow() }.fold({ Result.success() }, { Result.retry() })
     }
 }
 
-class LineWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+class LineWorker(
+    context: Context,
+    params: WorkerParameters,
+) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val g = applicationContext.graph
         if (!g.store.settings().lineMonitoring) return Result.success()

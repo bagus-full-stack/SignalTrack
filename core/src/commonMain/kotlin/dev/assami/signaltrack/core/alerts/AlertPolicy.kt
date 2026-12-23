@@ -17,7 +17,9 @@ sealed class AlertRule {
         val thresholdDbm: Int,
         override val enabled: Boolean = true,
     ) : AlertRule() {
-        init { require(thresholdDbm in -110..-20) { "Seuil hors limites (-110 à -20 dBm)" } }
+        init {
+            require(thresholdDbm in -110..-20) { "Seuil hors limites (-110 à -20 dBm)" }
+        }
     }
 
     data class Loss(
@@ -26,12 +28,17 @@ sealed class AlertRule {
         val delaySeconds: Int,
         override val enabled: Boolean = true,
     ) : AlertRule() {
-        init { require(delaySeconds in 10..600) { "Délai de perte hors limites (10 s à 10 min)" } }
+        init {
+            require(delaySeconds in 10..600) { "Délai de perte hors limites (10 s à 10 min)" }
+        }
     }
 }
 
 /** Construit la configuration de présence à partir des règles actives d'un appareil. */
-fun presenceConfigFor(rules: List<AlertRule>, base: PresenceConfig = PresenceConfig()): PresenceConfig {
+fun presenceConfigFor(
+    rules: List<AlertRule>,
+    base: PresenceConfig = PresenceConfig(),
+): PresenceConfig {
     val active = rules.filter { it.enabled }
     val threshold = active.filterIsInstance<AlertRule.Threshold>().maxOfOrNull { it.thresholdDbm }
     val loss = active.filterIsInstance<AlertRule.Loss>().minOfOrNull { it.delaySeconds }
@@ -42,12 +49,20 @@ fun presenceConfigFor(rules: List<AlertRule>, base: PresenceConfig = PresenceCon
 }
 
 /** Plage horaire sans alerte (F-SEN-09), en minutes depuis minuit, heure locale. */
-data class QuietHours(val startMinute: Int, val endMinute: Int) {
-    init { require(startMinute in 0 until 1440 && endMinute in 0 until 1440) }
+data class QuietHours(
+    val startMinute: Int,
+    val endMinute: Int,
+) {
+    init {
+        require(startMinute in 0 until 1440 && endMinute in 0 until 1440)
+    }
 
     fun contains(minuteOfDay: Int): Boolean =
-        if (startMinute <= endMinute) minuteOfDay in startMinute until endMinute
-        else minuteOfDay >= startMinute || minuteOfDay < endMinute
+        if (startMinute <= endMinute) {
+            minuteOfDay in startMinute until endMinute
+        } else {
+            minuteOfDay >= startMinute || minuteOfDay < endMinute
+        }
 }
 
 enum class NotificationKind { THRESHOLD, LOST, RECOVERED, SENTINEL_OFFLINE, LOW_BATTERY, UNKNOWN_DEVICE, LINE_OUTAGE, LINE_RESTORED }
@@ -72,22 +87,43 @@ class AlertPolicy(
     /** Décalage du fuseau horaire local en minutes, pour la plage silencieuse. */
     var utcOffsetMinutes: Int = 0,
 ) {
-    fun toNotification(deviceId: String, deviceLabel: String, event: PresenceEvent): AlertNotification? {
+    fun toNotification(
+        deviceId: String,
+        deviceLabel: String,
+        event: PresenceEvent,
+    ): AlertNotification? {
         if (isQuiet(event.timestampMs)) return null
         val name = if (discreet) t(CoreStrings.aTrackedDevice) else deviceLabel
         return when (event) {
-            is PresenceEvent.ThresholdCrossed -> AlertNotification(
-                NotificationKind.THRESHOLD, deviceId, t(CoreStrings.weakSignal),
-                t(CoreStrings.isMovingAwaySignalBelow(name, event.thresholdDbm)), event.timestampMs,
-            )
-            is PresenceEvent.Lost -> AlertNotification(
-                NotificationKind.LOST, deviceId, t(CoreStrings.deviceOutOfRange),
-                t(CoreStrings.isNoLongerDetected(name)), event.timestampMs,
-            )
-            is PresenceEvent.Recovered -> AlertNotification(
-                NotificationKind.RECOVERED, deviceId, t(CoreStrings.deviceFound),
-                t(CoreStrings.isBackInRange(name)), event.timestampMs,
-            )
+            is PresenceEvent.ThresholdCrossed -> {
+                AlertNotification(
+                    NotificationKind.THRESHOLD,
+                    deviceId,
+                    t(CoreStrings.weakSignal),
+                    t(CoreStrings.isMovingAwaySignalBelow(name, event.thresholdDbm)),
+                    event.timestampMs,
+                )
+            }
+
+            is PresenceEvent.Lost -> {
+                AlertNotification(
+                    NotificationKind.LOST,
+                    deviceId,
+                    t(CoreStrings.deviceOutOfRange),
+                    t(CoreStrings.isNoLongerDetected(name)),
+                    event.timestampMs,
+                )
+            }
+
+            is PresenceEvent.Recovered -> {
+                AlertNotification(
+                    NotificationKind.RECOVERED,
+                    deviceId,
+                    t(CoreStrings.deviceFound),
+                    t(CoreStrings.isBackInRange(name)),
+                    event.timestampMs,
+                )
+            }
         }
     }
 
@@ -100,7 +136,10 @@ class AlertPolicy(
 
 /** Équivalent multiplateforme de MathUtil.floorMod. */
 internal object MathUtil {
-    fun floorMod(x: Long, y: Long): Long {
+    fun floorMod(
+        x: Long,
+        y: Long,
+    ): Long {
         val r = x % y
         return if (r < 0) r + y else r
     }

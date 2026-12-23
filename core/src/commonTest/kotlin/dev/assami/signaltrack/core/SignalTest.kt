@@ -7,8 +7,8 @@ import dev.assami.signaltrack.core.signal.KalmanFilter
 import dev.assami.signaltrack.core.signal.MovingAverageFilter
 import dev.assami.signaltrack.core.signal.ProximityClassifier
 import dev.assami.signaltrack.core.signal.ProximityThresholds
-import dev.assami.signaltrack.core.signal.radarIntervalMs
 import dev.assami.signaltrack.core.signal.downsample
+import dev.assami.signaltrack.core.signal.radarIntervalMs
 import dev.assami.signaltrack.core.signal.standardDeviation
 import kotlin.math.abs
 import kotlin.random.Random
@@ -75,7 +75,7 @@ class SignalTest {
         val c = ProximityClassifier(ProximityThresholds(rssiAtOneMeter = -60, hysteresisDb = 3))
         assertEquals(ProximityLevel.VERY_CLOSE, c.classify(-53.0)) // seuil très proche : -54
         assertEquals(ProximityLevel.VERY_CLOSE, c.classify(-55.0)) // dans l'hystérésis
-        assertEquals(ProximityLevel.CLOSE, c.classify(-58.0))      // franchit -57
+        assertEquals(ProximityLevel.CLOSE, c.classify(-58.0)) // franchit -57
     }
 
     @Test

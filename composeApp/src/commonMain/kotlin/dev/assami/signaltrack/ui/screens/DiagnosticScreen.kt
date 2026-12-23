@@ -28,14 +28,15 @@ fun DiagnosticScreen() {
 
     fun state(granted: Boolean) = if (granted) UiStrings.allowed else UiStrings.refused
     val info = graph.platform.info
-    val rows = listOf(
-        tr(UiStrings.version) to info.appVersion,
-        tr(UiStrings.platformName) to info.platform.name,
-        tr(UiStrings.bluetooth) to "${tr(state(perms.bluetooth))} · ${tracking.radio.name}",
-        tr(UiStrings.notifications) to tr(state(perms.notifications)),
-        tr(UiStrings.wiFiDetailsOptional) to tr(state(perms.wifiDetails)),
-        tr(UiStrings.wiFi) to tr(if (wifiConnected) UiStrings.wiFiConnected else UiStrings.wiFiNotConnected),
-    )
+    val rows =
+        listOf(
+            tr(UiStrings.version) to info.appVersion,
+            tr(UiStrings.platformName) to info.platform.name,
+            tr(UiStrings.bluetooth) to "${tr(state(perms.bluetooth))} · ${tracking.radio.name}",
+            tr(UiStrings.notifications) to tr(state(perms.notifications)),
+            tr(UiStrings.wiFiDetailsOptional) to tr(state(perms.wifiDetails)),
+            tr(UiStrings.wiFi) to tr(if (wifiConnected) UiStrings.wiFiConnected else UiStrings.wiFiNotConnected),
+        )
     val export = tr(UiStrings.exportDiagnostics)
 
     Screen(tr(UiStrings.diagnostics), back = true) {

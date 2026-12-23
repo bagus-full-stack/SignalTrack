@@ -1,0 +1,11 @@
+root = true
+
+[*.{kt,kts}]
+ktlint_code_style = ktlint_official
+max_line_length = 160
+# Les fonctions Compose s'écrivent en PascalCase.
+ktlint_function_naming_ignore_when_annotated_with = Composable
+
+# Catalogues de textes : un fichier Strings.kt par module.
+[**/Strings.kt]
+ktlint_standard_filename = disabled

@@ -14,6 +14,7 @@ import platform.Foundation.timeIntervalSince1970
 
 class IosClock : Clock {
     override fun nowMs(): Long = (NSDate().timeIntervalSince1970 * 1000).toLong()
+
     override fun minuteOfDay(epochMs: Long): Int {
         val offsetS = NSTimeZone.localTimeZone.secondsFromGMTForDate(NSDate.dateWithTimeIntervalSince1970(epochMs / 1000.0))
         return (((epochMs / 1000 + offsetS) / 60) % 1440).toInt()
@@ -26,14 +27,15 @@ class IosClock : Clock {
  */
 @OptIn(ExperimentalForeignApi::class)
 object IosDatabaseFactory {
-    fun driver(hexKey: String) = NativeSqliteDriver(
-        schema = SignalDatabase.Schema,
-        name = "signaltrack.db",
-        onConfiguration = { config: DatabaseConfiguration ->
-            config.copy(
-                extendedConfig = config.extendedConfig.copy(foreignKeyConstraints = false),
-                encryptionConfig = DatabaseConfiguration.Encryption(key = hexKey),
-            )
-        },
-    )
+    fun driver(hexKey: String) =
+        NativeSqliteDriver(
+            schema = SignalDatabase.Schema,
+            name = "signaltrack.db",
+            onConfiguration = { config: DatabaseConfiguration ->
+                config.copy(
+                    extendedConfig = config.extendedConfig.copy(foreignKeyConstraints = false),
+                    encryptionConfig = DatabaseConfiguration.Encryption(key = hexKey),
+                )
+            },
+        )
 }

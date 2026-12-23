@@ -1,7 +1,7 @@
 package dev.assami.signaltrack.core
 
-import dev.assami.signaltrack.core.rooms.SentinelReading
 import dev.assami.signaltrack.core.rooms.CalibrationSample
+import dev.assami.signaltrack.core.rooms.SentinelReading
 import dev.assami.signaltrack.core.wifi.HeatPoint
 import dev.assami.signaltrack.core.wifi.heatmapSvg
 import kotlin.test.Test

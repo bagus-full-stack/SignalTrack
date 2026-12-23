@@ -9,6 +9,7 @@ plugins {
     alias(libs.plugins.googleServices) apply false
     alias(libs.plugins.detekt)
     alias(libs.plugins.kover)
+    alias(libs.plugins.ktlint)
 }
 
 dependencies {
@@ -41,12 +42,32 @@ detekt {
     )
 }
 
+// NF-13 : style vérifié par ktlint sur tous les modules et les scripts Gradle (règles dans .editorconfig).
+allprojects {
+    apply(plugin = "org.jlleitschuh.gradle.ktlint")
+    configure<org.jlleitschuh.gradle.ktlint.KtlintExtension> {
+        version.set(rootProject.libs.versions.ktlint)
+        // Code généré (SQLDelight, ressources Compose) : hors contrôle.
+        filter { exclude { it.file.invariantSeparatorsPath.contains("/build/") } }
+    }
+}
+
 // Kable et supabase-kt tirent des androidx qui exigent compileSdk 37 / AGP 9.1 : on reste sur les versions compatibles 36.
 subprojects {
     configurations.configureEach {
         resolutionStrategy.eachDependency {
-            if (requested.group == "androidx.core" && requested.name in setOf("core", "core-ktx")) useVersion(libs.versions.androidx.core.get())
-            if (requested.group == "androidx.lifecycle") useVersion(libs.versions.androidx.lifecycle.get())
+            if (requested.group == "androidx.core" && requested.name in setOf("core", "core-ktx")) {
+                useVersion(
+                    libs.versions.androidx.core
+                        .get(),
+                )
+            }
+            if (requested.group == "androidx.lifecycle") {
+                useVersion(
+                    libs.versions.androidx.lifecycle
+                        .get(),
+                )
+            }
         }
     }
 }

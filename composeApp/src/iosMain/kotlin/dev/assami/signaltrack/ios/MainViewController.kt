@@ -1,8 +1,5 @@
 package dev.assami.signaltrack.ios
 
-import platform.Foundation.secondsFromGMT
-import platform.UIKit.UIImpactFeedbackGenerator
-import platform.AudioToolbox.AudioServicesPlaySystemSound
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.window.ComposeUIViewController
@@ -14,14 +11,17 @@ import dev.assami.signaltrack.ui.Permissions
 import dev.assami.signaltrack.ui.PlatformUi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import platform.AudioToolbox.AudioServicesPlaySystemSound
 import platform.Foundation.NSLocale
 import platform.Foundation.NSTimeZone
 import platform.Foundation.NSURL
 import platform.Foundation.currentLocale
 import platform.Foundation.languageCode
 import platform.Foundation.localTimeZone
+import platform.Foundation.secondsFromGMT
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
+import platform.UIKit.UIImpactFeedbackGenerator
 import platform.UIKit.UIViewController
 
 /**
@@ -37,7 +37,12 @@ class IosPlatformUi(
     override val permissions: StateFlow<Permissions> = state
     val deepLinkDevice = MutableStateFlow<String?>(null)
 
-    fun setPermissions(bluetooth: Boolean, notifications: Boolean, wifiDetails: Boolean, bluetoothAsked: Boolean) {
+    fun setPermissions(
+        bluetooth: Boolean,
+        notifications: Boolean,
+        wifiDetails: Boolean,
+        bluetoothAsked: Boolean,
+    ) {
         state.value = Permissions(bluetooth, notifications, wifiDetails, background = true, bluetoothAsked = bluetoothAsked)
     }
 
@@ -54,10 +59,15 @@ class IosPlatformUi(
 
     override fun shareText(text: String) {
         val vc = UIActivityViewController(listOf(text), null)
-        UIApplication.sharedApplication.keyWindow?.rootViewController?.presentViewController(vc, true, null)
+        UIApplication.sharedApplication.keyWindow
+            ?.rootViewController
+            ?.presentViewController(vc, true, null)
     }
 
-    override fun radarPulse(sound: Boolean, vibrate: Boolean) {
+    override fun radarPulse(
+        sound: Boolean,
+        vibrate: Boolean,
+    ) {
         if (sound) AudioServicesPlaySystemSound(1104u)
         if (vibrate) UIImpactFeedbackGenerator().impactOccurred()
     }
@@ -67,15 +77,24 @@ class IosPlatformUi(
     }
 
     override fun utcOffsetMinutes(): Int = (NSTimeZone.localTimeZone.secondsFromGMT / 60).toInt()
+
     override val isIos = true
 
-    override fun nativeSignIn(provider: SocialProvider, onError: (String) -> Unit): Boolean {
+    override fun nativeSignIn(
+        provider: SocialProvider,
+        onError: (String) -> Unit,
+    ): Boolean {
         onSignIn(provider.name.lowercase())
         return true
     }
 }
 
-fun MainViewController(graph: AppGraph, platform: IosPlatformUi): UIViewController = ComposeUIViewController {
-    val device by platform.deepLinkDevice.collectAsState()
-    App(graph, platform, NSLocale.currentLocale.languageCode, device)
-}
+@Suppress("ktlint:standard:function-naming") // nom attendu par le code Swift
+fun MainViewController(
+    graph: AppGraph,
+    platform: IosPlatformUi,
+): UIViewController =
+    ComposeUIViewController {
+        val device by platform.deepLinkDevice.collectAsState()
+        App(graph, platform, NSLocale.currentLocale.languageCode, device)
+    }

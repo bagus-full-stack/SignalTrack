@@ -1,9 +1,5 @@
 package dev.assami.signaltrack.shared.engine
 
-import kotlin.time.Instant
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
-import dev.assami.signaltrack.core.sentinel.isWithinHours
 import dev.assami.signaltrack.core.model.ProximityLevel
 import dev.assami.signaltrack.core.presence.PresenceEvent
 import dev.assami.signaltrack.core.sentinel.DeviceRole
@@ -12,6 +8,7 @@ import dev.assami.signaltrack.core.sentinel.LowBatteryEpisode
 import dev.assami.signaltrack.core.sentinel.SentinelHealth
 import dev.assami.signaltrack.core.sentinel.SentinelHealthConfig
 import dev.assami.signaltrack.core.sentinel.SentinelStatus
+import dev.assami.signaltrack.core.sentinel.isWithinHours
 import dev.assami.signaltrack.shared.model.AppDeviceRecord
 import dev.assami.signaltrack.shared.model.JournalType
 import dev.assami.signaltrack.shared.model.SightingRecord
@@ -29,6 +26,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -37,9 +36,15 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import kotlin.time.Instant
 
 /** Événement en attente d'envoi (le téléphone peut être hors ligne au moment de la perte). */
-data class PendingEvent(val key: String, val trackedId: String?, val type: String, val occurredMs: Long)
+data class PendingEvent(
+    val key: String,
+    val trackedId: String?,
+    val type: String,
+    val occurredMs: Long,
+)
 
 data class SentinelState(
     val enabled: Boolean = false,
@@ -84,19 +89,28 @@ class SentinelCoordinator(
         _state.value = _state.value.copy(iosConditions = conditions)
     }
 
-    override suspend fun onPresenceEvent(device: TrackedDeviceRecord, event: PresenceEvent) {
+    override suspend fun onPresenceEvent(
+        device: TrackedDeviceRecord,
+        event: PresenceEvent,
+    ) {
         val me = this.device ?: return
         if (me.role != DeviceRole.SENTINEL || suspended(event.timestampMs)) return
-        val type = when (event) {
-            is PresenceEvent.Lost -> "lost"
-            is PresenceEvent.Recovered -> "recovered"
-            is PresenceEvent.ThresholdCrossed -> "threshold_crossed"
-        }
+        val type =
+            when (event) {
+                is PresenceEvent.Lost -> "lost"
+                is PresenceEvent.Recovered -> "recovered"
+                is PresenceEvent.ThresholdCrossed -> "threshold_crossed"
+            }
         enqueue(PendingEvent("${me.id}:${device.id}:$type:${event.timestampMs}", device.id, type, event.timestampMs))
         flushEvents()
     }
 
-    override suspend fun onSeen(device: TrackedDeviceRecord, smoothedRssi: Double, proximity: ProximityLevel, atMs: Long) {
+    override suspend fun onSeen(
+        device: TrackedDeviceRecord,
+        smoothedRssi: Double,
+        proximity: ProximityLevel,
+        atMs: Long,
+    ) {
         val me = this.device ?: return
         if (me.role != DeviceRole.SENTINEL) return
         val last = lastSightingSent[device.id]
@@ -136,7 +150,10 @@ class SentinelCoordinator(
     }
 
     /** Signale un événement de ligne (autorisé pour tout téléphone du compte). */
-    suspend fun reportLine(outage: Boolean, atMs: Long) {
+    suspend fun reportLine(
+        outage: Boolean,
+        atMs: Long,
+    ) {
         val me = device ?: return
         if (!signedIn()) return
         val type = if (outage) "line_outage" else "line_restored"
@@ -174,13 +191,17 @@ class SentinelCoordinator(
         }.onFailure { mutex.withLock { batch.forEach { s -> pendingSightings.getOrPut(s.deviceId) { s } } } }
     }
 
-    fun statusOf(other: AppDeviceRecord, nowMs: Long): SentinelStatus = SentinelHealth.status(other.lastHeartbeatMs, nowMs, healthConfig)
+    fun statusOf(
+        other: AppDeviceRecord,
+        nowMs: Long,
+    ): SentinelStatus = SentinelHealth.status(other.lastHeartbeatMs, nowMs, healthConfig)
 
     // --- persistance de la file d'événements ---------------------------------------------------
-    private suspend fun enqueue(e: PendingEvent) = mutex.withLock {
-        val list = pending()
-        if (list.none { it.key == e.key }) save((list + e).takeLast(MAX_PENDING))
-    }
+    private suspend fun enqueue(e: PendingEvent) =
+        mutex.withLock {
+            val list = pending()
+            if (list.none { it.key == e.key }) save((list + e).takeLast(MAX_PENDING))
+        }
 
     private suspend fun pending(): List<PendingEvent> {
         val raw = repo.store.meta(META_PENDING) ?: return emptyList()
@@ -198,9 +219,17 @@ class SentinelCoordinator(
     }
 
     private suspend fun save(list: List<PendingEvent>) {
-        val arr = JsonArray(list.map { e ->
-            buildJsonObject { put("k", e.key); put("d", e.trackedId); put("t", e.type); put("at", e.occurredMs.toString()) } as JsonObject
-        })
+        val arr =
+            JsonArray(
+                list.map { e ->
+                    buildJsonObject {
+                        put("k", e.key)
+                        put("d", e.trackedId)
+                        put("t", e.type)
+                        put("at", e.occurredMs.toString())
+                    } as JsonObject
+                },
+            )
         repo.store.putMeta(META_PENDING, if (list.isEmpty()) null else arr.toString())
         _state.value = _state.value.copy(pendingEvents = list.size)
     }

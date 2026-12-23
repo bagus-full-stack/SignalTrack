@@ -31,7 +31,8 @@ class IsoTimeTest {
     }
 
     @Test fun roundTrips() {
-        for (v in listOf(0L, T0, T0 + 59_999, 951_782_400_000L /* 29/02/2000 */)) assertEquals(v, IsoTime.parse(IsoTime.format(v)))
+        // La dernière valeur est le 29/02/2000.
+        for (v in listOf(0L, T0, T0 + 59_999, 951_782_400_000L)) assertEquals(v, IsoTime.parse(IsoTime.format(v)))
     }
 
     @Test fun comparesVersions() {
@@ -43,179 +44,214 @@ class IsoTimeTest {
 
 class CodecsTest {
     @Test fun settingsRoundTripAndClamp() {
-        val s = UserSettings(filterKind = FilterKind.KALMAN, quietHours = QuietHours(1320, 420), lossDelaySeconds = 90,
-            discreetNotifications = true, fingerprintSalt = "0123456789abcdef0123", modifiedMs = T0)
+        val s =
+            UserSettings(
+                filterKind = FilterKind.KALMAN,
+                quietHours = QuietHours(1320, 420),
+                lossDelaySeconds = 90,
+                discreetNotifications = true,
+                fingerprintSalt = "0123456789abcdef0123",
+                modifiedMs = T0,
+            )
         val back = Codecs.decodeSettings(Codecs.encodeSettings(s))
         assertEquals(s, back)
-        val weird = kotlinx.serialization.json.Json.parseToJsonElement(
-            """{"data":{"loss_delay_s":5,"retention_days":9999,"theme":"neon","quiet_start":10},"modified_at":"2026-12-19T00:00:00Z"}""",
-        ) as kotlinx.serialization.json.JsonObject
+        val weird =
+            kotlinx.serialization.json.Json.parseToJsonElement(
+                """{"data":{"loss_delay_s":5,"retention_days":9999,"theme":"neon","quiet_start":10},"modified_at":"2026-12-19T00:00:00Z"}""",
+            ) as kotlinx.serialization.json.JsonObject
         val d = Codecs.decodeSettings(weird)
         assertEquals(10, d.lossDelaySeconds)
         assertEquals(365, d.retentionDays)
         assertNull(d.quietHours)
     }
 
-    @Test fun trackedDeviceNeverCarriesBleAddress() = runTest {
-        val repo = Repository(InMemoryLocalStore(), FakeClock(), SeqIds())
-        val r = repo.track("AA:BB:CC:DD:EE:FF", "Clés", null, "f".repeat(64))
-        val json = Codecs.encodeTracked(r).toString()
-        assertTrue("AA:BB" !in json)
-        val back = Codecs.decodeTracked(Codecs.encodeTracked(r), r)
-        assertEquals(r, back)
-        val fromOtherPhone = Codecs.decodeTracked(Codecs.encodeTracked(r), null)
-        assertNull(fromOtherPhone.platformId)
-    }
+    @Test fun trackedDeviceNeverCarriesBleAddress() =
+        runTest {
+            val repo = Repository(InMemoryLocalStore(), FakeClock(), SeqIds())
+            val r = repo.track("AA:BB:CC:DD:EE:FF", "Clés", null, "f".repeat(64))
+            val json = Codecs.encodeTracked(r).toString()
+            assertTrue("AA:BB" !in json)
+            val back = Codecs.decodeTracked(Codecs.encodeTracked(r), r)
+            assertEquals(r, back)
+            val fromOtherPhone = Codecs.decodeTracked(Codecs.encodeTracked(r), null)
+            assertNull(fromOtherPhone.platformId)
+        }
 
-    @Test fun journalDetailIsLimited() = runTest {
-        val repo = Repository(InMemoryLocalStore(), FakeClock(), SeqIds())
-        val big = (1..100).associate { "k$it" to "v".repeat(300) }
-        val j = repo.log(JournalType.LOST, null, T0, big)
-        assertTrue(Codecs.encodeJournal(j).toString().length < 2048)
-        assertEquals(j.copy(), Codecs.decodeJournal(Codecs.encodeJournal(j)))
-    }
+    @Test fun journalDetailIsLimited() =
+        runTest {
+            val repo = Repository(InMemoryLocalStore(), FakeClock(), SeqIds())
+            val big = (1..100).associate { "k$it" to "v".repeat(300) }
+            val j = repo.log(JournalType.LOST, null, T0, big)
+            assertTrue(Codecs.encodeJournal(j).toString().length < 2048)
+            assertEquals(j.copy(), Codecs.decodeJournal(Codecs.encodeJournal(j)))
+        }
 }
 
 class RepositoryTest {
-    @Test fun guestModeDoesNotEnqueue() = runTest {
-        val store = InMemoryLocalStore()
-        val repo = Repository(store, FakeClock(), SeqIds())
-        repo.track("p1", "Clés", null, null)
-        assertTrue(store.outbox().isEmpty())
-    }
+    @Test fun guestModeDoesNotEnqueue() =
+        runTest {
+            val store = InMemoryLocalStore()
+            val repo = Repository(store, FakeClock(), SeqIds())
+            repo.track("p1", "Clés", null, null)
+            assertTrue(store.outbox().isEmpty())
+        }
 
-    @Test fun trackIsIdempotentByAddressOrFingerprint() = runTest {
-        val store = InMemoryLocalStore()
-        val repo = Repository(store, FakeClock(), SeqIds()) { true }
-        val a = repo.track("p1", "Clés", "Mes clés", "a".repeat(64))
-        val b = repo.track("p2", "Clés", null, "a".repeat(64)) // adresse privée changée, même empreinte
-        assertEquals(a.id, b.id)
-        assertEquals("p2", store.trackedDevice(a.id)!!.platformId)
-        assertEquals("Mes clés", b.displayName)
-        assertEquals(1, store.trackedDevices().size)
-    }
+    @Test fun trackIsIdempotentByAddressOrFingerprint() =
+        runTest {
+            val store = InMemoryLocalStore()
+            val repo = Repository(store, FakeClock(), SeqIds()) { true }
+            val a = repo.track("p1", "Clés", "Mes clés", "a".repeat(64))
+            val b = repo.track("p2", "Clés", null, "a".repeat(64)) // adresse privée changée, même empreinte
+            assertEquals(a.id, b.id)
+            assertEquals("p2", store.trackedDevice(a.id)!!.platformId)
+            assertEquals("Mes clés", b.displayName)
+            assertEquals(1, store.trackedDevices().size)
+        }
 
-    @Test fun rulesAreUniquePerTypeAndValidated() = runTest {
-        val store = InMemoryLocalStore()
-        val repo = Repository(store, FakeClock(), SeqIds()) { true }
-        val d = repo.track("p1", "Clés", null, null)
-        val r1 = repo.setLossRule(d.id, 5)
-        val r2 = repo.setLossRule(d.id, 120)
-        assertEquals(r1.id, r2.id)
-        assertEquals(120, r2.lossDelaySeconds)
-        assertEquals(10, r1.lossDelaySeconds)
-        repo.setThresholdRule(d.id, -200)
-        assertEquals(-110, store.alertRules().first { it.type == AlertType.THRESHOLD }.thresholdDbm)
-        repo.untrack(d.id)
-        assertTrue(store.alertRules().isEmpty())
-        assertTrue(store.trackedDevices().isEmpty())
-    }
+    @Test fun rulesAreUniquePerTypeAndValidated() =
+        runTest {
+            val store = InMemoryLocalStore()
+            val repo = Repository(store, FakeClock(), SeqIds()) { true }
+            val d = repo.track("p1", "Clés", null, null)
+            val r1 = repo.setLossRule(d.id, 5)
+            val r2 = repo.setLossRule(d.id, 120)
+            assertEquals(r1.id, r2.id)
+            assertEquals(120, r2.lossDelaySeconds)
+            assertEquals(10, r1.lossDelaySeconds)
+            repo.setThresholdRule(d.id, -200)
+            assertEquals(-110, store.alertRules().first { it.type == AlertType.THRESHOLD }.thresholdDbm)
+            repo.untrack(d.id)
+            assertTrue(store.alertRules().isEmpty())
+            assertTrue(store.trackedDevices().isEmpty())
+        }
 }
 
 class SyncEngineTest {
-    private class Phone(server: FakeServer, val clock: FakeClock, prefix: String) {
+    private class Phone(
+        server: FakeServer,
+        val clock: FakeClock,
+        prefix: String,
+    ) {
         val store = InMemoryLocalStore()
         val repo = Repository(store, clock, SeqIds(prefix)) { true }
         val sync = SyncEngine(store, server.remote(), clock)
     }
 
-    @Test fun twoPhonesConverge() = runTest {
-        val clock = FakeClock()
-        val server = FakeServer(clock)
-        val a = Phone(server, clock, "aaaaaaaa-0000-4000-8000-")
-        val b = Phone(server, clock, "bbbbbbbb-0000-4000-8000-")
-        val dev = a.repo.track("macA", "Clés", null, "c".repeat(64))
-        a.repo.setLossRule(dev.id, 60)
-        a.repo.updateSettings { it.copy(discreetNotifications = true) }
-        a.sync.syncOnce()
-        assertTrue(a.store.outbox().isEmpty())
-        b.sync.syncOnce()
-        val onB = b.store.trackedDevice(dev.id)
-        assertNotNull(onB)
-        assertNull(onB!!.platformId)
-        assertEquals(1, b.store.alertRules().size)
-        assertTrue(b.store.settings().discreetNotifications)
+    @Test fun twoPhonesConverge() =
+        runTest {
+            val clock = FakeClock()
+            val server = FakeServer(clock)
+            val a = Phone(server, clock, "aaaaaaaa-0000-4000-8000-")
+            val b = Phone(server, clock, "bbbbbbbb-0000-4000-8000-")
+            val dev = a.repo.track("macA", "Clés", null, "c".repeat(64))
+            a.repo.setLossRule(dev.id, 60)
+            a.repo.updateSettings { it.copy(discreetNotifications = true) }
+            a.sync.syncOnce()
+            assertTrue(a.store.outbox().isEmpty())
+            b.sync.syncOnce()
+            val onB = b.store.trackedDevice(dev.id)
+            assertNotNull(onB)
+            assertNull(onB!!.platformId)
+            assertEquals(1, b.store.alertRules().size)
+            assertTrue(b.store.settings().discreetNotifications)
 
-        // Modifications concurrentes : la plus récente gagne partout.
-        clock.advance(1_000); a.repo.rename(dev.id, "Clés maison")
-        clock.advance(1_000); b.repo.rename(dev.id, "Clés voiture")
-        a.sync.syncOnce(); b.sync.syncOnce(); a.sync.syncOnce()
-        assertEquals("Clés voiture", a.store.trackedDevice(dev.id)!!.displayName)
-        assertEquals("Clés voiture", b.store.trackedDevice(dev.id)!!.displayName)
-        // Le champ local est conservé sur le téléphone d'origine.
-        assertEquals("macA", a.store.trackedDevice(dev.id)!!.platformId)
+            // Modifications concurrentes : la plus récente gagne partout.
+            clock.advance(1_000)
+            a.repo.rename(dev.id, "Clés maison")
+            clock.advance(1_000)
+            b.repo.rename(dev.id, "Clés voiture")
+            a.sync.syncOnce()
+            b.sync.syncOnce()
+            a.sync.syncOnce()
+            assertEquals("Clés voiture", a.store.trackedDevice(dev.id)!!.displayName)
+            assertEquals("Clés voiture", b.store.trackedDevice(dev.id)!!.displayName)
+            // Le champ local est conservé sur le téléphone d'origine.
+            assertEquals("macA", a.store.trackedDevice(dev.id)!!.platformId)
 
-        // Suppression propagée.
-        clock.advance(1_000); b.repo.untrack(dev.id)
-        b.sync.syncOnce(); a.sync.syncOnce()
-        assertTrue(a.store.trackedDevices().isEmpty())
-        assertTrue(a.store.alertRules().isEmpty())
-    }
+            // Suppression propagée.
+            clock.advance(1_000)
+            b.repo.untrack(dev.id)
+            b.sync.syncOnce()
+            a.sync.syncOnce()
+            assertTrue(a.store.trackedDevices().isEmpty())
+            assertTrue(a.store.alertRules().isEmpty())
+        }
 
-    @Test fun clockInTheFutureCannotWinForever() = runTest {
-        val clock = FakeClock()
-        val server = FakeServer(clock)
-        val a = Phone(server, clock, "aaaaaaaa-0000-4000-8000-")
-        val b = Phone(server, clock, "bbbbbbbb-0000-4000-8000-")
-        val dev = a.repo.track("m", "X", null, null)
-        a.sync.syncOnce(); b.sync.syncOnce()
-        val skewed = FakeClock(clock.now + 86_400_000) // téléphone avec un jour d'avance
-        val c = Repository(a.store, skewed, SeqIds()) { true }
-        c.rename(dev.id, "Futur")
-        a.sync.syncOnce()
-        clock.advance(10_000)
-        b.repo.rename(dev.id, "Présent")
-        b.sync.syncOnce(); a.sync.syncOnce()
-        assertEquals("Présent", a.store.trackedDevice(dev.id)!!.displayName)
-    }
+    @Test fun clockInTheFutureCannotWinForever() =
+        runTest {
+            val clock = FakeClock()
+            val server = FakeServer(clock)
+            val a = Phone(server, clock, "aaaaaaaa-0000-4000-8000-")
+            val b = Phone(server, clock, "bbbbbbbb-0000-4000-8000-")
+            val dev = a.repo.track("m", "X", null, null)
+            a.sync.syncOnce()
+            b.sync.syncOnce()
+            val skewed = FakeClock(clock.now + 86_400_000) // téléphone avec un jour d'avance
+            val c = Repository(a.store, skewed, SeqIds()) { true }
+            c.rename(dev.id, "Futur")
+            a.sync.syncOnce()
+            clock.advance(10_000)
+            b.repo.rename(dev.id, "Présent")
+            b.sync.syncOnce()
+            a.sync.syncOnce()
+            assertEquals("Présent", a.store.trackedDevice(dev.id)!!.displayName)
+        }
 
-    @Test fun retryableErrorKeepsOutboxAndBacksOff() = runTest {
-        val clock = FakeClock()
-        val server = FakeServer(clock)
-        val a = Phone(server, clock, "aaaaaaaa-0000-4000-8000-")
-        a.repo.track("m", "X", null, null)
-        server.failNext = BackendException(503, "unavailable", "indisponible")
-        assertFailsWith<BackendException> { a.sync.syncOnce() }
-        assertEquals(1, a.store.outbox().size)
-        assertEquals(1_000, a.sync.nextRetryDelayMs())
-        a.sync.syncOnce()
-        assertTrue(a.store.outbox().isEmpty())
-        assertEquals(0, a.sync.nextRetryDelayMs())
-    }
+    @Test fun retryableErrorKeepsOutboxAndBacksOff() =
+        runTest {
+            val clock = FakeClock()
+            val server = FakeServer(clock)
+            val a = Phone(server, clock, "aaaaaaaa-0000-4000-8000-")
+            a.repo.track("m", "X", null, null)
+            server.failNext = BackendException(503, "unavailable", "indisponible")
+            assertFailsWith<BackendException> { a.sync.syncOnce() }
+            assertEquals(1, a.store.outbox().size)
+            assertEquals(1_000, a.sync.nextRetryDelayMs())
+            a.sync.syncOnce()
+            assertTrue(a.store.outbox().isEmpty())
+            assertEquals(0, a.sync.nextRetryDelayMs())
+        }
 
-    @Test fun rejectedRowDoesNotBlockQueue() = runTest {
-        val clock = FakeClock()
-        val server = FakeServer(clock)
-        val a = Phone(server, clock, "aaaaaaaa-0000-4000-8000-")
-        a.repo.track("m", "X", null, null)
-        server.failNext = BackendException(400, "check_violation", "contrainte")
-        a.sync.syncOnce()
-        assertTrue(a.store.outbox().isEmpty())
-    }
+    @Test fun rejectedRowDoesNotBlockQueue() =
+        runTest {
+            val clock = FakeClock()
+            val server = FakeServer(clock)
+            val a = Phone(server, clock, "aaaaaaaa-0000-4000-8000-")
+            a.repo.track("m", "X", null, null)
+            server.failNext = BackendException(400, "check_violation", "contrainte")
+            a.sync.syncOnce()
+            assertTrue(a.store.outbox().isEmpty())
+        }
 
-    @Test fun minutesUploadedOnlyForKnownDevices() = runTest {
-        val clock = FakeClock()
-        val server = FakeServer(clock)
-        val a = Phone(server, clock, "aaaaaaaa-0000-4000-8000-")
-        val d = a.repo.track("m", "X", null, null)
-        a.store.upsertMinutes(listOf(
-            dev.assami.signaltrack.shared.model.MinuteRecord(d.id, T0, -60.0, -62, -58, 10),
-            dev.assami.signaltrack.shared.model.MinuteRecord("supprimé", T0, -60.0, -62, -58, 10),
-        ))
-        val report = a.sync.syncOnce()
-        assertEquals(1, report.uploadedMinutes)
-        assertEquals(1, server.upserts["measurement_minute"]!!.size)
-        assertTrue(a.store.pendingMinutes(10).isEmpty())
-    }
+    @Test fun minutesUploadedOnlyForKnownDevices() =
+        runTest {
+            val clock = FakeClock()
+            val server = FakeServer(clock)
+            val a = Phone(server, clock, "aaaaaaaa-0000-4000-8000-")
+            val d = a.repo.track("m", "X", null, null)
+            a.store.upsertMinutes(
+                listOf(
+                    dev.assami.signaltrack.shared.model
+                        .MinuteRecord(d.id, T0, -60.0, -62, -58, 10),
+                    dev.assami.signaltrack.shared.model
+                        .MinuteRecord("supprimé", T0, -60.0, -62, -58, 10),
+                ),
+            )
+            val report = a.sync.syncOnce()
+            assertEquals(1, report.uploadedMinutes)
+            assertEquals(1, server.upserts["measurement_minute"]!!.size)
+            assertTrue(a.store.pendingMinutes(10).isEmpty())
+        }
 
-    @Test fun pagesWithSameTimestampAreNotLost() = runTest {
-        val clock = FakeClock()
-        val server = FakeServer(clock)
-        val a = Phone(server, clock, "aaaaaaaa-0000-4000-8000-")
-        repeat(1_203) { a.repo.log(JournalType.WIFI_CHANGED, null, T0 + it) }
-        a.sync.syncOnce()
-        val b = Phone(server, clock, "bbbbbbbb-0000-4000-8000-")
-        b.sync.syncOnce()
-        assertEquals(1_203, b.store.journal().size)
-    }
+    @Test fun pagesWithSameTimestampAreNotLost() =
+        runTest {
+            val clock = FakeClock()
+            val server = FakeServer(clock)
+            val a = Phone(server, clock, "aaaaaaaa-0000-4000-8000-")
+            repeat(1_203) { a.repo.log(JournalType.WIFI_CHANGED, null, T0 + it) }
+            a.sync.syncOnce()
+            val b = Phone(server, clock, "bbbbbbbb-0000-4000-8000-")
+            b.sync.syncOnce()
+            assertEquals(1_203, b.store.journal().size)
+        }
 }

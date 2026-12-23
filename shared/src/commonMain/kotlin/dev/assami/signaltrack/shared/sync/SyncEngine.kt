@@ -1,12 +1,12 @@
 package dev.assami.signaltrack.shared.sync
 
-import dev.assami.signaltrack.shared.SharedStrings
 import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.core.sync.Backoff
 import dev.assami.signaltrack.core.sync.ConflictResolver
 import dev.assami.signaltrack.core.sync.Outbox
 import dev.assami.signaltrack.core.sync.OutboxOp
 import dev.assami.signaltrack.core.sync.needsFullResync
+import dev.assami.signaltrack.shared.SharedStrings
 import dev.assami.signaltrack.shared.platform.Clock
 import dev.assami.signaltrack.shared.remote.BackendException
 import dev.assami.signaltrack.shared.remote.RemoteSync
@@ -24,13 +24,30 @@ import kotlinx.serialization.json.jsonObject
 
 sealed class SyncStatus {
     data object Idle : SyncStatus()
+
     data object Running : SyncStatus()
-    data class Done(val atMs: Long, val pushed: Int, val pulled: Int) : SyncStatus()
-    data class Failed(val atMs: Long, val message: String, val nextRetryMs: Long) : SyncStatus()
+
+    data class Done(
+        val atMs: Long,
+        val pushed: Int,
+        val pulled: Int,
+    ) : SyncStatus()
+
+    data class Failed(
+        val atMs: Long,
+        val message: String,
+        val nextRetryMs: Long,
+    ) : SyncStatus()
+
     data object SignedOut : SyncStatus()
 }
 
-data class SyncReport(val pushed: Int, val pulled: Int, val uploadedMinutes: Int, val uploadedProbes: Int)
+data class SyncReport(
+    val pushed: Int,
+    val pulled: Int,
+    val uploadedMinutes: Int,
+    val uploadedProbes: Int,
+)
 
 /**
  * Synchronisation (annexe A.2) :
@@ -53,29 +70,32 @@ class SyncEngine(
     fun nextRetryDelayMs(): Long = Backoff.delayMs(failures)
 
     @Suppress("TooGenericExceptionCaught")
-    suspend fun syncOnce(): SyncReport = mutex.withLock {
-        _status.value = SyncStatus.Running
-        try {
-            val now = clock.nowMs()
-            val last = store.meta(META_LAST_SYNC)?.toLongOrNull()
-            if (needsFullResync(last, now)) {
-                for (t in Codecs.PULL_ORDER) store.saveSyncCursor(t, null, null)
+    suspend fun syncOnce(): SyncReport =
+        mutex.withLock {
+            _status.value = SyncStatus.Running
+            try {
+                val now = clock.nowMs()
+                val last = store.meta(META_LAST_SYNC)?.toLongOrNull()
+                if (needsFullResync(last, now)) {
+                    for (t in Codecs.PULL_ORDER) store.saveSyncCursor(t, null, null)
+                }
+                val pushed = pushOutbox()
+                val minutes = pushMinutes()
+                val probes = pushProbes()
+                var pulled = 0
+                for (t in Codecs.PULL_ORDER) pulled += pullTable(t)
+                store.putMeta(META_LAST_SYNC, now.toString())
+                failures = 0
+                _status.value = SyncStatus.Done(clock.nowMs(), pushed, pulled)
+                SyncReport(pushed, pulled, minutes, probes)
+            } catch (e: BackendException) {
+                fail(e.message ?: e.code)
+                throw e
+            } catch (e: Exception) {
+                fail(e.message ?: L10n.t(SharedStrings.networkError))
+                throw e
             }
-            val pushed = pushOutbox()
-            val minutes = pushMinutes()
-            val probes = pushProbes()
-            var pulled = 0
-            for (t in Codecs.PULL_ORDER) pulled += pullTable(t)
-            store.putMeta(META_LAST_SYNC, now.toString())
-            failures = 0
-            _status.value = SyncStatus.Done(clock.nowMs(), pushed, pulled)
-            SyncReport(pushed, pulled, minutes, probes)
-        } catch (e: BackendException) {
-            fail(e.message ?: e.code); throw e
-        } catch (e: Exception) {
-            fail(e.message ?: L10n.t(SharedStrings.networkError)); throw e
         }
-    }
 
     private fun fail(message: String) {
         failures++
@@ -90,12 +110,25 @@ class SyncEngine(
         for (table in Codecs.PUSH_ORDER) {
             val list = byTable[table] ?: continue
             for (batch in list.chunked(100)) {
-                val rows = JsonArray(batch.map { e ->
-                    val obj = json.parseToJsonElement(e.payload).jsonObject
-                    if (e.op == OutboxOp.DELETE && obj["deleted_at"] == null) {
-                        JsonObject(obj + ("deleted_at" to Codecs.primitive(dev.assami.signaltrack.shared.util.IsoTime.format(e.createdMs))))
-                    } else obj
-                })
+                val rows =
+                    JsonArray(
+                        batch.map { e ->
+                            val obj = json.parseToJsonElement(e.payload).jsonObject
+                            if (e.op == OutboxOp.DELETE && obj["deleted_at"] == null) {
+                                JsonObject(
+                                    obj + (
+                                        "deleted_at" to
+                                            Codecs.primitive(
+                                                dev.assami.signaltrack.shared.util.IsoTime
+                                                    .format(e.createdMs),
+                                            )
+                                    ),
+                                )
+                            } else {
+                                obj
+                            }
+                        },
+                    )
                 try {
                     total += remote.push(table, rows)
                     // Toutes les entrées de cette ligne, y compris les états intermédiaires compactés.
@@ -118,7 +151,12 @@ class SyncEngine(
         while (true) {
             val pending = store.pendingMinutes(500)
             if (pending.isEmpty()) break
-            val known = store.trackedDevices(includeDeleted = true).filter { it.deletedMs == null }.map { it.id }.toSet()
+            val known =
+                store
+                    .trackedDevices(includeDeleted = true)
+                    .filter { it.deletedMs == null }
+                    .map { it.id }
+                    .toSet()
             val sendable = pending.filter { it.deviceId in known }
             if (sendable.isNotEmpty()) {
                 remote.upsert(Codecs.MEASUREMENT_MINUTE, JsonArray(sendable.map(Codecs::encodeMinute)), "tracked_device_id,minute")
@@ -145,7 +183,12 @@ class SyncEngine(
             val (afterTs, afterId) = store.syncCursor(table)
             val page = remote.pull(table, afterTs, afterId, PAGE)
             if (page.isEmpty()) break
-            val pendingIds = store.outbox(5_000).filter { it.table == table }.map { it.rowId }.toSet()
+            val pendingIds =
+                store
+                    .outbox(5_000)
+                    .filter { it.table == table }
+                    .map { it.rowId }
+                    .toSet()
             for (row in page) {
                 apply(table, row, pendingIds)
                 count++
@@ -162,15 +205,29 @@ class SyncEngine(
      * les conflits (et borné les horloges en avance). Avec une modification en attente, la plus
      * récente gagne, l'horodatage local étant borné par l'heure du serveur.
      */
-    private fun remoteWins(localModified: Long?, remoteModified: Long, pending: Boolean, serverTs: Long?): Boolean {
+    private fun remoteWins(
+        localModified: Long?,
+        remoteModified: Long,
+        pending: Boolean,
+        serverTs: Long?,
+    ): Boolean {
         if (localModified == null || !pending) return true
         val local = serverTs?.let { ConflictResolver.clamp(localModified, it) } ?: localModified
         return remoteModified >= local
     }
 
     @Suppress("CyclomaticComplexMethod")
-    private suspend fun apply(table: String, row: JsonObject, pendingIds: Set<String>) {
-        val serverTs = row.str("updated_at")?.let { dev.assami.signaltrack.shared.util.IsoTime.parse(it) }
+    private suspend fun apply(
+        table: String,
+        row: JsonObject,
+        pendingIds: Set<String>,
+    ) {
+        val serverTs =
+            row.str("updated_at")?.let {
+                dev.assami.signaltrack.shared.util.IsoTime
+                    .parse(it)
+            }
+
         fun pending(id: String) = id in pendingIds
         when (table) {
             Codecs.USER_SETTING -> {
@@ -181,40 +238,53 @@ class SyncEngine(
                     store.saveSettings(r.copy(fingerprintSalt = r.fingerprintSalt ?: local.fingerprintSalt))
                 }
             }
+
             Codecs.APP_DEVICE -> {
                 val r = Codecs.decodeAppDevice(row)
                 val local = store.appDevices().firstOrNull { it.id == r.id }
-                val merged = if (local == null || remoteWins(local.modifiedMs, r.modifiedMs, pending(r.id), serverTs)) r
-                // Les champs tenus par le serveur (battement, batterie) sont toujours repris.
-                else local.copy(lastHeartbeatMs = r.lastHeartbeatMs, batteryPercent = r.batteryPercent, charging = r.charging)
+                val merged =
+                    if (local == null || remoteWins(local.modifiedMs, r.modifiedMs, pending(r.id), serverTs)) {
+                        r
+                    } else {
+                        // Les champs tenus par le serveur (battement, batterie) sont toujours repris.
+                        local.copy(lastHeartbeatMs = r.lastHeartbeatMs, batteryPercent = r.batteryPercent, charging = r.charging)
+                    }
                 store.upsertAppDevice(merged)
             }
+
             Codecs.TRACKED_DEVICE -> {
                 val local = store.trackedDevice(row.str("id") ?: return)
                 val r = Codecs.decodeTracked(row, local)
                 if (remoteWins(local?.modifiedMs, r.modifiedMs, pending(r.id), serverTs)) store.upsertTrackedDevice(r)
             }
+
             Codecs.ALERT_RULE -> {
                 val r = Codecs.decodeRule(row)
                 val local = store.alertRules().firstOrNull { it.id == r.id }
                 if (remoteWins(local?.modifiedMs, r.modifiedMs, pending(r.id), serverTs)) store.upsertAlertRule(r)
             }
+
             Codecs.JOURNAL_EVENT -> {
                 val r = Codecs.decodeJournal(row) ?: return
                 val local = store.journal().firstOrNull { it.id == r.id }
                 if (remoteWins(local?.modifiedMs, r.modifiedMs, pending(r.id), serverTs)) store.upsertJournal(r)
             }
+
             Codecs.SESSION_NOTE -> {
                 val r = Codecs.decodeNote(row)
                 val local = store.sessionNotes().firstOrNull { it.id == r.id }
                 if (remoteWins(local?.modifiedMs, r.modifiedMs, pending(r.id), serverTs)) store.upsertSessionNote(r)
             }
+
             Codecs.LINE_EPISODE -> {
                 val r = Codecs.decodeEpisode(row)
                 val local = store.lineEpisodes().firstOrNull { it.id == r.id }
                 if (remoteWins(local?.modifiedMs, r.modifiedMs, pending(r.id), serverTs)) store.upsertLineEpisode(r)
             }
-            Codecs.DEVICE_SIGHTING -> store.upsertSighting(Codecs.decodeSighting(row))
+
+            Codecs.DEVICE_SIGHTING -> {
+                store.upsertSighting(Codecs.decodeSighting(row))
+            }
         }
     }
 

@@ -1,7 +1,5 @@
 package dev.assami.signaltrack.ui.screens
 
-import dev.assami.signaltrack.ui.rememberShareWarning
-import dev.assami.signaltrack.ui.i18n.UiStrings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -30,8 +28,10 @@ import dev.assami.signaltrack.core.wifi.heatColor
 import dev.assami.signaltrack.core.wifi.heatmapSvg
 import dev.assami.signaltrack.ui.LocalGraph
 import dev.assami.signaltrack.ui.components.signalText
+import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.ui.i18n.tr
 import dev.assami.signaltrack.ui.rememberAction
+import dev.assami.signaltrack.ui.rememberShareWarning
 
 /** Carte de couverture (F-WIF-04, Android) : toucher le plan à l'endroit où l'on se trouve. */
 @Composable
@@ -42,13 +42,20 @@ fun HeatmapScreen() {
     var points by remember { mutableStateOf<List<HeatPoint>>(emptyList()) }
     var pending by remember { mutableStateOf<Offset?>(null) }
     LaunchedEffect(Unit) { points = graph.heatPoints() }
-    fun save(next: List<HeatPoint>) { points = next; act { graph.saveHeatPoints(next) } }
+
+    fun save(next: List<HeatPoint>) {
+        points = next
+        act { graph.saveHeatPoints(next) }
+    }
 
     Screen(tr(UiStrings.coverageMap), back = true) {
         item { Text(tr(UiStrings.standInARoomTap)) }
         item {
             Canvas(
-                Modifier.fillMaxWidth().aspectRatio(1f).border(1.dp, MaterialTheme.colorScheme.outline)
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .border(1.dp, MaterialTheme.colorScheme.outline)
                     .pointerInput(Unit) { detectTapGestures { pending = Offset(it.x / size.width, it.y / size.height) } },
             ) {
                 points.forEach { p ->
@@ -65,8 +72,10 @@ fun HeatmapScreen() {
                 }
             }
         }
-        if (points.isNotEmpty()) item {
-            TextButton(onClick = { warnThenShare { graph.shareImage("signaltrack-carte.svg", heatmapSvg(points)) } }) { Text(tr(UiStrings.exportImage)) }
+        if (points.isNotEmpty()) {
+            item {
+                TextButton(onClick = { warnThenShare { graph.shareImage("signaltrack-carte.svg", heatmapSvg(points)) } }) { Text(tr(UiStrings.exportImage)) }
+            }
         }
     }
 

@@ -30,24 +30,30 @@ class RoomEstimator(
 ) {
     fun offsetOf(sentinelId: String): Double = offsets[sentinelId] ?: 0.0
 
-    fun estimate(readings: List<SentinelReading>, nowMs: Long): RoomEstimate {
-        val recent = readings.filter { nowMs - it.seenAtMs <= windowMs }
-            .groupBy { it.sentinelId }
-            .mapValues { (_, list) -> list.maxBy { it.seenAtMs } }
-            .values
-            .map { it to it.smoothedRssi + offsetOf(it.sentinelId) }
-            .sortedByDescending { it.second }
+    fun estimate(
+        readings: List<SentinelReading>,
+        nowMs: Long,
+    ): RoomEstimate {
+        val recent =
+            readings
+                .filter { nowMs - it.seenAtMs <= windowMs }
+                .groupBy { it.sentinelId }
+                .mapValues { (_, list) -> list.maxBy { it.seenAtMs } }
+                .values
+                .map { it to it.smoothedRssi + offsetOf(it.sentinelId) }
+                .sortedByDescending { it.second }
         if (recent.isEmpty()) return RoomEstimate(null, Confidence.LOW, null, 0)
         if (recent.size == 1) return RoomEstimate(null, Confidence.LOW, null, 1)
         val (best, bestValue) = recent[0]
         val second = recent[1].second
         val margin = bestValue - second
         if (margin < minMarginDb) return RoomEstimate(null, Confidence.LOW, margin, recent.size)
-        val confidence = when {
-            margin >= minMarginDb * 2 && recent.size >= 3 -> Confidence.HIGH
-            margin >= minMarginDb * 1.5 || recent.size >= 3 -> Confidence.MEDIUM
-            else -> Confidence.LOW
-        }
+        val confidence =
+            when {
+                margin >= minMarginDb * 2 && recent.size >= 3 -> Confidence.HIGH
+                margin >= minMarginDb * 1.5 || recent.size >= 3 -> Confidence.MEDIUM
+                else -> Confidence.LOW
+            }
         return RoomEstimate(best.room, confidence, margin, recent.size)
     }
 
@@ -55,11 +61,18 @@ class RoomEstimator(
      * L'utilisateur confirme que l'appareil est dans [actualRoom] : on rapproche la sentinelle
      * de cette pièce de la meilleure valeur observée, par petits pas pour rester stable.
      */
-    fun calibrate(readings: List<SentinelReading>, actualRoom: String, nowMs: Long, step: Double = 0.5) {
+    fun calibrate(
+        readings: List<SentinelReading>,
+        actualRoom: String,
+        nowMs: Long,
+        step: Double = 0.5,
+    ) {
         val recent = readings.filter { nowMs - it.seenAtMs <= windowMs }
         val target = recent.firstOrNull { it.room == actualRoom } ?: return
-        val bestOther = recent.filter { it.room != actualRoom }
-            .maxOfOrNull { it.smoothedRssi + offsetOf(it.sentinelId) } ?: return
+        val bestOther =
+            recent
+                .filter { it.room != actualRoom }
+                .maxOfOrNull { it.smoothedRssi + offsetOf(it.sentinelId) } ?: return
         val targetValue = target.smoothedRssi + offsetOf(target.sentinelId)
         val needed = bestOther + minMarginDb - targetValue
         if (needed > 0) {
@@ -71,14 +84,22 @@ class RoomEstimator(
 }
 
 /** Relevé confirmé par l'utilisateur, avec les RSSI sans correction, pour mesurer l'étalonnage (F-ROM-04). */
-data class CalibrationSample(val actualRoom: String, val readings: List<SentinelReading>) {
+data class CalibrationSample(
+    val actualRoom: String,
+    val readings: List<SentinelReading>,
+) {
     companion object {
         /** Nombre de relevés bien estimés avant (sans correction) et après (avec [offsets]). */
-        fun accuracy(samples: List<CalibrationSample>, offsets: Map<String, Double>, minMarginDb: Double): Pair<Int, Int> {
-            fun hits(o: Map<String, Double>) = samples.count { s ->
-                val now = s.readings.maxOfOrNull { it.seenAtMs } ?: return@count false
-                RoomEstimator(minMarginDb = minMarginDb, offsets = o.toMutableMap()).estimate(s.readings, now).room == s.actualRoom
-            }
+        fun accuracy(
+            samples: List<CalibrationSample>,
+            offsets: Map<String, Double>,
+            minMarginDb: Double,
+        ): Pair<Int, Int> {
+            fun hits(o: Map<String, Double>) =
+                samples.count { s ->
+                    val now = s.readings.maxOfOrNull { it.seenAtMs } ?: return@count false
+                    RoomEstimator(minMarginDb = minMarginDb, offsets = o.toMutableMap()).estimate(s.readings, now).room == s.actualRoom
+                }
             return hits(emptyMap()) to hits(offsets)
         }
     }
@@ -89,11 +110,14 @@ data class CalibrationSample(val actualRoom: String, val readings: List<Sentinel
  * ne l'a vu pendant le délai de perte.
  */
 object MultiSentinelLoss {
-    fun isLost(lastSeenBySentinel: Map<String, Long>, lossDelayMs: Long, nowMs: Long): Boolean {
+    fun isLost(
+        lastSeenBySentinel: Map<String, Long>,
+        lossDelayMs: Long,
+        nowMs: Long,
+    ): Boolean {
         val mostRecent = lastSeenBySentinel.values.maxOrNull() ?: return true
         return nowMs - mostRecent >= lossDelayMs
     }
 
-    fun lastSeen(lastSeenBySentinel: Map<String, Long>): Pair<String, Long>? =
-        lastSeenBySentinel.maxByOrNull { it.value }?.toPair()
+    fun lastSeen(lastSeenBySentinel: Map<String, Long>): Pair<String, Long>? = lastSeenBySentinel.maxByOrNull { it.value }?.toPair()
 }

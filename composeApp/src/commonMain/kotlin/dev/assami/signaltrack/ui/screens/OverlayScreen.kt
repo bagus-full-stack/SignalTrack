@@ -1,6 +1,5 @@
 package dev.assami.signaltrack.ui.screens
 
-import dev.assami.signaltrack.ui.i18n.UiStrings
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -16,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import dev.assami.signaltrack.ui.LocalGraph
 import dev.assami.signaltrack.ui.components.SignalChart
+import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.ui.i18n.tr
 
 private const val WINDOW_MS = 10 * 60_000L
@@ -32,13 +32,16 @@ fun OverlayScreen() {
     var series by remember { mutableStateOf<List<List<Double>>>(emptyList()) }
     LaunchedEffect(selected, now) {
         val from = now - WINDOW_MS
-        series = selected.map { id ->
-            val byBucket = graph.store.measurements(id, from, now)
-                .groupBy { ((it.timestampMs - from) * BUCKETS / (WINDOW_MS + 1)).toInt() }
-            var last = -100.0
-            // Une tranche sans mesure retombe au plancher : l'appareil n'était pas entendu.
-            List(BUCKETS) { i -> byBucket[i]?.map { it.rssiSmoothed }?.average()?.also { last = it } ?: if (byBucket[i - 1] != null) last else -100.0 }
-        }
+        series =
+            selected.map { id ->
+                val byBucket =
+                    graph.store
+                        .measurements(id, from, now)
+                        .groupBy { ((it.timestampMs - from) * BUCKETS / (WINDOW_MS + 1)).toInt() }
+                var last = -100.0
+                // Une tranche sans mesure retombe au plancher : l'appareil n'était pas entendu.
+                List(BUCKETS) { i -> byBucket[i]?.map { it.rssiSmoothed }?.average()?.also { last = it } ?: if (byBucket[i - 1] != null) last else -100.0 }
+            }
     }
     Screen(tr(UiStrings.compareCurves), back = true) {
         item { Text(tr(UiStrings.last10MinutesUpTo)) }

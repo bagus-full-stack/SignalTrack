@@ -55,65 +55,75 @@ object Codecs {
 
     // --- accès typés -------------------------------------------------------------------------
     fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.contentOrNull
+
     fun JsonObject.int(k: String): Int? = (this[k] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.let { it.intOrNull ?: it.doubleOrNull?.toInt() }
+
     fun JsonObject.dbl(k: String): Double? = (this[k] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.doubleOrNull
+
     fun JsonObject.bool(k: String): Boolean? = (this[k] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.booleanOrNull
+
     fun JsonObject.time(k: String): Long? = str(k)?.let { IsoTime.parse(it) }
+
     private fun JsonObject.req(k: String): String = str(k) ?: error("colonne $k manquante")
 
     // --- user_setting ------------------------------------------------------------------------
-    fun encodeSettings(s: UserSettings) = buildJsonObject {
-        put("data", buildJsonObject {
-            put("filter_kind", s.filterKind.name.lowercase())
-            put("filter_window", s.filterWindow)
-            put("rssi_at_one_meter", s.rssiAtOneMeter)
-            put("loss_delay_s", s.lossDelaySeconds)
-            put("quiet_start", s.quietHours?.startMinute)
-            put("quiet_end", s.quietHours?.endMinute)
-            put("discreet_notifications", s.discreetNotifications)
-            put("retention_days", s.retentionDays)
-            put("unknown_device_alerts", s.unknownDeviceAlerts)
-            put("line_monitoring", s.lineMonitoring)
-            put("line_interval_min", s.lineIntervalMinutes)
-            put("line_target", s.lineTarget)
-            put("line_probes", s.lineProbes)
-            put("line_on_cellular", s.lineOnCellular)
-            put("line_degraded_loss_pct", s.lineDegradedLossPct)
-            put("line_latency_factor", s.lineLatencyFactor)
-            put("room_margin_db", s.roomMarginDb)
-            put("quality_good_latency_ms", s.qualityGoodLatencyMs)
-            put("quality_poor_latency_ms", s.qualityPoorLatencyMs)
-            put("quality_good_loss_pct", s.qualityGoodLossPct)
-            put("quality_poor_loss_pct", s.qualityPoorLossPct)
-            put("quality_good_rssi", s.qualityGoodRssi)
-            put("quality_poor_rssi", s.qualityPoorRssi)
-            put("heartbeat_min", s.heartbeatMinutes)
-            put("out_of_range_s", s.outOfRangeSeconds)
-            put("low_battery_pct", s.lowBatteryPercent)
-            put("very_close_offset", s.veryCloseOffset)
-            put("close_offset", s.closeOffset)
-            put("tracker_min", s.trackerMinutes)
-            put("tracker_contexts", s.trackerContexts)
-            put("line_control_target", s.lineControlTarget)
-            put("line_outage_alert_min", s.lineOutageAlertMinutes)
-            put("ack_relaunch_min", s.ackRelaunchMinutes)
-            put("suspend_from_hour", s.suspendFromHour)
-            put("suspend_to_hour", s.suspendToHour)
-            put("signal_percent", s.signalInPercent)
-            put("default_threshold_dbm", s.defaultThresholdDbm)
-            put("theme", s.theme.name.lowercase())
-            put("language", s.language)
-            put("email_fallback", s.emailFallback)
-            put("fingerprint_salt", s.fingerprintSalt)
-        })
-        put("modified_at", ts(s.modifiedMs))
-    }
+    fun encodeSettings(s: UserSettings) =
+        buildJsonObject {
+            put(
+                "data",
+                buildJsonObject {
+                    put("filter_kind", s.filterKind.name.lowercase())
+                    put("filter_window", s.filterWindow)
+                    put("rssi_at_one_meter", s.rssiAtOneMeter)
+                    put("loss_delay_s", s.lossDelaySeconds)
+                    put("quiet_start", s.quietHours?.startMinute)
+                    put("quiet_end", s.quietHours?.endMinute)
+                    put("discreet_notifications", s.discreetNotifications)
+                    put("retention_days", s.retentionDays)
+                    put("unknown_device_alerts", s.unknownDeviceAlerts)
+                    put("line_monitoring", s.lineMonitoring)
+                    put("line_interval_min", s.lineIntervalMinutes)
+                    put("line_target", s.lineTarget)
+                    put("line_probes", s.lineProbes)
+                    put("line_on_cellular", s.lineOnCellular)
+                    put("line_degraded_loss_pct", s.lineDegradedLossPct)
+                    put("line_latency_factor", s.lineLatencyFactor)
+                    put("room_margin_db", s.roomMarginDb)
+                    put("quality_good_latency_ms", s.qualityGoodLatencyMs)
+                    put("quality_poor_latency_ms", s.qualityPoorLatencyMs)
+                    put("quality_good_loss_pct", s.qualityGoodLossPct)
+                    put("quality_poor_loss_pct", s.qualityPoorLossPct)
+                    put("quality_good_rssi", s.qualityGoodRssi)
+                    put("quality_poor_rssi", s.qualityPoorRssi)
+                    put("heartbeat_min", s.heartbeatMinutes)
+                    put("out_of_range_s", s.outOfRangeSeconds)
+                    put("low_battery_pct", s.lowBatteryPercent)
+                    put("very_close_offset", s.veryCloseOffset)
+                    put("close_offset", s.closeOffset)
+                    put("tracker_min", s.trackerMinutes)
+                    put("tracker_contexts", s.trackerContexts)
+                    put("line_control_target", s.lineControlTarget)
+                    put("line_outage_alert_min", s.lineOutageAlertMinutes)
+                    put("ack_relaunch_min", s.ackRelaunchMinutes)
+                    put("suspend_from_hour", s.suspendFromHour)
+                    put("suspend_to_hour", s.suspendToHour)
+                    put("signal_percent", s.signalInPercent)
+                    put("default_threshold_dbm", s.defaultThresholdDbm)
+                    put("theme", s.theme.name.lowercase())
+                    put("language", s.language)
+                    put("email_fallback", s.emailFallback)
+                    put("fingerprint_salt", s.fingerprintSalt)
+                },
+            )
+            put("modified_at", ts(s.modifiedMs))
+        }
 
     @Suppress("ComplexCondition", "CyclomaticComplexMethod")
     fun decodeSettings(row: JsonObject): UserSettings {
         val d = row["data"] as? JsonObject ?: JsonObject(emptyMap())
         val def = UserSettings()
-        val qs = d.int("quiet_start"); val qe = d.int("quiet_end")
+        val qs = d.int("quiet_start")
+        val qe = d.int("quiet_end")
         return UserSettings(
             filterKind = d.str("filter_kind")?.let { k -> FilterKind.entries.firstOrNull { it.name.equals(k, true) } } ?: def.filterKind,
             filterWindow = d.int("filter_window")?.coerceIn(3, 30) ?: def.filterWindow,
@@ -160,45 +170,51 @@ object Codecs {
     }
 
     // --- app_device --------------------------------------------------------------------------
-    fun encodeAppDevice(r: AppDeviceRecord) = buildJsonObject {
-        put("id", r.id)
-        put("platform", r.platform.name.lowercase())
-        put("role", r.role.name.lowercase())
-        put("name", r.name)
-        put("room", r.room)
-        put("room_offset_db", r.roomOffsetDb)
-        put("app_version", r.appVersion)
-        put("modified_at", ts(r.modifiedMs))
-        put("deleted_at", ts(r.deletedMs))
-    }
+    fun encodeAppDevice(r: AppDeviceRecord) =
+        buildJsonObject {
+            put("id", r.id)
+            put("platform", r.platform.name.lowercase())
+            put("role", r.role.name.lowercase())
+            put("name", r.name)
+            put("room", r.room)
+            put("room_offset_db", r.roomOffsetDb)
+            put("app_version", r.appVersion)
+            put("modified_at", ts(r.modifiedMs))
+            put("deleted_at", ts(r.deletedMs))
+        }
 
-    fun decodeAppDevice(o: JsonObject) = AppDeviceRecord(
-        id = o.req("id"),
-        platform = if (o.str("platform") == "ios") Platform.IOS else Platform.ANDROID,
-        role = if (o.str("role") == "sentinel") DeviceRole.SENTINEL else DeviceRole.RECEIVER,
-        name = o.req("name"),
-        room = o.str("room"),
-        roomOffsetDb = o.dbl("room_offset_db") ?: 0.0,
-        lastHeartbeatMs = o.time("last_heartbeat_at"),
-        batteryPercent = o.int("battery_percent"),
-        charging = o.bool("charging"),
-        appVersion = o.str("app_version"),
-        modifiedMs = o.time("modified_at") ?: 0,
-        deletedMs = o.time("deleted_at"),
-    )
+    fun decodeAppDevice(o: JsonObject) =
+        AppDeviceRecord(
+            id = o.req("id"),
+            platform = if (o.str("platform") == "ios") Platform.IOS else Platform.ANDROID,
+            role = if (o.str("role") == "sentinel") DeviceRole.SENTINEL else DeviceRole.RECEIVER,
+            name = o.req("name"),
+            room = o.str("room"),
+            roomOffsetDb = o.dbl("room_offset_db") ?: 0.0,
+            lastHeartbeatMs = o.time("last_heartbeat_at"),
+            batteryPercent = o.int("battery_percent"),
+            charging = o.bool("charging"),
+            appVersion = o.str("app_version"),
+            modifiedMs = o.time("modified_at") ?: 0,
+            deletedMs = o.time("deleted_at"),
+        )
 
     // --- tracked_device ----------------------------------------------------------------------
-    fun encodeTracked(r: TrackedDeviceRecord) = buildJsonObject {
-        put("id", r.id)
-        put("display_name", r.displayName.take(60))
-        put("fingerprint_hash", r.fingerprintHash)
-        put("rssi_at_one_meter", r.rssiAtOneMeter)
-        put("modified_at", ts(r.modifiedMs))
-        put("deleted_at", ts(r.deletedMs))
-    }
+    fun encodeTracked(r: TrackedDeviceRecord) =
+        buildJsonObject {
+            put("id", r.id)
+            put("display_name", r.displayName.take(60))
+            put("fingerprint_hash", r.fingerprintHash)
+            put("rssi_at_one_meter", r.rssiAtOneMeter)
+            put("modified_at", ts(r.modifiedMs))
+            put("deleted_at", ts(r.deletedMs))
+        }
 
     /** Les champs locaux de la version existante sont conservés. */
-    fun decodeTracked(o: JsonObject, local: TrackedDeviceRecord?) = TrackedDeviceRecord(
+    fun decodeTracked(
+        o: JsonObject,
+        local: TrackedDeviceRecord?,
+    ) = TrackedDeviceRecord(
         id = o.req("id"),
         platformId = local?.platformId,
         displayName = o.req("display_name"),
@@ -213,44 +229,49 @@ object Codecs {
     )
 
     // --- alert_rule --------------------------------------------------------------------------
-    fun encodeRule(r: AlertRuleRecord) = buildJsonObject {
-        put("id", r.id)
-        put("tracked_device_id", r.deviceId)
-        put("type", r.type.api)
-        put("threshold_dbm", r.thresholdDbm)
-        put("loss_delay_s", r.lossDelaySeconds)
-        put("enabled", r.enabled)
-        put("modified_at", ts(r.modifiedMs))
-        put("deleted_at", ts(r.deletedMs))
-    }
+    fun encodeRule(r: AlertRuleRecord) =
+        buildJsonObject {
+            put("id", r.id)
+            put("tracked_device_id", r.deviceId)
+            put("type", r.type.api)
+            put("threshold_dbm", r.thresholdDbm)
+            put("loss_delay_s", r.lossDelaySeconds)
+            put("enabled", r.enabled)
+            put("modified_at", ts(r.modifiedMs))
+            put("deleted_at", ts(r.deletedMs))
+        }
 
-    fun decodeRule(o: JsonObject) = AlertRuleRecord(
-        id = o.req("id"),
-        deviceId = o.req("tracked_device_id"),
-        type = if (o.str("type") == "loss") AlertType.LOSS else AlertType.THRESHOLD,
-        thresholdDbm = o.int("threshold_dbm"),
-        lossDelaySeconds = o.int("loss_delay_s"),
-        enabled = o.bool("enabled") ?: true,
-        modifiedMs = o.time("modified_at") ?: 0,
-        deletedMs = o.time("deleted_at"),
-    )
+    fun decodeRule(o: JsonObject) =
+        AlertRuleRecord(
+            id = o.req("id"),
+            deviceId = o.req("tracked_device_id"),
+            type = if (o.str("type") == "loss") AlertType.LOSS else AlertType.THRESHOLD,
+            thresholdDbm = o.int("threshold_dbm"),
+            lossDelaySeconds = o.int("loss_delay_s"),
+            enabled = o.bool("enabled") ?: true,
+            modifiedMs = o.time("modified_at") ?: 0,
+            deletedMs = o.time("deleted_at"),
+        )
 
     // --- journal_event -----------------------------------------------------------------------
-    fun encodeJournal(r: JournalRecord) = buildJsonObject {
-        put("id", r.id)
-        put("tracked_device_id", r.deviceId)
-        put("type", r.type.api)
-        put("occurred_at", ts(r.occurredMs))
-        put("detail", JsonObject(r.detail.mapValues { JsonPrimitive(it.value) }))
-        put("modified_at", ts(r.modifiedMs))
-        put("deleted_at", ts(r.deletedMs))
-    }
+    fun encodeJournal(r: JournalRecord) =
+        buildJsonObject {
+            put("id", r.id)
+            put("tracked_device_id", r.deviceId)
+            put("type", r.type.api)
+            put("occurred_at", ts(r.occurredMs))
+            put("detail", JsonObject(r.detail.mapValues { JsonPrimitive(it.value) }))
+            put("modified_at", ts(r.modifiedMs))
+            put("deleted_at", ts(r.deletedMs))
+        }
 
     fun decodeJournal(o: JsonObject): JournalRecord? {
         val type = JournalType.fromApi(o.str("type") ?: return null) ?: return null
-        val detail = (o["detail"] as? JsonObject)?.mapNotNull { (k, v) ->
-            (v as? JsonPrimitive)?.takeUnless { it is JsonNull }?.let { k to it.content }
-        }?.toMap() ?: emptyMap()
+        val detail =
+            (o["detail"] as? JsonObject)
+                ?.mapNotNull { (k, v) ->
+                    (v as? JsonPrimitive)?.takeUnless { it is JsonNull }?.let { k to it.content }
+                }?.toMap() ?: emptyMap()
         return JournalRecord(
             id = o.req("id"),
             deviceId = o.str("tracked_device_id"),
@@ -263,85 +284,94 @@ object Codecs {
     }
 
     // --- session_note ------------------------------------------------------------------------
-    fun encodeNote(r: SessionNoteRecord) = buildJsonObject {
-        put("id", r.id)
-        put("tracked_device_id", r.deviceId)
-        put("started_at", ts(r.startedMs))
-        put("ended_at", ts(r.endedMs))
-        put("note", r.note.take(500))
-        put("modified_at", ts(r.modifiedMs))
-        put("deleted_at", ts(r.deletedMs))
-    }
+    fun encodeNote(r: SessionNoteRecord) =
+        buildJsonObject {
+            put("id", r.id)
+            put("tracked_device_id", r.deviceId)
+            put("started_at", ts(r.startedMs))
+            put("ended_at", ts(r.endedMs))
+            put("note", r.note.take(500))
+            put("modified_at", ts(r.modifiedMs))
+            put("deleted_at", ts(r.deletedMs))
+        }
 
-    fun decodeNote(o: JsonObject) = SessionNoteRecord(
-        id = o.req("id"),
-        deviceId = o.req("tracked_device_id"),
-        startedMs = o.time("started_at") ?: 0,
-        endedMs = o.time("ended_at"),
-        note = o.req("note"),
-        modifiedMs = o.time("modified_at") ?: 0,
-        deletedMs = o.time("deleted_at"),
-    )
+    fun decodeNote(o: JsonObject) =
+        SessionNoteRecord(
+            id = o.req("id"),
+            deviceId = o.req("tracked_device_id"),
+            startedMs = o.time("started_at") ?: 0,
+            endedMs = o.time("ended_at"),
+            note = o.req("note"),
+            modifiedMs = o.time("modified_at") ?: 0,
+            deletedMs = o.time("deleted_at"),
+        )
 
     // --- line_episode (pas de suppression logique côté serveur) --------------------------------
-    fun encodeEpisode(r: LineEpisodeRecord) = buildJsonObject {
-        put("id", r.id)
-        put("app_device_id", r.appDeviceId)
-        put("kind", r.kind)
-        put("cause", r.cause)
-        put("started_at", ts(r.startedMs))
-        put("ended_at", ts(r.endedMs))
-        put("modified_at", ts(r.modifiedMs))
-    }
+    fun encodeEpisode(r: LineEpisodeRecord) =
+        buildJsonObject {
+            put("id", r.id)
+            put("app_device_id", r.appDeviceId)
+            put("kind", r.kind)
+            put("cause", r.cause)
+            put("started_at", ts(r.startedMs))
+            put("ended_at", ts(r.endedMs))
+            put("modified_at", ts(r.modifiedMs))
+        }
 
-    fun decodeEpisode(o: JsonObject) = LineEpisodeRecord(
-        id = o.req("id"),
-        appDeviceId = o.req("app_device_id"),
-        kind = o.req("kind"),
-        cause = o.str("cause"),
-        startedMs = o.time("started_at") ?: 0,
-        endedMs = o.time("ended_at"),
-        modifiedMs = o.time("modified_at") ?: 0,
-    )
+    fun decodeEpisode(o: JsonObject) =
+        LineEpisodeRecord(
+            id = o.req("id"),
+            appDeviceId = o.req("app_device_id"),
+            kind = o.req("kind"),
+            cause = o.str("cause"),
+            startedMs = o.time("started_at") ?: 0,
+            endedMs = o.time("ended_at"),
+            modifiedMs = o.time("modified_at") ?: 0,
+        )
 
     // --- tables en ajout seul (upsert direct, protégées par RLS) -------------------------------
-    fun encodeMinute(r: MinuteRecord) = buildJsonObject {
-        put("tracked_device_id", r.deviceId)
-        put("minute", IsoTime.format(r.minuteStartMs - r.minuteStartMs % 60_000))
-        put("rssi_avg", r.rssiAvg)
-        put("rssi_min", r.rssiMin)
-        put("rssi_max", r.rssiMax)
-        put("samples", r.samples)
-    }
+    fun encodeMinute(r: MinuteRecord) =
+        buildJsonObject {
+            put("tracked_device_id", r.deviceId)
+            put("minute", IsoTime.format(r.minuteStartMs - r.minuteStartMs % 60_000))
+            put("rssi_avg", r.rssiAvg)
+            put("rssi_min", r.rssiMin)
+            put("rssi_max", r.rssiMax)
+            put("samples", r.samples)
+        }
 
-    fun encodeSighting(r: SightingRecord) = buildJsonObject {
-        put("tracked_device_id", r.deviceId)
-        put("sentinel_device_id", r.sentinelId)
-        put("seen_at", IsoTime.format(r.seenMs))
-        put("rssi_smoothed", r.rssiSmoothed)
-        put("proximity", r.proximity)
-    }
+    fun encodeSighting(r: SightingRecord) =
+        buildJsonObject {
+            put("tracked_device_id", r.deviceId)
+            put("sentinel_device_id", r.sentinelId)
+            put("seen_at", IsoTime.format(r.seenMs))
+            put("rssi_smoothed", r.rssiSmoothed)
+            put("proximity", r.proximity)
+        }
 
-    fun decodeSighting(o: JsonObject) = SightingRecord(
-        deviceId = o.req("tracked_device_id"),
-        sentinelId = o.req("sentinel_device_id"),
-        seenMs = o.time("seen_at") ?: 0,
-        rssiSmoothed = o.dbl("rssi_smoothed"),
-        proximity = o.int("proximity"),
-    )
+    fun decodeSighting(o: JsonObject) =
+        SightingRecord(
+            deviceId = o.req("tracked_device_id"),
+            sentinelId = o.req("sentinel_device_id"),
+            seenMs = o.time("seen_at") ?: 0,
+            rssiSmoothed = o.dbl("rssi_smoothed"),
+            proximity = o.int("proximity"),
+        )
 
-    fun encodeProbe(r: LineProbeRecord) = buildJsonObject {
-        put("id", r.id)
-        put("app_device_id", r.appDeviceId)
-        put("probed_at", IsoTime.format(r.probedMs))
-        put("median_ms", r.medianMs)
-        put("loss_pct", r.lossPct.coerceIn(0.0, 100.0))
-        put("jitter_ms", r.jitterMs)
-        put("network_type", r.networkType)
-        put("rssi_dbm", r.rssi)
-        put("control_reachable", r.controlReachable)
-    }
+    fun encodeProbe(r: LineProbeRecord) =
+        buildJsonObject {
+            put("id", r.id)
+            put("app_device_id", r.appDeviceId)
+            put("probed_at", IsoTime.format(r.probedMs))
+            put("median_ms", r.medianMs)
+            put("loss_pct", r.lossPct.coerceIn(0.0, 100.0))
+            put("jitter_ms", r.jitterMs)
+            put("network_type", r.networkType)
+            put("rssi_dbm", r.rssi)
+            put("control_reachable", r.controlReachable)
+        }
 
     fun primitive(v: String?): JsonElement = if (v == null) JsonNull else JsonPrimitive(v)
+
     fun JsonElement.text(): String? = (this as? JsonPrimitive)?.takeUnless { it is JsonNull }?.jsonPrimitive?.contentOrNull
 }

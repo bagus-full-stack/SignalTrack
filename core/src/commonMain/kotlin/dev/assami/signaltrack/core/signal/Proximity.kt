@@ -25,40 +25,58 @@ data class ProximityThresholds(
     val closeAbove: Int get() = rssiAtOneMeter - closeOffset
 }
 
-class ProximityClassifier(var thresholds: ProximityThresholds = ProximityThresholds()) {
+class ProximityClassifier(
+    var thresholds: ProximityThresholds = ProximityThresholds(),
+) {
     private var last: ProximityLevel? = null
 
     /** Classe une valeur ; [present] = faux quand l'appareil n'est plus détecté. */
-    fun classify(smoothedRssi: Double?, present: Boolean = true): ProximityLevel {
+    fun classify(
+        smoothedRssi: Double?,
+        present: Boolean = true,
+    ): ProximityLevel {
         if (!present || smoothedRssi == null) return ProximityLevel.OUT_OF_RANGE.also { last = it }
         val t = thresholds
-        val raw = when {
-            smoothedRssi >= t.veryCloseAbove -> ProximityLevel.VERY_CLOSE
-            smoothedRssi >= t.closeAbove -> ProximityLevel.CLOSE
-            else -> ProximityLevel.FAR
-        }
+        val raw =
+            when {
+                smoothedRssi >= t.veryCloseAbove -> ProximityLevel.VERY_CLOSE
+                smoothedRssi >= t.closeAbove -> ProximityLevel.CLOSE
+                else -> ProximityLevel.FAR
+            }
         val previous = last
         // En descente de niveau, on exige de franchir le seuil de hysteresisDb avant de changer.
-        val level = if (previous != null && previous != ProximityLevel.OUT_OF_RANGE && raw.order > previous.order) {
-            val boundary = if (previous == ProximityLevel.VERY_CLOSE) t.veryCloseAbove else t.closeAbove
-            if (smoothedRssi > boundary - t.hysteresisDb) previous else raw
-        } else raw
+        val level =
+            if (previous != null && previous != ProximityLevel.OUT_OF_RANGE && raw.order > previous.order) {
+                val boundary = if (previous == ProximityLevel.VERY_CLOSE) t.veryCloseAbove else t.closeAbove
+                if (smoothedRssi > boundary - t.hysteresisDb) previous else raw
+            } else {
+                raw
+            }
         last = level
         return level
     }
 
-    fun reset() { last = null }
+    fun reset() {
+        last = null
+    }
 
     companion object {
         /**
          * Calibration à 1 m : médiane des mesures, robuste aux valeurs aberrantes.
          * Exige au moins 10 mesures pour être fiable.
          */
-        fun calibrate(samples: List<Int>, base: ProximityThresholds = ProximityThresholds()): ProximityThresholds {
+        fun calibrate(
+            samples: List<Int>,
+            base: ProximityThresholds = ProximityThresholds(),
+        ): ProximityThresholds {
             require(samples.size >= 10) { L10n.t(CoreStrings.calibrationNeedsSamples) }
             val sorted = samples.sorted()
-            val median = if (sorted.size % 2 == 1) sorted[sorted.size / 2]
-            else (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2
+            val median =
+                if (sorted.size % 2 == 1) {
+                    sorted[sorted.size / 2]
+                } else {
+                    (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2
+                }
             return base.copy(rssiAtOneMeter = median)
         }
     }
@@ -68,9 +86,10 @@ class ProximityClassifier(var thresholds: ProximityThresholds = ProximityThresho
  * Intervalle du retour radar (F-ANA-02) : plus l'appareil est proche, plus les bips sont rapprochés.
  * Renvoie null quand l'appareil est hors de portée (aucun retour).
  */
-fun radarIntervalMs(level: ProximityLevel): Long? = when (level) {
-    ProximityLevel.VERY_CLOSE -> 200
-    ProximityLevel.CLOSE -> 600
-    ProximityLevel.FAR -> 1500
-    ProximityLevel.OUT_OF_RANGE -> null
-}
+fun radarIntervalMs(level: ProximityLevel): Long? =
+    when (level) {
+        ProximityLevel.VERY_CLOSE -> 200
+        ProximityLevel.CLOSE -> 600
+        ProximityLevel.FAR -> 1500
+        ProximityLevel.OUT_OF_RANGE -> null
+    }

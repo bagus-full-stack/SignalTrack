@@ -18,10 +18,24 @@ class ParcoursTest {
     @Test
     fun accueilPuisModeDemo() {
         rule.onNodeWithText("Essayer sans appareil (mode démo)").performClick()
-        rule.waitUntil(5_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Mes appareils")).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) {
+            rule
+                .onAllNodes(
+                    androidx.compose.ui.test
+                        .hasText("Mes appareils"),
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
         rule.onNodeWithText("Mes appareils").assertIsDisplayed()
         rule.onNodeWithText("Ajouter un appareil").performClick()
         // Le générateur de démo publie des appareils simulés en moins de 2 secondes.
-        rule.waitUntil(5_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Suivre")).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) {
+            rule
+                .onAllNodes(
+                    androidx.compose.ui.test
+                        .hasText("Suivre"),
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
     }
 }

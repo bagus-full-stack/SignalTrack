@@ -1,20 +1,16 @@
 package dev.assami.signaltrack.shared
 
-import dev.assami.signaltrack.core.rooms.SentinelReading
-import dev.assami.signaltrack.core.rooms.CalibrationSample
-import dev.assami.signaltrack.core.scan.RetentionPolicy
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.Mutex
-import dev.assami.signaltrack.core.wifi.HeatPoint
-import kotlinx.coroutines.flow.collectLatest
-import dev.assami.signaltrack.core.alerts.NotificationKind
-import dev.assami.signaltrack.core.alerts.AlertNotification
-import dev.assami.signaltrack.shared.model.JournalType
 import dev.assami.signaltrack.core.L10n
-import dev.assami.signaltrack.core.scan.DeviceFilter
-import dev.assami.signaltrack.core.scan.SortOrder
+import dev.assami.signaltrack.core.alerts.AlertNotification
+import dev.assami.signaltrack.core.alerts.NotificationKind
 import dev.assami.signaltrack.core.model.Platform
+import dev.assami.signaltrack.core.rooms.CalibrationSample
+import dev.assami.signaltrack.core.rooms.SentinelReading
+import dev.assami.signaltrack.core.scan.DeviceFilter
+import dev.assami.signaltrack.core.scan.RetentionPolicy
+import dev.assami.signaltrack.core.scan.SortOrder
 import dev.assami.signaltrack.core.sentinel.DeviceRole
+import dev.assami.signaltrack.core.wifi.HeatPoint
 import dev.assami.signaltrack.shared.auth.AuthService
 import dev.assami.signaltrack.shared.auth.AuthState
 import dev.assami.signaltrack.shared.demo.DemoBleScanner
@@ -29,6 +25,7 @@ import dev.assami.signaltrack.shared.engine.TrackingEngine
 import dev.assami.signaltrack.shared.engine.UnknownDeviceService
 import dev.assami.signaltrack.shared.engine.WifiAssistantService
 import dev.assami.signaltrack.shared.model.AppDeviceRecord
+import dev.assami.signaltrack.shared.model.JournalType
 import dev.assami.signaltrack.shared.platform.BleScanner
 import dev.assami.signaltrack.shared.platform.Clock
 import dev.assami.signaltrack.shared.platform.DeviceInfo
@@ -55,19 +52,26 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Planification système (WorkManager / BGTaskScheduler, service de premier plan Android). */
 interface BackgroundScheduler {
     fun schedulePeriodicSync()
+
     fun scheduleLineMonitor(intervalMinutes: Int)
+
     fun cancelLineMonitor()
+
     /** Service de premier plan Android (type connectedDevice) ; sans effet sur iOS. */
     fun startBackgroundTracking()
+
     fun stopBackgroundTracking()
 }
 
@@ -108,14 +112,17 @@ data class AppStatus(
 )
 
 /** Assemblage des services (injection manuelle, sans framework). */
-class AppGraph(val platform: PlatformServices) {
+class AppGraph(
+    val platform: PlatformServices,
+) {
     val clock get() = platform.clock
     val store get() = platform.store
     val auth get() = platform.auth
 
-    val repo = Repository(platform.store, platform.clock, platform.ids) {
-        canSync()
-    }
+    val repo =
+        Repository(platform.store, platform.clock, platform.ids) {
+            canSync()
+        }
 
     private val _status = MutableStateFlow(AppStatus())
     val status: StateFlow<AppStatus> = _status.asStateFlow()
@@ -126,41 +133,56 @@ class AppGraph(val platform: PlatformServices) {
     private val wifiSource: WifiProvider get() = if (_status.value.demo) demoWifi else platform.wifi
     private val proberSource: NetworkProber get() = if (_status.value.demo) demoProber else platform.prober
 
-    private val delegatingWifi = object : WifiProvider {
-        override val capabilities get() = wifiSource.capabilities
-        override suspend fun connected() = wifiSource.connected()
-        override suspend fun scan() = wifiSource.scan()
-        override val scanThrottled get() = wifiSource.scanThrottled
-    }
-    private val delegatingProber = object : NetworkProber {
-        override suspend fun probe(target: ProbeTarget, count: Int) = proberSource.probe(target, count)
-        override fun currentNetworkType() = proberSource.currentNetworkType()
-        override fun isOnline() = proberSource.isOnline()
-    }
+    private val delegatingWifi =
+        object : WifiProvider {
+            override val capabilities get() = wifiSource.capabilities
+
+            override suspend fun connected() = wifiSource.connected()
+
+            override suspend fun scan() = wifiSource.scan()
+
+            override val scanThrottled get() = wifiSource.scanThrottled
+        }
+    private val delegatingProber =
+        object : NetworkProber {
+            override suspend fun probe(
+                target: ProbeTarget,
+                count: Int,
+            ) = proberSource.probe(target, count)
+
+            override fun currentNetworkType() = proberSource.currentNetworkType()
+
+            override fun isOnline() = proberSource.isOnline()
+        }
 
     private var cachedTarget: ProbeTarget = ProbeTarget.CONTROL
 
     val tracking = TrackingEngine(repo, platform.clock, platform.notifier)
     val sync: SyncEngine? = platform.remote?.let { SyncEngine(platform.store, it, platform.clock) }
-    val sentinel: SentinelCoordinator? = if (platform.api != null && platform.remote != null) {
-        SentinelCoordinator(repo, platform.api, platform.remote, platform.clock, platform.info, ::canSentinel)
-    } else null
-    val line = LineMonitorService(
-        repo = repo,
-        prober = delegatingProber,
-        wifi = delegatingWifi,
-        clock = platform.clock,
-        ids = platform.ids,
-        notifier = platform.notifier,
-        appDeviceId = { thisDevice().id },
-        primaryTarget = { cachedTarget },
-        onLineEvent = { outage, at -> sentinel?.reportLine(outage, at) },
-    )
+    val sentinel: SentinelCoordinator? =
+        if (platform.api != null && platform.remote != null) {
+            SentinelCoordinator(repo, platform.api, platform.remote, platform.clock, platform.info, ::canSentinel)
+        } else {
+            null
+        }
+    val line =
+        LineMonitorService(
+            repo = repo,
+            prober = delegatingProber,
+            wifi = delegatingWifi,
+            clock = platform.clock,
+            ids = platform.ids,
+            notifier = platform.notifier,
+            appDeviceId = { thisDevice().id },
+            primaryTarget = { cachedTarget },
+            onLineEvent = { outage, at -> sentinel?.reportLine(outage, at) },
+        )
     val unknown = UnknownDeviceService(repo, platform.clock, platform.notifier, delegatingWifi, ::deviceSalt)
     val wifi = WifiAssistantService(delegatingWifi, delegatingProber, repo, platform.clock, { cachedTarget })
-    val export = ExportService(repo, platform.clock, platform.info, platform.ids, platform.sharer, platform.pdf, platform.api) {
-        (platform.auth?.state?.value as? AuthState.SignedIn)?.account?.userId
-    }
+    val export =
+        ExportService(repo, platform.clock, platform.info, platform.ids, platform.sharer, platform.pdf, platform.api) {
+            (platform.auth?.state?.value as? AuthState.SignedIn)?.account?.userId
+        }
     val rooms = RoomService()
     private val gatt = Mutex()
     val push: PushHandler? = platform.api?.let { PushHandler(it, platform.notifier, platform.clock) }
@@ -181,10 +203,11 @@ class AppGraph(val platform: PlatformServices) {
     }
 
     private suspend fun loadConsents() {
-        _status.value = _status.value.copy(
-            syncConsent = store.meta(META_SYNC_CONSENT) == "1",
-            sentinelConsent = store.meta(META_SENTINEL_CONSENT) == "1",
-        )
+        _status.value =
+            _status.value.copy(
+                syncConsent = store.meta(META_SYNC_CONSENT) == "1",
+                sentinelConsent = store.meta(META_SENTINEL_CONSENT) == "1",
+            )
     }
 
     suspend fun setSyncConsent(granted: Boolean) {
@@ -204,10 +227,12 @@ class AppGraph(val platform: PlatformServices) {
         store.putMeta(META_SENTINEL_CONSENT, if (granted) "1" else null)
         _status.value = _status.value.copy(sentinelConsent = granted)
     }
+
     val hasBackend get() = platform.auth != null
 
     suspend fun thisDevice(): AppDeviceRecord =
-        _status.value.thisDevice ?: repo.thisDevice(platform.info.platform, platform.info.defaultDeviceName, platform.info.appVersion)
+        _status.value.thisDevice ?: repo
+            .thisDevice(platform.info.platform, platform.info.defaultDeviceName, platform.info.appVersion)
             .also { d -> _status.value = _status.value.copy(thisDevice = d) }
 
     private fun deviceSalt(): String = platform.secure.get(KEY_DEVICE_SALT) ?: platform.ids.uuid().also { platform.secure.put(KEY_DEVICE_SALT, it) }
@@ -227,19 +252,31 @@ class AppGraph(val platform: PlatformServices) {
             cachedTarget = targetFrom(settings.lineTarget)
             tracking.reload()
             restoreScanFilter()
-            _status.value = _status.value.copy(
-                ready = true,
-                onboardingDone = store.meta(META_ONBOARDING) == "1",
-                demo = store.meta(META_DEMO) == "1",
-            )
+            _status.value =
+                _status.value.copy(
+                    ready = true,
+                    onboardingDone = store.meta(META_ONBOARDING) == "1",
+                    demo = store.meta(META_DEMO) == "1",
+                )
             if (_status.value.demo) startScan()
             if (settings.lineMonitoring) platform.scheduler.scheduleLineMonitor(settings.lineIntervalMinutes.coerceAtLeast(15))
             checkVersion()
         }
         // Rechargement du moteur à chaque changement des données qui le configurent.
-        scope.launch { store.observeSettings().distinctUntilChanged().collect { s ->
-            applyLanguage(s.language); cachedTarget = targetFrom(s.lineTarget); tracking.reload() } }
-        scope.launch { store.observeTrackedDevices().map { l -> l.map { it.id to it.modifiedMs } }.distinctUntilChanged().collect { tracking.reload() } }
+        scope.launch {
+            store.observeSettings().distinctUntilChanged().collect { s ->
+                applyLanguage(s.language)
+                cachedTarget = targetFrom(s.lineTarget)
+                tracking.reload()
+            }
+        }
+        scope.launch {
+            store
+                .observeTrackedDevices()
+                .map { l -> l.map { it.id to it.modifiedMs } }
+                .distinctUntilChanged()
+                .collect { tracking.reload() }
+        }
         // F-MON-01 : 1 ou 5 min tant que l'application ou son service est actif.
         scope.launch {
             store.observeSettings().map { it.lineMonitoring to it.lineIntervalMinutes }.distinctUntilChanged().collectLatest { (on, minutes) ->
@@ -252,34 +289,42 @@ class AppGraph(val platform: PlatformServices) {
         scope.launch {
             store.observeAlertRules().distinctUntilChanged().collect { rules ->
                 tracking.reload()
-                if (rules.any { it.enabled && it.deletedMs == null }) runCatching { platform.scheduler.startBackgroundTracking() }
-                else if (thisDevice().role != DeviceRole.SENTINEL) platform.scheduler.stopBackgroundTracking()
+                if (rules.any { it.enabled && it.deletedMs == null }) {
+                    runCatching { platform.scheduler.startBackgroundTracking() }
+                } else if (thisDevice().role != DeviceRole.SENTINEL) {
+                    platform.scheduler.stopBackgroundTracking()
+                }
             }
         }
         // Le moteur publie l'état des widgets à chaque changement visible.
         scope.launch {
-            tracking.state.map { s -> s.tracked.map { Triple(it.record.id, it.proximity, it.lastSeenMs?.div(30_000)) } }
-                .distinctUntilChanged().collect { publishWidgets() }
+            tracking.state
+                .map { s -> s.tracked.map { Triple(it.record.id, it.proximity, it.lastSeenMs?.div(30_000)) } }
+                .distinctUntilChanged()
+                .collect { publishWidgets() }
         }
         platform.auth?.let { a ->
             scope.launch {
-                a.state.combine(status.map { it.syncConsent }) { st, consent -> st is AuthState.SignedIn && consent }
-                    .distinctUntilChanged().collect { if (it) onSignedIn() }
+                a.state
+                    .combine(status.map { it.syncConsent }) { st, consent -> st is AuthState.SignedIn && consent }
+                    .distinctUntilChanged()
+                    .collect { if (it) onSignedIn() }
             }
         }
-        loops = scope.launch {
-            var minute = 0
-            purgeExpired()
-            while (isActive) {
-                delay(60_000)
-                minute++
-                runCatching { sentinel?.onMinute() }
-                runCatching { unknown.evaluate() }
-                if (minute % 60 == 0) purgeExpired()
-                // F-SEN-13 : avec une sentinelle, la dernière détection doit dater de moins d'une minute.
-                if (minute % 5 == 0 || store.appDevices().any { it.role == DeviceRole.SENTINEL }) runCatching { syncNow() }
+        loops =
+            scope.launch {
+                var minute = 0
+                purgeExpired()
+                while (isActive) {
+                    delay(60_000)
+                    minute++
+                    runCatching { sentinel?.onMinute() }
+                    runCatching { unknown.evaluate() }
+                    if (minute % 60 == 0) purgeExpired()
+                    // F-SEN-13 : avec une sentinelle, la dernière détection doit dater de moins d'une minute.
+                    if (minute % 5 == 0 || store.appDevices().any { it.role == DeviceRole.SENTINEL }) runCatching { syncNow() }
+                }
             }
-        }
     }
 
     /** F-DAT-04 et F-JRN-05 : purge même sans scan en cours. */
@@ -292,7 +337,12 @@ class AppGraph(val platform: PlatformServices) {
     }
 
     private fun targetFrom(custom: String?): ProbeTarget {
-        custom?.trim()?.removePrefix("https://")?.substringBefore('/')?.takeIf(::isSingleHost)?.let { return ProbeTarget(it, 443) }
+        custom
+            ?.trim()
+            ?.removePrefix("https://")
+            ?.substringBefore('/')
+            ?.takeIf(::isSingleHost)
+            ?.let { return ProbeTarget(it, 443) }
         // Par défaut : la fonction ping du backend, qui répond 204 sans authentification.
         return platform.pingUrlHost?.let { ProbeTarget(it, 443, useHttp = true, path = "/functions/v1/ping") } ?: ProbeTarget.CONTROL
     }
@@ -326,7 +376,10 @@ class AppGraph(val platform: PlatformServices) {
     }
 
     /** F-BAT-02 : une alerte par épisode ; l'épisode se ferme quand la batterie remonte de 5 points. */
-    private suspend fun alertLowBattery(deviceId: String, percent: Int) {
+    private suspend fun alertLowBattery(
+        deviceId: String,
+        percent: Int,
+    ) {
         val threshold = store.settings().lowBatteryPercent
         val key = "low_battery_$deviceId"
         if (percent >= threshold + 5) store.putMeta(key, null)
@@ -338,10 +391,20 @@ class AppGraph(val platform: PlatformServices) {
     }
 
     /** F-BLE-02 : les filtres se conservent d'un lancement à l'autre (local, jamais synchronisé). */
-    fun setScanFilter(filter: DeviceFilter, order: SortOrder) {
+    fun setScanFilter(
+        filter: DeviceFilter,
+        order: SortOrder,
+    ) {
         tracking.setFilter(filter, order)
-        val saved = listOf(filter.minRssi ?: "", filter.hideUnnamed, filter.onlyInRange, order.name, filter.serviceUuid ?: "",
-            filter.nameQuery).joinToString("|")
+        val saved =
+            listOf(
+                filter.minRssi ?: "",
+                filter.hideUnnamed,
+                filter.onlyInRange,
+                order.name,
+                filter.serviceUuid ?: "",
+                filter.nameQuery,
+            ).joinToString("|")
         scope?.launch { store.putMeta(META_SCAN_FILTER, saved) }
     }
 
@@ -360,22 +423,33 @@ class AppGraph(val platform: PlatformServices) {
     }
 
     /** Relevés d'étalonnage des pièces (locaux, 50 au plus) : « pièce|sentinelle,pièce,rssi,date|… » (F-ROM-04). */
-    suspend fun calibrationSamples(): List<CalibrationSample> = store.meta(META_CALIBRATION).orEmpty().lines().mapNotNull { line ->
-        val parts = line.split('|')
-        val readings = parts.drop(1).mapNotNull { r ->
-            val f = r.split('\t')
-            SentinelReading(f[0], f.getOrNull(1) ?: return@mapNotNull null, f.getOrNull(2)?.toDoubleOrNull() ?: return@mapNotNull null,
-                f.getOrNull(3)?.toLongOrNull() ?: return@mapNotNull null)
+    suspend fun calibrationSamples(): List<CalibrationSample> =
+        store.meta(META_CALIBRATION).orEmpty().lines().mapNotNull { line ->
+            val parts = line.split('|')
+            val readings =
+                parts.drop(1).mapNotNull { r ->
+                    val f = r.split('\t')
+                    SentinelReading(
+                        f[0],
+                        f.getOrNull(1) ?: return@mapNotNull null,
+                        f.getOrNull(2)?.toDoubleOrNull() ?: return@mapNotNull null,
+                        f.getOrNull(3)?.toLongOrNull() ?: return@mapNotNull null,
+                    )
+                }
+            if (readings.isEmpty()) null else CalibrationSample(parts[0], readings)
         }
-        if (readings.isEmpty()) null else CalibrationSample(parts[0], readings)
-    }
 
     suspend fun addCalibrationSample(sample: CalibrationSample) {
         val all = (calibrationSamples() + sample).takeLast(50)
-        store.putMeta(META_CALIBRATION, all.joinToString("\n") { s ->
-            (listOf(s.actualRoom) +
-                s.readings.map { "${it.sentinelId}\t${it.room}\t${it.smoothedRssi}\t${it.seenAtMs}" }).joinToString("|") { it.replace('\n', ' ') }
-        })
+        store.putMeta(
+            META_CALIBRATION,
+            all.joinToString("\n") { s ->
+                (
+                    listOf(s.actualRoom) +
+                        s.readings.map { "${it.sentinelId}\t${it.room}\t${it.smoothedRssi}\t${it.seenAtMs}" }
+                ).joinToString("|") { it.replace('\n', ' ') }
+            },
+        )
     }
 
     suspend fun completeOnboarding() {
@@ -383,7 +457,10 @@ class AppGraph(val platform: PlatformServices) {
         _status.value = _status.value.copy(onboardingDone = true)
     }
 
-    suspend fun setRole(role: DeviceRole, room: String?) {
+    suspend fun setRole(
+        role: DeviceRole,
+        room: String?,
+    ) {
         if (role == DeviceRole.SENTINEL && !canSentinel()) return
         if (role == DeviceRole.SENTINEL && store.appDevices().count { it.role == DeviceRole.SENTINEL && it.id != thisDevice().id } >= 5) {
             error(L10n.t(SharedStrings.atMost5SentinelsPer))
@@ -394,7 +471,10 @@ class AppGraph(val platform: PlatformServices) {
         if (role == DeviceRole.SENTINEL) platform.scheduler.startBackgroundTracking()
     }
 
-    suspend fun setLineMonitoring(enabled: Boolean, intervalMinutes: Int) {
+    suspend fun setLineMonitoring(
+        enabled: Boolean,
+        intervalMinutes: Int,
+    ) {
         repo.updateSettings { it.copy(lineMonitoring = enabled, lineIntervalMinutes = intervalMinutes.coerceIn(1, 60)) }
         // Le planificateur système ne descend pas sous 15 min ; en dessous, la boucle de l'application prend le relais.
         if (enabled) platform.scheduler.scheduleLineMonitor(intervalMinutes.coerceAtLeast(15)) else platform.scheduler.cancelLineMonitor()
@@ -402,26 +482,39 @@ class AppGraph(val platform: PlatformServices) {
 
     /** Points de la carte de couverture (F-WIF-04), gardés sur ce téléphone. */
     suspend fun heatPoints(): List<HeatPoint> = store.meta("heatmap")?.lines()?.mapNotNull(HeatPoint::decode) ?: emptyList()
+
     suspend fun saveHeatPoints(points: List<HeatPoint>) = store.putMeta("heatmap", points.joinToString("\n") { it.encode() }.ifEmpty { null })
-    suspend fun shareImage(name: String, svg: String) = platform.sharer.share(name, "image/svg+xml", svg.encodeToByteArray())
+
+    suspend fun shareImage(
+        name: String,
+        svg: String,
+    ) = platform.sharer.share(name, "image/svg+xml", svg.encodeToByteArray())
 
     suspend fun sightings(trackedDeviceId: String) = platform.api?.sightings(trackedDeviceId) ?: emptyList()
 
     suspend fun checkVersion() {
         // Aucune requête réseau tant que la synchronisation n'est pas activée.
         val api = platform.api?.takeIf { _status.value.syncConsent } ?: return
-        val policy = runCatching { api.minVersion(platform.info.platform.name.lowercase()) }.getOrNull() ?: return
+        val policy =
+            runCatching {
+                api.minVersion(
+                    platform.info.platform.name
+                        .lowercase(),
+                )
+            }.getOrNull() ?: return
         val v = platform.info.appVersion
-        _status.value = _status.value.copy(
-            updateRequired = SemVer.isBelow(v, policy.minSupported),
-            updateAvailable = policy.latest.takeIf { SemVer.isBelow(v, it) },
-        )
+        _status.value =
+            _status.value.copy(
+                updateRequired = SemVer.isBelow(v, policy.minSupported),
+                updateAvailable = policy.latest.takeIf { SemVer.isBelow(v, it) },
+            )
     }
 
     private fun publishWidgets() {
-        val items = tracking.state.value.tracked.take(4).map {
-            WidgetItem(it.record.id, it.record.displayName, it.proximity.name, it.rssi, it.lastSeenMs)
-        }
+        val items =
+            tracking.state.value.tracked.take(4).map {
+                WidgetItem(it.record.id, it.record.displayName, it.proximity.name, it.rssi, it.lastSeenMs)
+            }
         platform.widgets.publish(WidgetSnapshot(items, platform.clock.nowMs()))
     }
 
@@ -460,9 +553,10 @@ class AppGraph(val platform: PlatformServices) {
 
     companion object {
         /** F-NET-06 : une seule cible, ni liste ni plage d'adresses. */
-        fun isSingleHost(value: String) = value.length <= 253 &&
-            Regex("[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+").matches(value) &&
-            !Regex(".*\\.\\d+-\\d+").matches(value)
+        fun isSingleHost(value: String) =
+            value.length <= 253 &&
+                Regex("[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+").matches(value) &&
+                !Regex(".*\\.\\d+-\\d+").matches(value)
 
         const val KEY_DEVICE_SALT = "device_salt"
         const val META_ONBOARDING = "onboarding_done"

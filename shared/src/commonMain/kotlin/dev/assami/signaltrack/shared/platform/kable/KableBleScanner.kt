@@ -33,33 +33,39 @@ class KableBleScanner(
 
     // shortcut: API dépréciée par Kable, à remplacer par une détection par plateforme à sa suppression.
     @Suppress("DEPRECATION_ERROR")
-    override val radioState: StateFlow<RadioState> = Bluetooth.availability.map {
-        when (it) {
-            is Bluetooth.Availability.Available -> RadioState.ON
-            is Bluetooth.Availability.Unavailable -> {
-                val reason = it.reason.toString().lowercase()
-                when {
-                    "unauthor" in reason || "denied" in reason -> RadioState.UNAUTHORIZED
-                    "unsupported" in reason -> RadioState.UNSUPPORTED
-                    else -> RadioState.OFF
-                }
-            }
-        }
-    }.stateIn(scope, SharingStarted.Eagerly, RadioState.ON)
+    override val radioState: StateFlow<RadioState> =
+        Bluetooth.availability
+            .map {
+                when (it) {
+                    is Bluetooth.Availability.Available -> {
+                        RadioState.ON
+                    }
 
-    override fun advertisements(): Flow<Advertisement> = Scanner().advertisements.map { a ->
-        val id = a.identifier.toString()
-        seen[id] = a
-        Advertisement(
-            platformId = id,
-            name = a.name ?: a.peripheralName,
-            rssi = a.rssi,
-            timestampMs = clock.nowMs(),
-            txPower = a.txPower,
-            serviceUuids = a.uuids.map { it.toString() },
-            manufacturerId = a.manufacturerData?.code,
-        )
-    }
+                    is Bluetooth.Availability.Unavailable -> {
+                        val reason = it.reason.toString().lowercase()
+                        when {
+                            "unauthor" in reason || "denied" in reason -> RadioState.UNAUTHORIZED
+                            "unsupported" in reason -> RadioState.UNSUPPORTED
+                            else -> RadioState.OFF
+                        }
+                    }
+                }
+            }.stateIn(scope, SharingStarted.Eagerly, RadioState.ON)
+
+    override fun advertisements(): Flow<Advertisement> =
+        Scanner().advertisements.map { a ->
+            val id = a.identifier.toString()
+            seen[id] = a
+            Advertisement(
+                platformId = id,
+                name = a.name ?: a.peripheralName,
+                rssi = a.rssi,
+                timestampMs = clock.nowMs(),
+                txPower = a.txPower,
+                serviceUuids = a.uuids.map { it.toString() },
+                manufacturerId = a.manufacturerData?.code,
+            )
+        }
 
     override suspend fun readBatteryLevel(platformId: String): Int? {
         val ad = seen[platformId] ?: return null

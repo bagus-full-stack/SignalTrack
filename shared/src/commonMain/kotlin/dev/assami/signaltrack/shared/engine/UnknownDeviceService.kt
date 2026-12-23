@@ -1,6 +1,5 @@
 package dev.assami.signaltrack.shared.engine
 
-import dev.assami.signaltrack.shared.SharedStrings
 import dev.assami.signaltrack.core.L10n.t
 import dev.assami.signaltrack.core.alerts.AlertNotification
 import dev.assami.signaltrack.core.alerts.NotificationKind
@@ -11,6 +10,7 @@ import dev.assami.signaltrack.core.tracking.Observation
 import dev.assami.signaltrack.core.tracking.ObservationStatus
 import dev.assami.signaltrack.core.tracking.TrackerConfig
 import dev.assami.signaltrack.core.tracking.UnknownDeviceDetector
+import dev.assami.signaltrack.shared.SharedStrings
 import dev.assami.signaltrack.shared.model.JournalType
 import dev.assami.signaltrack.shared.platform.Clock
 import dev.assami.signaltrack.shared.platform.Notifier
@@ -22,7 +22,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-data class SuspiciousDevice(val observation: Observation, val name: String?, val lastRssi: Int?, val platformId: String?)
+data class SuspiciousDevice(
+    val observation: Observation,
+    val name: String?,
+    val lastRssi: Int?,
+    val platformId: String?,
+)
 
 /**
  * Alerte d'appareil inconnu qui vous suit (section 5.12). Tout reste sur le téléphone :
@@ -58,28 +63,39 @@ class UnknownDeviceService(
         val settings = repo.store.settings()
         enabled = settings.unknownDeviceAlerts
         detector.config = detector.config.copy(minFollowMs = settings.trackerMinutes * 60_000L, minContextChanges = settings.trackerContexts)
-        trackedPlatformIds = repo.store.trackedDevices().mapNotNull { it.platformId }.toSet()
+        trackedPlatformIds =
+            repo.store
+                .trackedDevices()
+                .mapNotNull { it.platformId }
+                .toSet()
         if (!enabled) return
         val now = clock.nowMs()
         val visible: Map<String, Advertisement>
         mutex.withLock {
-            if (!restored) { detector.restore(repo.store.observations()); restored = true }
-            visible = window.toMap(); window.clear()
+            if (!restored) {
+                detector.restore(repo.store.observations())
+                restored = true
+            }
+            visible = window.toMap()
+            window.clear()
         }
         val bssid = runCatching { wifi.connected()?.bssid }.getOrNull()
         // Les appareils suivis sont exclus dès la réception ; les appareils marqués connus via leur statut.
         val known = emptySet<String>()
-        val newAlerts = mutex.withLock {
-            context.update(visible.keys, bssid)
-            lastAd.putAll(visible)
-            detector.observe(visible.keys, context.contextId, now, known).also { detector.purge(now) }
-        }
+        val newAlerts =
+            mutex.withLock {
+                context.update(visible.keys, bssid)
+                lastAd.putAll(visible)
+                detector.observe(visible.keys, context.contextId, now, known).also { detector.purge(now) }
+            }
         for (o in newAlerts) {
             val ad = lastAd[o.fingerprint]
             repo.log(JournalType.UNKNOWN_DEVICE, null, now, mapOf("minutes" to ((o.lastSeenMs - o.firstSeenMs) / 60_000).toString()))
             notifier.show(
                 AlertNotification(
-                    NotificationKind.UNKNOWN_DEVICE, null, t(SharedStrings.unknownDeviceNearby),
+                    NotificationKind.UNKNOWN_DEVICE,
+                    null,
+                    t(SharedStrings.unknownDeviceNearby),
                     t(SharedStrings.anUnknownBluetoothDeviceSeems((o.lastSeenMs - o.firstSeenMs) / 60_000)),
                     now,
                     actionKey = o.fingerprint,
@@ -96,17 +112,32 @@ class UnknownDeviceService(
 
     /** Recharge les listes depuis le stockage, sans attendre la prochaine évaluation. */
     suspend fun load() {
-        mutex.withLock { if (!restored) { detector.restore(repo.store.observations()); restored = true } }
+        mutex.withLock {
+            if (!restored) {
+                detector.restore(repo.store.observations())
+                restored = true
+            }
+        }
         persist()
     }
 
     suspend fun forget(fingerprint: String) = setStatus(fingerprint, ObservationStatus.UNKNOWN)
+
     suspend fun markKnown(fingerprint: String) = setStatus(fingerprint, ObservationStatus.KNOWN)
+
     suspend fun ignore(fingerprint: String) = setStatus(fingerprint, ObservationStatus.IGNORED)
 
-    private suspend fun setStatus(fp: String, status: ObservationStatus) {
+    private suspend fun setStatus(
+        fp: String,
+        status: ObservationStatus,
+    ) {
         // Action venue d'une notification : le détecteur n'est peut-être pas encore restauré.
-        mutex.withLock { if (!restored) { detector.restore(repo.store.observations()); restored = true } }
+        mutex.withLock {
+            if (!restored) {
+                detector.restore(repo.store.observations())
+                restored = true
+            }
+        }
         mutex.withLock { detector.setStatus(fp, status) }
         persist()
     }
@@ -115,9 +146,10 @@ class UnknownDeviceService(
         val all = mutex.withLock { detector.all() }
         repo.store.saveObservations(all)
         _listed.value = all.filter { it.status != ObservationStatus.UNKNOWN }
-        _alerts.value = all.filter { it.alertedAtMs != null && it.status == ObservationStatus.UNKNOWN }.map {
-            val ad = lastAd[it.fingerprint]
-            SuspiciousDevice(it, ad?.name, ad?.rssi, ad?.platformId)
-        }
+        _alerts.value =
+            all.filter { it.alertedAtMs != null && it.status == ObservationStatus.UNKNOWN }.map {
+                val ad = lastAd[it.fingerprint]
+                SuspiciousDevice(it, ad?.name, ad?.rssi, ad?.platformId)
+            }
     }
 }

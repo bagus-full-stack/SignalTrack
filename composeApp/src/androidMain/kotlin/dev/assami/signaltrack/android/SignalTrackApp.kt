@@ -3,6 +3,7 @@ package dev.assami.signaltrack.android
 import android.app.Application
 import android.content.Intent
 import dev.assami.signaltrack.BuildConfig
+import dev.assami.signaltrack.android.widget.GlanceWidgetBridge
 import dev.assami.signaltrack.shared.AppGraph
 import dev.assami.signaltrack.shared.PlatformServices
 import dev.assami.signaltrack.shared.platform.RandomIds
@@ -23,7 +24,6 @@ import dev.assami.signaltrack.shared.remote.supabase.SupabaseRemoteSync
 import dev.assami.signaltrack.shared.remote.supabase.SupabaseServerApi
 import dev.assami.signaltrack.shared.remote.supabase.createBackendClient
 import dev.assami.signaltrack.shared.store.sql.SqlDelightLocalStore
-import dev.assami.signaltrack.android.widget.GlanceWidgetBridge
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.CoroutineScope
@@ -44,27 +44,28 @@ class SignalTrackApp : Application() {
         val configured = url.startsWith("https://") && !url.contains("example.invalid")
         val client = if (configured) createBackendClient(BackendConfig(url, BuildConfig.SUPABASE_ANON_KEY, BuildConfig.GOOGLE_WEB_CLIENT_ID)) else null
         val api = client?.let { SupabaseServerApi(it, "$url/functions/v1") }
-        graph = AppGraph(
-            PlatformServices(
-                clock = clock,
-                ble = KableBleScanner(clock, scope),
-                wifi = AndroidWifiProvider(this),
-                prober = KtorProber(KtorProber.client(HttpClient(OkHttp)), AndroidNetworkStatus(this)),
-                notifier = AndroidNotifier(this) { Intent(this, MainActivity::class.java) },
-                info = AndroidDeviceInfo(this, BuildConfig.VERSION_NAME),
-                secure = secure,
-                ids = RandomIds(),
-                sharer = AndroidFileSharer(this),
-                pdf = AndroidPdfRenderer(),
-                widgets = GlanceWidgetBridge(this, scope),
-                scheduler = AndroidScheduler(this),
-                store = SqlDelightLocalStore(DatabaseFactory.driver(this, secure)),
-                auth = if (client != null && api != null) SupabaseAuthService(client, api, scope) else null,
-                api = api,
-                remote = client?.let { SupabaseRemoteSync(it) },
-                pingUrlHost = if (configured) url.removePrefix("https://").substringBefore('/') else null,
-            ),
-        )
+        graph =
+            AppGraph(
+                PlatformServices(
+                    clock = clock,
+                    ble = KableBleScanner(clock, scope),
+                    wifi = AndroidWifiProvider(this),
+                    prober = KtorProber(KtorProber.client(HttpClient(OkHttp)), AndroidNetworkStatus(this)),
+                    notifier = AndroidNotifier(this) { Intent(this, MainActivity::class.java) },
+                    info = AndroidDeviceInfo(this, BuildConfig.VERSION_NAME),
+                    secure = secure,
+                    ids = RandomIds(),
+                    sharer = AndroidFileSharer(this),
+                    pdf = AndroidPdfRenderer(),
+                    widgets = GlanceWidgetBridge(this, scope),
+                    scheduler = AndroidScheduler(this),
+                    store = SqlDelightLocalStore(DatabaseFactory.driver(this, secure)),
+                    auth = if (client != null && api != null) SupabaseAuthService(client, api, scope) else null,
+                    api = api,
+                    remote = client?.let { SupabaseRemoteSync(it) },
+                    pingUrlHost = if (configured) url.removePrefix("https://").substringBefore('/') else null,
+                ),
+            )
         graph.start(scope)
         AndroidScheduler(this).resumeIfNeeded(graph, scope)
     }
