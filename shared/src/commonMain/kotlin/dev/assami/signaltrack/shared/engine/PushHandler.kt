@@ -27,6 +27,7 @@ class PushHandler(
                     title = title,
                     body = body,
                     timestampMs = data["occurred_at"]?.let { IsoTime.parse(it) } ?: clock.nowMs(),
+                    actionKey = data["notification_id"],
                 ),
             )
         }

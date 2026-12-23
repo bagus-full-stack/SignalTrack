@@ -75,6 +75,7 @@
             <intent-filter>
                 <action android:name="dev.assami.signaltrack.TRACKER_KNOWN" />
                 <action android:name="dev.assami.signaltrack.TRACKER_IGNORE" />
+                <action android:name="dev.assami.signaltrack.ALERT_SEEN" />
             </intent-filter>
         </receiver>
 

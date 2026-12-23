@@ -121,6 +121,8 @@ export async function ackNotification(req: Request, d: Deps): Promise<Response> 
   const body = await readJson(req);
   const id = v.uuid(body, "notification_id")!;
   if (!(await d.store.confirmNotification(id, user.id))) throw new HttpError(404, "notification_not_found", "Notification inconnue");
+  // « seen » : accusé de l'utilisateur, qui arrête la relance (F-SEN-10).
+  if (body.seen === true) await d.store.acknowledgeEvent(id, user.id);
   return noContent();
 }
 
@@ -135,6 +137,16 @@ const MESSAGES: Record<EventType, (device: string, sentinel: string) => { title:
   line_restored: (_dv, s) => ({ title: "Connexion rétablie", body: `${s} signale le retour de la connexion.` }),
 };
 
+const MESSAGES_EN: typeof MESSAGES = {
+  lost: (dv, s) => ({ title: "Device out of range", body: `${dv} is no longer detected by ${s}.` }),
+  recovered: (dv, s) => ({ title: "Device found", body: `${dv} is detected by ${s} again.` }),
+  threshold_crossed: (dv, s) => ({ title: "Weak signal", body: `${dv} is moving away from ${s}.` }),
+  sentinel_offline: (_dv, s) => ({ title: "Sentinel offline", body: `No news from ${s} for 15 minutes.` }),
+  low_battery: (_dv, s) => ({ title: "Low battery", body: `Battery of ${s} is below 20%.` }),
+  line_outage: (_dv, s) => ({ title: "Connection lost", body: `${s} reports a connection outage.` }),
+  line_restored: (_dv, s) => ({ title: "Connection restored", body: `${s} reports the connection is back.` }),
+};
+
 export async function buildMessage(eventId: string, d: Deps): Promise<{ message: PushMessage; userId: string; sentinelId: string | null } | null> {
   const event = await d.store.event(eventId);
   if (!event) return null;
@@ -142,9 +154,12 @@ export async function buildMessage(eventId: string, d: Deps): Promise<{ message:
   const discreet = settings.discreet_notifications === true;
   const tracked = event.tracked_device_id ? await d.store.trackedDevice(event.tracked_device_id) : null;
   const sentinel = event.sentinel_device_id ? await d.store.appDevice(event.sentinel_device_id) : null;
-  const deviceName = discreet || !tracked ? "Un appareil suivi" : tracked.display_name;
-  const sentinelName = sentinel ? (sentinel.room ? `la sentinelle ${sentinel.room}` : sentinel.name) : "votre sentinelle";
-  const text = MESSAGES[event.type](deviceName, sentinelName);
+  const en = settings.language === "en";
+  const deviceName = discreet || !tracked ? (en ? "A tracked device" : "Un appareil suivi") : tracked.display_name;
+  const sentinelName = sentinel
+    ? (sentinel.room ? (en ? `the ${sentinel.room} sentinel` : `la sentinelle ${sentinel.room}`) : sentinel.name)
+    : (en ? "your sentinel" : "votre sentinelle");
+  const text = (en ? MESSAGES_EN : MESSAGES)[event.type](deviceName, sentinelName);
   return {
     userId: event.user_id,
     sentinelId: event.sentinel_device_id,
@@ -165,7 +180,7 @@ export async function notify(req: Request, d: Deps): Promise<Response> {
     throw new HttpError(401, "unauthorized", "Secret invalide");
   }
   const body = await readJson(req);
-  if (body.sweep === true) return json(200, { emailed: await sweepFallbacks(d) });
+  if (body.sweep === true) return json(200, { emailed: await sweepFallbacks(d), relaunched: await sweepRelaunches(d) });
   const eventId = v.uuid(body, "event_id")!;
   return json(200, await deliver(eventId, d));
 }
@@ -213,6 +228,17 @@ async function sendFallbackEmail(eventId: string, userId: string, message: PushM
     if (target) await d.store.setStatus(eventId, target, "email_sent");
   }
   return ok;
+}
+
+/** Relance unique d'une alerte sans accusé après le délai choisi (F-SEN-10). */
+export async function sweepRelaunches(d: Deps): Promise<number> {
+  let relaunched = 0;
+  for (const eventId of await d.store.eventsToRelaunch()) {
+    await d.store.markRelaunched(eventId);
+    await deliver(eventId, d);
+    relaunched++;
+  }
+  return relaunched;
 }
 
 /** Repli après 2 minutes sans confirmation (F-SEN-11), appelé chaque minute par pg_cron. */

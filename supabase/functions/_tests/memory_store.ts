@@ -102,6 +102,15 @@ export class MemoryStore implements Store {
       return list.every((s) => (s.state === "sent" || s.state === "failed") && s.updated_at < cutoff);
     });
   }
+  acked = new Set<string>();
+  relaunched = new Set<string>();
+  relaunchable: string[] = [];
+  async acknowledgeEvent(notificationId: string, userId: string) {
+    const row = this.statusRows.find((s) => s.id === notificationId && s.user_id === userId);
+    if (row) this.acked.add(row.event_id);
+  }
+  async eventsToRelaunch() { return this.relaunchable.filter((id) => !this.acked.has(id) && !this.relaunched.has(id)); }
+  async markRelaunched(eventId: string) { this.relaunched.add(eventId); }
   async userEmail(userId: string) { return this.users.get(userId)?.email ?? null; }
   async userSettings(userId: string) { return this.settings.get(userId) ?? {}; }
   async objectSize(path: string) { return this.objects.get(path) ?? null; }

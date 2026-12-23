@@ -66,6 +66,11 @@ export interface Store {
   confirmNotification(id: string, userId: string): Promise<boolean>;
   /** Événements dont aucun récepteur n'a confirmé la notification depuis plus de [olderThanSeconds]. */
   unconfirmedEvents(olderThanSeconds: number): Promise<string[]>;
+  /** L'utilisateur a vu l'alerte liée à cette notification. */
+  acknowledgeEvent(notificationId: string, userId: string): Promise<void>;
+  /** Alertes sans accusé dont le délai de relance de l'utilisateur est dépassé (jamais déjà relancées). */
+  eventsToRelaunch(): Promise<string[]>;
+  markRelaunched(eventId: string): Promise<void>;
   userEmail(userId: string): Promise<string | null>;
   userSettings(userId: string): Promise<Record<string, unknown>>;
 

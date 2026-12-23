@@ -470,6 +470,21 @@ fun SentinelScreen() {
                         act { graph.repo.updateSettings { it.copy(heartbeatMinutes = v.toInt()) } }
                     }
                 }
+                Text(tr("Relancer une alerte non vue après", "Resend an unseen alert after"), style = MaterialTheme.typography.labelLarge)
+                ChoiceChips(listOf("0" to tr("Jamais", "Never"), "5" to "5 min", "15" to "15 min", "30" to "30 min"), userSettings.ackRelaunchMinutes.toString()) { v ->
+                    act { graph.repo.updateSettings { it.copy(ackRelaunchMinutes = v.toInt()) } }
+                }
+                SwitchRow(tr("Plage sans surveillance", "Quiet period"), tr("Les sentinelles n'envoient aucune alerte pendant cette plage.", "Sentinels send no alert during this period."),
+                    checked = userSettings.suspendFromHour != null) { on ->
+                    act { graph.repo.updateSettings { it.copy(suspendFromHour = if (on) 9 else null, suspendToHour = if (on) 17 else null) } }
+                }
+                userSettings.suspendFromHour?.let { from ->
+                    val to = userSettings.suspendToHour ?: from
+                    var a by remember(from) { mutableFloatStateOf(from.toFloat()) }
+                    SliderRow(tr("Début", "From"), "${a.toInt()} h", a, 0f..23f, 22, { a = it }) { act { graph.repo.updateSettings { it.copy(suspendFromHour = a.toInt()) } } }
+                    var b by remember(to) { mutableFloatStateOf(to.toFloat()) }
+                    SliderRow(tr("Fin", "To"), "${b.toInt()} h", b, 0f..23f, 22, { b = it }) { act { graph.repo.updateSettings { it.copy(suspendToHour = b.toInt()) } } }
+                }
                 sentinelState?.value?.let { st ->
                     if (st.enabled) {
                         KeyValue(tr("Dernier signal envoyé", "Last heartbeat"), rel(st.lastHeartbeatMs, now))

@@ -142,7 +142,7 @@ class FakeApi : ServerApi {
         events += listOf(idempotencyKey, trackedDeviceId, type, occurredAtIso)
         return "evt-${events.size}"
     }
-    override suspend fun ackNotification(notificationId: String) { acks += notificationId }
+    override suspend fun ackNotification(notificationId: String, seen: Boolean) { acks += notificationId }
     override suspend fun uploadExport(userId: String, fileId: String, extension: String, mimeType: String, bytes: ByteArray): String =
         "$userId/$fileId.$extension".also { uploads += it }
     override suspend fun createShareLink(storagePath: String, ttl: String) = ShareLinkResult("link-1", "https://x/s?$ttl", T0 + 1)

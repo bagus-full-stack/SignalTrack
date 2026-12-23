@@ -88,6 +88,9 @@ object Codecs {
             put("tracker_contexts", s.trackerContexts)
             put("line_control_target", s.lineControlTarget)
             put("line_outage_alert_min", s.lineOutageAlertMinutes)
+            put("ack_relaunch_min", s.ackRelaunchMinutes)
+            put("suspend_from_hour", s.suspendFromHour)
+            put("suspend_to_hour", s.suspendToHour)
             put("theme", s.theme.name.lowercase())
             put("language", s.language)
             put("email_fallback", s.emailFallback)
@@ -125,6 +128,9 @@ object Codecs {
             trackerContexts = d.int("tracker_contexts")?.coerceIn(1, 6) ?: def.trackerContexts,
             lineControlTarget = d.str("line_control_target"),
             lineOutageAlertMinutes = d.int("line_outage_alert_min")?.coerceIn(0, 60) ?: def.lineOutageAlertMinutes,
+            ackRelaunchMinutes = d.int("ack_relaunch_min")?.coerceIn(0, 60) ?: def.ackRelaunchMinutes,
+            suspendFromHour = d.int("suspend_from_hour")?.coerceIn(0, 23),
+            suspendToHour = d.int("suspend_to_hour")?.coerceIn(0, 23),
             theme = d.str("theme")?.let { t -> ThemeMode.entries.firstOrNull { it.name.equals(t, true) } } ?: def.theme,
             language = d.str("language"),
             emailFallback = d.bool("email_fallback") ?: def.emailFallback,

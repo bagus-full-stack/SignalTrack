@@ -1,5 +1,9 @@
 package dev.assami.signaltrack.shared.engine
 
+import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import dev.assami.signaltrack.core.sentinel.isWithinHours
 import dev.assami.signaltrack.core.model.ProximityLevel
 import dev.assami.signaltrack.core.presence.PresenceEvent
 import dev.assami.signaltrack.core.sentinel.DeviceRole
@@ -82,7 +86,7 @@ class SentinelCoordinator(
 
     override suspend fun onPresenceEvent(device: TrackedDeviceRecord, event: PresenceEvent) {
         val me = this.device ?: return
-        if (me.role != DeviceRole.SENTINEL) return
+        if (me.role != DeviceRole.SENTINEL || suspended(event.timestampMs)) return
         val type = when (event) {
             is PresenceEvent.Lost -> "lost"
             is PresenceEvent.Recovered -> "recovered"
@@ -101,6 +105,13 @@ class SentinelCoordinator(
         val record = SightingRecord(device.id, me.id, atMs, smoothedRssi + me.roomOffsetDb, proximity.order)
         repo.store.upsertSighting(record)
         mutex.withLock { pendingSightings[device.id] = record }
+    }
+
+    private suspend fun suspended(atMs: Long): Boolean {
+        val s = repo.store.settings()
+        val from = s.suspendFromHour ?: return false
+        val to = s.suspendToHour ?: return false
+        return isWithinHours(Instant.fromEpochMilliseconds(atMs).toLocalDateTime(TimeZone.currentSystemDefault()).hour, from, to)
     }
 
     /** Appelé chaque minute par le service de fond. */

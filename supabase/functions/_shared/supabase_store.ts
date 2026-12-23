@@ -102,6 +102,27 @@ export class SupabaseStore implements Store {
       .map(([id]) => id);
   }
 
+  async acknowledgeEvent(notificationId: string, userId: string) {
+    const rows = check(await this.db.from("notification_status").select("event_id").eq("id", notificationId).eq("user_id", userId)) as { event_id: string }[];
+    if (rows[0]) check(await this.db.from("sentinel_event").update({ acked_at: new Date().toISOString() }).eq("id", rows[0].event_id));
+  }
+
+  async eventsToRelaunch(): Promise<string[]> {
+    const since = new Date(Date.now() - 3600_000).toISOString();
+    const rows = check(await this.db.from("sentinel_event").select("id,user_id,created_at").gte("created_at", since)
+      .is("acked_at", null).is("relaunched_at", null)) as { id: string; user_id: string; created_at: string }[];
+    const due: string[] = [];
+    for (const r of rows) {
+      const minutes = Number((await this.userSettings(r.user_id)).ack_relaunch_min ?? 0);
+      if (minutes > 0 && Date.parse(r.created_at) <= Date.now() - minutes * 60_000) due.push(r.id);
+    }
+    return due;
+  }
+
+  async markRelaunched(eventId: string) {
+    check(await this.db.from("sentinel_event").update({ relaunched_at: new Date().toISOString() }).eq("id", eventId));
+  }
+
   async userEmail(userId: string) {
     const { data } = await this.db.auth.admin.getUserById(userId);
     return data.user?.email ?? null;

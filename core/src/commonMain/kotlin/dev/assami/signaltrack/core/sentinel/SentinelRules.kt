@@ -77,3 +77,7 @@ object BleBattery {
         return value.takeIf { it in 0..100 }
     }
 }
+
+/** Plage [from, to[ en heures, qui peut passer minuit (F-SEN-09). Vide si les bornes sont égales. */
+fun isWithinHours(hour: Int, from: Int, to: Int): Boolean =
+    if (from <= to) hour in from until to else hour >= from || hour < to

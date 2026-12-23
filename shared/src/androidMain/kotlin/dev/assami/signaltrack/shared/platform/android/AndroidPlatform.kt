@@ -176,9 +176,13 @@ class AndroidNotifier(private val context: Context, private val launchIntent: ()
                 Intent(name).setPackage(context.packageName).putExtra("fingerprint", key).putExtra("notification_id", id),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             ))
-            action(ACTION_KNOWN, t("C'est à moi", "It's mine"))
-            action(ACTION_IGNORE, t("Ignorer", "Ignore"))
-            builder.addAction(0, t("Détails", "Details"), pending)
+            if (notification.kind == NotificationKind.UNKNOWN_DEVICE) {
+                action(ACTION_KNOWN, t("C'est à moi", "It's mine"))
+                action(ACTION_IGNORE, t("Ignorer", "Ignore"))
+                builder.addAction(0, t("Détails", "Details"), pending)
+            } else {
+                action(ACTION_SEEN, t("Vu", "Seen"))
+            }
         }
         NotificationManagerCompat.from(context).notify(id, builder.build())
     }
@@ -189,6 +193,7 @@ class AndroidNotifier(private val context: Context, private val launchIntent: ()
         const val CHANNEL_LINE = "line"
         const val CHANNEL_SERVICE = "service"
         const val ACTION_KNOWN = "dev.assami.signaltrack.TRACKER_KNOWN"
+        const val ACTION_SEEN = "dev.assami.signaltrack.ALERT_SEEN"
         const val ACTION_IGNORE = "dev.assami.signaltrack.TRACKER_IGNORE"
 
         fun createChannels(context: Context) {

@@ -159,6 +159,11 @@ data class UserSettings(
     val lineControlTarget: String? = null,
     /** Durée d'une coupure avant alerte (F-MON-06). */
     val lineOutageAlertMinutes: Int = 5,
+    /** Relance d'une alerte sans accusé après ce délai, 0 : jamais (F-SEN-10). */
+    val ackRelaunchMinutes: Int = 0,
+    /** Plage sans surveillance par les sentinelles, heures locales (F-SEN-09). */
+    val suspendFromHour: Int? = null,
+    val suspendToHour: Int? = null,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val language: String? = null,
     val emailFallback: Boolean = true,

@@ -217,3 +217,11 @@ class JournalExportTest {
         assertTrue(csv.lines()[1].endsWith(",lost,'=1+1,\"a,b\""))
     }
 }
+
+class SuspensionTest {
+    @Test
+    fun rangeCrossingMidnight() {
+        val inside = (0..23).filter { dev.assami.signaltrack.core.sentinel.isWithinHours(it, 22, 6) }
+        assertTrue(inside == listOf(0, 1, 2, 3, 4, 5, 22, 23))
+    }
+}

@@ -157,8 +157,8 @@ class SupabaseServerApi(
         return r["event_id"]?.jsonPrimitive?.content
     }
 
-    override suspend fun ackNotification(notificationId: String) {
-        call("ack-notification", body = buildJsonObject { put("notification_id", notificationId) })
+    override suspend fun ackNotification(notificationId: String, seen: Boolean) {
+        call("ack-notification", body = buildJsonObject { put("notification_id", notificationId); put("seen", seen) })
     }
 
     override suspend fun uploadExport(userId: String, fileId: String, extension: String, mimeType: String, bytes: ByteArray): String = mapErrors {

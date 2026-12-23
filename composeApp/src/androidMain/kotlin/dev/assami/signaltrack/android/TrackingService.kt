@@ -79,7 +79,11 @@ class TrackerActionReceiver : android.content.BroadcastReceiver() {
         val pending = goAsync()
         app.scope.launch {
             try {
-                if (intent.action == AndroidNotifier.ACTION_KNOWN) app.graph.unknown.markKnown(key) else app.graph.unknown.ignore(key)
+                when (intent.action) {
+                    AndroidNotifier.ACTION_KNOWN -> app.graph.unknown.markKnown(key)
+                    AndroidNotifier.ACTION_IGNORE -> app.graph.unknown.ignore(key)
+                    AndroidNotifier.ACTION_SEEN -> runCatching { app.graph.platform.api?.ackNotification(key, seen = true) }
+                }
                 androidx.core.app.NotificationManagerCompat.from(context).cancel(intent.getIntExtra("notification_id", 0))
             } finally {
                 pending.finish()

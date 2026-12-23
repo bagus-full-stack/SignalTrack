@@ -33,7 +33,7 @@ interface ServerApi {
         type: String,
         occurredAtIso: String,
     ): String?
-    suspend fun ackNotification(notificationId: String)
+    suspend fun ackNotification(notificationId: String, seen: Boolean = false)
     suspend fun uploadExport(userId: String, fileId: String, extension: String, mimeType: String, bytes: ByteArray): String
     suspend fun createShareLink(storagePath: String, ttl: String): ShareLinkResult
     suspend fun revokeShareLink(id: String)
