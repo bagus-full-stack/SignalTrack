@@ -274,6 +274,12 @@ fun AccountScreen() {
                         KeyValue(tr("Connexion", "Sign-in"), st.account.providers.joinToString().ifEmpty { "email" })
                         KeyValue(tr("Synchronisation", "Sync"), if (appStatus.syncConsent) syncLabel(sync?.value, now) else tr("Désactivée", "Off"))
                         if (appStatus.syncConsent) SecondaryAction(tr("Synchroniser maintenant", "Sync now")) { act { graph.syncNow() } }
+                        SocialProvider.entries.forEach { p ->
+                            val key = p.name.lowercase()
+                            val label = if (p == SocialProvider.APPLE) "Apple" else "Google"
+                            if (key !in st.account.providers) TextButton(onClick = { act { auth.linkProvider(p) } }) { Text(tr("Associer $label", "Link $label")) }
+                            else if (st.account.providers.size > 1) TextButton(onClick = { act { auth.unlinkProvider(key) } }) { Text(tr("Dissocier $label", "Unlink $label")) }
+                        }
                     }
                 }
                 item {
@@ -338,6 +344,12 @@ fun AccountScreen() {
                                 Text(if (creating) tr("J'ai déjà un compte", "I already have an account") else tr("Créer un compte", "Create an account"))
                             }
                             if (!creating) TextButton(enabled = PasswordRules.isValidEmail(email), onClick = {
+                                act {
+                                    auth.sendMagicLink(email)
+                                    snackbar.showSnackbar(trIn(lang, "Lien de connexion envoyé par e-mail", "Sign-in link sent by e-mail"))
+                                }
+                            }) { Text(tr("Recevoir un lien de connexion", "E-mail me a sign-in link")) }
+                            if (!creating) TextButton(enabled = PasswordRules.isValidEmail(email), onClick = {
                                 act { auth.sendPasswordReset(email); resetting = true }
                             }) { Text(tr("Mot de passe oublié", "Forgot password")) }
                         }
@@ -398,6 +410,8 @@ fun AccountScreen() {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(tr("Toutes vos données seront effacées du serveur et de ce téléphone. C'est définitif.",
                         "All your data will be erased from the server and this phone. This cannot be undone."))
+                    Text(tr("Compte Google : retirez aussi l'accès de SignalTrack sur myaccount.google.com/permissions.",
+                        "Google account: also remove SignalTrack's access at myaccount.google.com/permissions."), style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(confirm, { confirm = it }, label = { Text(tr("Tapez $word", "Type $word")) }, singleLine = true)
                 }
             },

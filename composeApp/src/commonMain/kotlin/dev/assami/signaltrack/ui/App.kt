@@ -57,7 +57,7 @@ enum class Tab { DEVICES, WIFI, ACTIVITY, SETTINGS }
 sealed class Route {
     data class Tabs(val tab: Tab) : Route()
     data object Scan : Route()
-    data class Device(val id: String) : Route()
+    data class Device(val id: String, val radar: Boolean = false) : Route()
     data class Compare(val deviceId: String) : Route()
     data object Account : Route()
     data object Sentinels : Route()
@@ -86,7 +86,7 @@ fun App(graph: AppGraph, platform: PlatformUi, systemLanguage: String, deepLinkD
     val nav = remember { Navigator(Route.Tabs(Tab.DEVICES)) }
     val snackbar = remember { SnackbarHostState() }
 
-    remember(deepLinkDeviceId) { deepLinkDeviceId?.let { nav.go(Route.Device(it)) }; 0 }
+    remember(deepLinkDeviceId) { deepLinkDeviceId?.let { nav.go(Route.Device(it.removePrefix("radar:"), it.startsWith("radar:"))) }; 0 }
 
     CompositionLocalProvider(
         LocalLang provides lang,
@@ -132,7 +132,7 @@ private fun MainScaffold(nav: Navigator, snackbar: SnackbarHostState) {
                         Tab.SETTINGS -> SettingsScreen()
                     }
                     Route.Scan -> ScanScreen()
-                    is Route.Device -> DeviceDetailScreen(route.id)
+                    is Route.Device -> DeviceDetailScreen(route.id, route.radar)
                     is Route.Compare -> CompareScreen(route.deviceId)
                     Route.Account -> AccountScreen()
                     Route.Sentinels -> SentinelScreen()

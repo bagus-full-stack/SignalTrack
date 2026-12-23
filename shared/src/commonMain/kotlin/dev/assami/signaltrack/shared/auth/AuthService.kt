@@ -34,6 +34,12 @@ interface AuthService {
      * afin de pouvoir révoquer l'accès lors de la suppression du compte (TN3194).
      */
     suspend fun signInWithIdToken(provider: SocialProvider, idToken: String, rawNonce: String?, authorizationCode: String?)
+    /** Lien de connexion à usage unique envoyé par e-mail (F-ACC-06). */
+    suspend fun sendMagicLink(email: String)
+    /** Associe une autre méthode de connexion au compte ouvert (F-ACC-09). */
+    suspend fun linkProvider(provider: SocialProvider)
+    /** Retire une méthode ; le serveur refuse de retirer la dernière. */
+    suspend fun unlinkProvider(provider: String)
     suspend fun signOut()
     suspend fun deleteAccount()
     fun accessToken(): String?

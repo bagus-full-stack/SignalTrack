@@ -1,5 +1,8 @@
 package dev.assami.signaltrack.android
 
+import androidx.core.graphics.drawable.IconCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.content.pm.ShortcutInfoCompat
 import dev.assami.signaltrack.core.L10n.t
 import android.Manifest
 import android.content.Intent
@@ -58,6 +61,18 @@ class MainActivity : ComponentActivity(), PlatformUi {
         setContent {
             val device = deepLinkDevice.collectAsState().value
             App(graph, this, Locale.getDefault().language, device)
+        }
+        // F-WGT-03 : un raccourci par appareil suivi, qui ouvre directement son radar.
+        lifecycleScope.launch {
+            graph.store.observeTrackedDevices().map { list -> list.take(4).map { it.id to it.displayName } }.distinctUntilChanged().collect { list ->
+                ShortcutManagerCompat.setDynamicShortcuts(this@MainActivity, list.map { (id, name) ->
+                    ShortcutInfoCompat.Builder(this@MainActivity, id)
+                        .setShortLabel(name)
+                        .setIcon(IconCompat.createWithResource(this@MainActivity, android.R.drawable.ic_menu_compass))
+                        .setIntent(Intent(this@MainActivity, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("device_id", "radar:$id"))
+                        .build()
+                })
+            }
         }
         // Jeton FCM enregistré dès qu'un compte est connecté.
         lifecycleScope.launch {

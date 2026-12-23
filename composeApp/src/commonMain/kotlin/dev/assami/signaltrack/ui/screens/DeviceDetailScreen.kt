@@ -80,7 +80,7 @@ import kotlinx.coroutines.delay
 
 /** Fiche d'un appareil : où il est, le chercher, être prévenu, son historique. */
 @Composable
-fun DeviceDetailScreen(deviceId: String) {
+fun DeviceDetailScreen(deviceId: String, startRadar: Boolean = false) {
     val graph = LocalGraph.current
     val nav = LocalNav.current
     val platform = LocalPlatformUi.current
@@ -102,7 +102,7 @@ fun DeviceDetailScreen(deviceId: String) {
     val measurements = remember(loaded, now / 10_000) { loaded.filter { it.timestampMs >= now - windowMs } }
     val notes by graph.store.observeSessionNotes(deviceId).collectAsState(emptyList())
 
-    var finding by remember { mutableStateOf(false) }
+    var finding by remember { mutableStateOf(startRadar) }
     var radarSound by remember { mutableStateOf(true) }
     var radarVibrate by remember { mutableStateOf(true) }
     var renaming by remember { mutableStateOf(false) }
@@ -340,6 +340,19 @@ fun DeviceDetailScreen(deviceId: String) {
                     Text(tr("Lien de partage temporaire (rapport PDF)", "Temporary share link (PDF report)"), style = MaterialTheme.typography.titleSmall)
                     if (!signedIn) Text(tr("Connectez-vous pour créer un lien.", "Sign in to create a link."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else {
+                        Row {
+                            listOf(ExportFormat.CSV, ExportFormat.JSON).forEach { f ->
+                                TextButton(onClick = {
+                                    act {
+                                        val to = graph.clock.nowMs()
+                                        graph.export.build(deviceId, to - windowMs, to, f)?.let {
+                                            graph.export.backup(it)
+                                            snackbar.showSnackbar(trIn(lang, "Sauvegardé dans votre espace privé", "Saved to your private storage"))
+                                        }
+                                    }
+                                }) { Text(tr("Sauvegarder ", "Back up ") + f.extension.uppercase()) }
+                            }
+                        }
                         ChoiceChips(ShareTtl.entries.map { it.name to it.apiValue }, shareTtl.name) { shareTtl = ShareTtl.valueOf(it) }
                         TextButton(onClick = {
                             act {

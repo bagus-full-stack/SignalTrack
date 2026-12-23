@@ -109,6 +109,14 @@ class ExportService(
         pdf.render(report.title, report.lines, report.chart, report.unit),
     )
 
+    /** Sauvegarde dans le dossier privé de l'utilisateur (F-SYN-07, 10 Mo au plus). */
+    suspend fun backup(file: ExportFile) {
+        val server = api ?: error(t("Connectez-vous pour sauvegarder", "Sign in to back up"))
+        val uid = userId() ?: error(t("Connectez-vous pour sauvegarder", "Sign in to back up"))
+        require(file.bytes.size <= 10 * 1024 * 1024) { t("Fichier de plus de 10 Mo : réduisez la période.", "File over 10 MB: shorten the period.") }
+        server.uploadExport(uid, ids.uuid(), file.format.extension, file.format.mime, file.bytes)
+    }
+
     suspend fun share(file: ExportFile) = sharer.share(file.name, file.format.mime, file.bytes)
 
     /** Téléverse le rapport dans le dossier privé de l'utilisateur et crée un lien signé expirant. */

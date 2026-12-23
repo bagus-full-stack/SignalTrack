@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.shared.remote.supabase
 
+import io.github.jan.supabase.auth.providers.builtin.OTP
 import dev.assami.signaltrack.shared.remote.Sighting
 import io.github.jan.supabase.postgrest.query.Order
 import dev.assami.signaltrack.shared.auth.Account
@@ -272,6 +273,24 @@ class SupabaseAuthService(
             }
         }
         if (provider == SocialProvider.APPLE && authorizationCode != null) runCatching { api.appleToken(authorizationCode) }
+    }
+
+    override suspend fun sendMagicLink(email: String) = mapErrors {
+        client.auth.signInWith(OTP) { this.email = email.trim() }
+    }
+
+    override suspend fun linkProvider(provider: SocialProvider) = mapErrors {
+        client.auth.linkIdentity(if (provider == SocialProvider.APPLE) Apple else Google)
+        Unit
+    }
+
+    override suspend fun unlinkProvider(provider: String) = mapErrors {
+        val identities = client.auth.currentIdentitiesOrNull().orEmpty()
+        val identity = identities.firstOrNull { it.provider == provider }
+        if (identity != null && identities.size > 1) {
+            client.auth.unlinkIdentity(identity.identityId!!)
+            client.auth.refreshCurrentSession()
+        }
     }
 
     override suspend fun signOut() = mapErrors { client.auth.signOut() }
