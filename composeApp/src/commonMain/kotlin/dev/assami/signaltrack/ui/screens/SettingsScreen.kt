@@ -472,7 +472,15 @@ fun SentinelScreen() {
                     modifier = Modifier.fillMaxWidth())
                 OutlinedButton(onClick = { act { graph.setRole(me?.role ?: DeviceRole.RECEIVER, room.ifBlank { null }) } }) { Text(tr("Enregistrer la pièce", "Save room")) }
                 if (me?.role == DeviceRole.SENTINEL) {
-                    Text(tr("Signal de présence toutes les", "Heartbeat every"), style = MaterialTheme.typography.labelLarge)
+                    // F-SEN-06 : sans exemption, Android suspend la sentinelle.
+                val perms by LocalPlatformUi.current.permissions.collectAsState()
+                if (me?.role == DeviceRole.SENTINEL && !LocalPlatformUi.current.isIos && !perms.background) {
+                    Text(tr("Autorisez SignalTrack à ignorer l'optimisation de batterie, et laissez le téléphone branché. Sur certaines marques, activez aussi le démarrage automatique.",
+                        "Allow SignalTrack to ignore battery optimisation and keep the phone plugged in. On some brands, also enable auto-start."), style = MaterialTheme.typography.bodySmall)
+                    val ui = LocalPlatformUi.current
+                    TextButton(onClick = { ui.request(PermissionKind.BACKGROUND) }) { Text(tr("Ignorer l'optimisation de batterie", "Ignore battery optimisation")) }
+                }
+                Text(tr("Signal de présence toutes les", "Heartbeat every"), style = MaterialTheme.typography.labelLarge)
                     ChoiceChips(listOf("1", "2", "5", "10").map { it to "$it min" }, userSettings.heartbeatMinutes.toString()) { v ->
                         act { graph.repo.updateSettings { it.copy(heartbeatMinutes = v.toInt()) } }
                     }

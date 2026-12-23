@@ -147,6 +147,8 @@ class FakeApi : ServerApi {
         "$userId/$fileId.$extension".also { uploads += it }
     override suspend fun createShareLink(storagePath: String, ttl: String) = ShareLinkResult("link-1", "https://x/s?$ttl", T0 + 1)
     override suspend fun revokeShareLink(id: String) {}
+    val deletedTokens = mutableListOf<String>()
+    override suspend fun deletePushToken(appDeviceId: String) { deletedTokens += appDeviceId }
     override suspend fun activeShareLinks() = emptyList<ShareLinkResult>()
     override suspend fun sightings(trackedDeviceId: String) = emptyList<dev.assami.signaltrack.shared.remote.Sighting>()
     override suspend fun minVersion(platform: String) = policy

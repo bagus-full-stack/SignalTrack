@@ -207,6 +207,11 @@ class SupabaseServerApi(
         }
     }
 
+    override suspend fun deletePushToken(appDeviceId: String) = mapErrors {
+        client.from("device_token").delete { filter { eq("app_device_id", appDeviceId) } }
+        Unit
+    }
+
     override suspend fun eraseData() {
         call("data-erase", body = buildJsonObject { put("confirmation", "DELETE") })
     }

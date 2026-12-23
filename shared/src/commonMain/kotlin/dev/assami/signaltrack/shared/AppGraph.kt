@@ -389,6 +389,8 @@ class AppGraph(val platform: PlatformServices) {
     /** Déconnexion : les données locales restent, la file d'envoi est vidée (F-ACC-05). */
     suspend fun signOut(wipe: Boolean) {
         setSyncConsent(false)
+        // Tant que la session est ouverte : sans jeton, ce téléphone ne reçoit plus rien.
+        runCatching { platform.api?.deletePushToken(thisDevice().id) }
         platform.auth?.signOut()
         if (wipe) {
             store.wipe()

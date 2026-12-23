@@ -168,7 +168,7 @@ private fun describe(e: JournalRecord, name: String?, lang: dev.assami.signaltra
             (e.detail["lost_for_s"]?.toLongOrNull()?.let { " (" + duration(lang, it * 1000) + ")" } ?: ""))
         JournalType.THRESHOLD_CROSSED -> Icons.Outlined.SignalCellularAlt to t("$n s'éloigne (${e.detail["rssi"] ?: "?"} dBm)", "$n is moving away (${e.detail["rssi"] ?: "?"} dBm)")
         JournalType.SENTINEL_OFFLINE -> Icons.Outlined.SensorsOff to t("Une sentinelle ne répond plus", "A sentinel stopped responding")
-        JournalType.LOW_BATTERY -> Icons.Outlined.BatteryAlert to t("Batterie faible sur la sentinelle (${e.detail["battery"] ?: "?"} %)", "Low battery on the sentinel (${e.detail["battery"] ?: "?"} %)")
+        JournalType.LOW_BATTERY -> Icons.Outlined.BatteryAlert to t("Batterie faible : ${name ?: "sentinelle"} (${e.detail["battery"] ?: "?"} %)", "Low battery: ${name ?: "sentinel"} (${e.detail["battery"] ?: "?"} %)")
         JournalType.WIFI_CHANGED -> Icons.Outlined.Wifi to t("Wi-Fi : ${e.detail["from"]} → ${e.detail["to"]}", "Wi-Fi: ${e.detail["from"]} → ${e.detail["to"]}")
         JournalType.LINE_OUTAGE -> Icons.Outlined.CloudOff to t("Coupure de connexion", "Connection outage")
         JournalType.LINE_RESTORED -> Icons.Outlined.CloudDone to t("Connexion rétablie", "Connection restored")

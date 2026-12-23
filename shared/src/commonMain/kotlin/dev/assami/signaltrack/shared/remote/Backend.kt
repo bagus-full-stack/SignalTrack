@@ -24,6 +24,9 @@ data class ShareLinkResult(val id: String, val url: String, val expiresAtMs: Lon
 /** Fonctions serveur (Edge Functions). */
 interface ServerApi {
     suspend fun registerPushToken(appDeviceId: String, platform: String, token: String)
+
+    /** Retrait du jeton à la déconnexion (F-SEN-04), protégé par RLS. */
+    suspend fun deletePushToken(appDeviceId: String)
     suspend fun heartbeat(appDeviceId: String, batteryPercent: Int?, charging: Boolean?, appVersion: String?)
     /** Renvoie l'identifiant de l'événement, ou null si le serveur l'a supprimé (vu par une autre sentinelle). */
     suspend fun sentinelEvent(
