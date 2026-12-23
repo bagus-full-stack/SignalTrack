@@ -37,6 +37,8 @@ interface WifiProvider {
     suspend fun connected(): WifiNetwork?
     /** Réseaux voisins. Liste vide sur iOS ou si le système limite les scans. */
     suspend fun scan(): List<WifiNetwork>
+    /** Vrai si le système a refusé le dernier scan (F-WIF-02). */
+    val scanThrottled: Boolean get() = false
 }
 
 data class ProbeTarget(val host: String, val port: Int = 443, val useHttp: Boolean = true, val path: String = "/") {

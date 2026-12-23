@@ -184,6 +184,15 @@ class SupabaseServerApi(
         call("apple-token", body = buildJsonObject { put("authorization_code", authorizationCode) })
     }
 
+    override suspend fun activeShareLinks(): List<ShareLinkResult> = mapErrors {
+        client.from("share_link").select().decodeList<JsonObject>().mapNotNull {
+            val revoked = it["revoked_at"]?.jsonPrimitive?.content
+            val expires = IsoTime.parse(it["expires_at"]!!.jsonPrimitive.content) ?: 0
+            if (revoked != null && revoked != "null") null
+            else ShareLinkResult(it["id"]!!.jsonPrimitive.content, "", expires)
+        }
+    }
+
     override suspend fun eraseData() {
         call("data-erase", body = buildJsonObject { put("confirmation", "DELETE") })
     }

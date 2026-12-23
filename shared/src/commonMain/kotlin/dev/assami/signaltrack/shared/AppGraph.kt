@@ -1,5 +1,8 @@
 package dev.assami.signaltrack.shared
 
+import dev.assami.signaltrack.core.alerts.NotificationKind
+import dev.assami.signaltrack.core.alerts.AlertNotification
+import dev.assami.signaltrack.shared.model.JournalType
 import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.core.scan.DeviceFilter
 import dev.assami.signaltrack.core.scan.SortOrder
@@ -119,6 +122,7 @@ class AppGraph(val platform: PlatformServices) {
         override val capabilities get() = wifiSource.capabilities
         override suspend fun connected() = wifiSource.connected()
         override suspend fun scan() = wifiSource.scan()
+        override val scanThrottled get() = wifiSource.scanThrottled
     }
     private val delegatingProber = object : NetworkProber {
         override suspend fun probe(target: ProbeTarget, count: Int) = proberSource.probe(target, count)
@@ -225,7 +229,13 @@ class AppGraph(val platform: PlatformServices) {
         // Rechargement du moteur à chaque changement des données qui le configurent.
         scope.launch { store.observeSettings().distinctUntilChanged().collect { s -> applyLanguage(s.language); cachedTarget = targetFrom(s.lineTarget); tracking.reload() } }
         scope.launch { store.observeTrackedDevices().map { l -> l.map { it.id to it.modifiedMs } }.distinctUntilChanged().collect { tracking.reload() } }
-        scope.launch { store.observeAlertRules().distinctUntilChanged().collect { tracking.reload() } }
+        scope.launch {
+            store.observeAlertRules().distinctUntilChanged().collect { rules ->
+                tracking.reload()
+                if (rules.any { it.enabled && it.deletedMs == null }) runCatching { platform.scheduler.startBackgroundTracking() }
+                else if (thisDevice().role != DeviceRole.SENTINEL) platform.scheduler.stopBackgroundTracking()
+            }
+        }
         // Le moteur publie l'état des widgets à chaque changement visible.
         scope.launch {
             tracking.state.map { s -> s.tracked.map { Triple(it.record.id, it.proximity, it.lastSeenMs?.div(30_000)) } }
@@ -281,7 +291,21 @@ class AppGraph(val platform: PlatformServices) {
     /** Lecture ponctuelle de la batterie GATT d'un appareil suivi (F-BAT-01). */
     suspend fun readBattery(deviceId: String): Int? {
         val pid = store.trackedDevice(deviceId)?.platformId ?: return null
-        return (if (_status.value.demo) demoScanner else platform.ble).readBatteryLevel(pid)
+        val percent = (if (_status.value.demo) demoScanner else platform.ble).readBatteryLevel(pid) ?: return null
+        alertLowBattery(deviceId, percent)
+        return percent
+    }
+
+    /** F-BAT-02 : une alerte par épisode ; l'épisode se ferme quand la batterie remonte de 5 points. */
+    private suspend fun alertLowBattery(deviceId: String, percent: Int) {
+        val threshold = store.settings().lowBatteryPercent
+        val key = "low_battery_$deviceId"
+        if (percent >= threshold + 5) store.putMeta(key, null)
+        if (percent >= threshold || store.meta(key) != null) return
+        store.putMeta(key, "1")
+        repo.log(JournalType.LOW_BATTERY, deviceId, clock.nowMs(), mapOf("battery" to percent.toString()))
+        val name = store.trackedDevice(deviceId)?.displayName ?: return
+        platform.notifier.show(AlertNotification(NotificationKind.LOW_BATTERY, deviceId, L10n.t("Batterie faible", "Low battery"), "$name : $percent %", clock.nowMs()))
     }
 
     /** F-BLE-02 : les filtres se conservent d'un lancement à l'autre (local, jamais synchronisé). */
@@ -312,6 +336,9 @@ class AppGraph(val platform: PlatformServices) {
 
     suspend fun setRole(role: DeviceRole, room: String?) {
         if (role == DeviceRole.SENTINEL && !canSentinel()) return
+        if (role == DeviceRole.SENTINEL && store.appDevices().count { it.role == DeviceRole.SENTINEL && it.id != thisDevice().id } >= 5) {
+            error(L10n.t("5 sentinelles au maximum par compte.", "At most 5 sentinels per account."))
+        }
         val updated = repo.setRole(thisDevice(), role, room)
         _status.value = _status.value.copy(thisDevice = updated)
         sentinel?.bind(updated)

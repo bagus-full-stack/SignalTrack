@@ -41,5 +41,8 @@ interface ServerApi {
 
     /** F-DAT-04 : efface toutes les données du compte sur le serveur, sans supprimer le compte. */
     suspend fun eraseData()
+
+    /** Liens non révoqués et non expirés (lecture protégée par RLS). */
+    suspend fun activeShareLinks(): List<ShareLinkResult>
     suspend fun featureFlags(platform: String): Map<String, Int>
 }

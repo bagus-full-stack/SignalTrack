@@ -147,6 +147,7 @@ class FakeApi : ServerApi {
         "$userId/$fileId.$extension".also { uploads += it }
     override suspend fun createShareLink(storagePath: String, ttl: String) = ShareLinkResult("link-1", "https://x/s?$ttl", T0 + 1)
     override suspend fun revokeShareLink(id: String) {}
+    override suspend fun activeShareLinks() = emptyList<ShareLinkResult>()
     override suspend fun minVersion(platform: String) = policy
     override suspend fun appleToken(authorizationCode: String) {}
     override suspend fun deleteAccount() {}

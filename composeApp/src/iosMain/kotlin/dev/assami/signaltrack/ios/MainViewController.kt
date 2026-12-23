@@ -1,5 +1,7 @@
 package dev.assami.signaltrack.ios
 
+import platform.UIKit.UIImpactFeedbackGenerator
+import platform.AudioToolbox.AudioServicesPlaySystemSound
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.window.ComposeUIViewController
@@ -52,6 +54,11 @@ class IosPlatformUi(
     override fun shareText(text: String) {
         val vc = UIActivityViewController(listOf(text), null)
         UIApplication.sharedApplication.keyWindow?.rootViewController?.presentViewController(vc, true, null)
+    }
+
+    override fun radarPulse(sound: Boolean, vibrate: Boolean) {
+        if (sound) AudioServicesPlaySystemSound(1104u)
+        if (vibrate) UIImpactFeedbackGenerator().impactOccurred()
     }
 
     override fun keepScreenOn(on: Boolean) {

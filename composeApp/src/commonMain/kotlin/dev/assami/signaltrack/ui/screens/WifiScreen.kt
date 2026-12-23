@@ -161,6 +161,14 @@ fun WifiScreen() {
                 best?.let { Text(tr("Canal le moins encombré : $it", "Least crowded channel: $it"), fontWeight = FontWeight.Medium) }
             }
         }
+        if (diag?.scanThrottled == true) item { Banner(tr("Android limite la fréquence des scans : résultats du dernier scan.", "Android limits scan frequency: showing the last results.")) }
+        if (caps.wifiScan && diag != null && diag.channels5.any { it.score > 0 }) item {
+            SectionCard(tr("Occupation des canaux 5 GHz", "5 GHz channel usage")) {
+                val best = ChannelAnalyzer.bestChannel(diag.nearby, WifiBand.GHZ_5)?.channel
+                Bars(diag.channels5.map { it.channel.toString() to it.score.toFloat() }, highlight = best?.toString())
+                best?.let { Text(tr("Canal le moins encombré : $it", "Least crowded channel: $it"), fontWeight = FontWeight.Medium) }
+            }
+        }
         if (caps.wifiScan && diag != null && diag.nearby.isNotEmpty()) {
             item { Text(tr("Réseaux voisins", "Nearby networks"), style = MaterialTheme.typography.titleMedium) }
             items(diag.nearby.take(20)) { n ->

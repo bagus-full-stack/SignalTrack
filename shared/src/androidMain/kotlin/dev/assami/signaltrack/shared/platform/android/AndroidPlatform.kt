@@ -116,10 +116,15 @@ class AndroidWifiProvider(private val context: Context) : WifiProvider {
     }
 
     @SuppressLint("MissingPermission")
+    override var scanThrottled = false
+        private set
+
     override suspend fun scan(): List<WifiNetwork> = withContext(Dispatchers.IO) {
         val allowed = granted(Manifest.permission.ACCESS_FINE_LOCATION)
         if (!allowed) return@withContext emptyList()
-        @Suppress("DEPRECATION") wifi.startScan() // peut être limité : on renvoie alors les derniers résultats
+        // Peut être bridé par Android : on renvoie alors les derniers résultats et on le signale.
+        @Suppress("DEPRECATION")
+        scanThrottled = !wifi.startScan()
         wifi.scanResults.map {
             val ssid = if (Build.VERSION.SDK_INT >= 33) it.wifiSsid?.toString()?.removeSurrounding("\"") else @Suppress("DEPRECATION") it.SSID
             WifiNetwork(ssid?.ifEmpty { null }, it.BSSID, it.level, it.frequency, null, it.capabilities.securityLabel())

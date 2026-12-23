@@ -107,6 +107,11 @@ class ExportService(
         return server.createShareLink(path, ttl.apiValue)
     }
 
+    suspend fun activeLinks(): List<ShareLinkResult> {
+        val now = clock.nowMs()
+        return api?.activeShareLinks()?.filter { it.expiresAtMs > now }?.sortedBy { it.expiresAtMs } ?: emptyList()
+    }
+
     suspend fun revokeLink(id: String) {
         (api ?: return).revokeShareLink(id)
     }

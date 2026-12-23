@@ -27,6 +27,7 @@ data class WifiDiagnosis(
     val advice: List<Advice>,
     val channels24: List<ChannelLoad>,
     val channels5: List<ChannelLoad>,
+    val scanThrottled: Boolean = false,
 )
 
 data class WifiState(
@@ -81,6 +82,7 @@ class WifiAssistantService(
                 advice = advice,
                 channels24 = ChannelAnalyzer.load(nearby, WifiBand.GHZ_2_4),
                 channels5 = ChannelAnalyzer.load(nearby, WifiBand.GHZ_5),
+                scanThrottled = wifi.scanThrottled,
             )
             val baseline = _state.value.baseline
             val comparison = if (baseline?.probe != null && probe != null) {

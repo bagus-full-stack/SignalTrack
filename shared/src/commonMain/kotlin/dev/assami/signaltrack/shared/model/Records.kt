@@ -150,6 +150,7 @@ data class UserSettings(
     val lineLatencyFactor: Int = 3,
     val heartbeatMinutes: Int = 5,
     val outOfRangeSeconds: Int = 30,
+    val lowBatteryPercent: Int = 20,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val language: String? = null,
     val emailFallback: Boolean = true,

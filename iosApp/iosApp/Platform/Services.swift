@@ -9,6 +9,7 @@ import ComposeApp
 /// Wi-Fi iOS : seulement le SSID / BSSID du réseau connecté (NEHotspotNetwork). Aucune API publique
 /// ne donne le RSSI Wi-Fi ni la liste des réseaux voisins : ces champs restent vides.
 final class WifiService: NSObject, WifiProvider {
+    var scanThrottled: Bool { false }
     var capabilities: PlatformCapabilities { PlatformCapabilities.companion.IOS }
 
     func connected(completionHandler: @escaping (WifiNetwork?, Error?) -> Void) {

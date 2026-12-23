@@ -81,6 +81,7 @@ object Codecs {
             put("line_latency_factor", s.lineLatencyFactor)
             put("heartbeat_min", s.heartbeatMinutes)
             put("out_of_range_s", s.outOfRangeSeconds)
+            put("low_battery_pct", s.lowBatteryPercent)
             put("theme", s.theme.name.lowercase())
             put("language", s.language)
             put("email_fallback", s.emailFallback)
@@ -111,6 +112,7 @@ object Codecs {
             lineLatencyFactor = d.int("line_latency_factor")?.coerceIn(2, 10) ?: def.lineLatencyFactor,
             heartbeatMinutes = d.int("heartbeat_min")?.coerceIn(1, 10) ?: def.heartbeatMinutes,
             outOfRangeSeconds = d.int("out_of_range_s")?.coerceIn(10, 300) ?: def.outOfRangeSeconds,
+            lowBatteryPercent = d.int("low_battery_pct")?.coerceIn(5, 50) ?: def.lowBatteryPercent,
             theme = d.str("theme")?.let { t -> ThemeMode.entries.firstOrNull { it.name.equals(t, true) } } ?: def.theme,
             language = d.str("language"),
             emailFallback = d.bool("email_fallback") ?: def.emailFallback,

@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.ui.screens
 
+import dev.assami.signaltrack.core.signal.radarIntervalMs
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import dev.assami.signaltrack.shared.engine.Report
@@ -96,6 +97,8 @@ fun DeviceDetailScreen(deviceId: String) {
     val notes by graph.store.observeSessionNotes(deviceId).collectAsState(emptyList())
 
     var finding by remember { mutableStateOf(false) }
+    var radarSound by remember { mutableStateOf(true) }
+    var radarVibrate by remember { mutableStateOf(true) }
     var renaming by remember { mutableStateOf(false) }
     var calibrating by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -112,6 +115,15 @@ fun DeviceDetailScreen(deviceId: String) {
         onDispose { platform.keepScreenOn(false) }
     }
     DisposableEffect(Unit) { graph.startScan(); onDispose { } }
+    // Mode radar : la cadence suit le niveau de proximité.
+    val proximity = state.tracked.firstOrNull { it.record.id == deviceId }?.takeIf { it.inRange }?.proximity
+    LaunchedEffect(finding, proximity, radarSound, radarVibrate) {
+        val every = proximity?.let { radarIntervalMs(it) } ?: return@LaunchedEffect
+        while (finding && (radarSound || radarVibrate)) {
+            platform.radarPulse(radarSound, radarVibrate)
+            delay(every)
+        }
+    }
 
     if (live == null) {
         Screen(tr("Appareil", "Device"), back = true) {
@@ -165,6 +177,8 @@ fun DeviceDetailScreen(deviceId: String) {
                         style = MaterialTheme.typography.headlineSmall,
                     )
                     SignalBar(if (live.inRange) live.smoothedRssi else null)
+                    SwitchRow(tr("Son", "Sound"), checked = radarSound) { radarSound = it }
+                    SwitchRow(tr("Vibration", "Vibration"), checked = radarVibrate) { radarVibrate = it }
                     TextButton(onClick = { finding = false }) { Text(tr("J'ai trouvé", "Found it")) }
                 }
             }

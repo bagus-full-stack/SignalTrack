@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.android
 
+import dev.assami.signaltrack.core.L10n
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
@@ -29,6 +30,11 @@ class TrackingService : LifecycleService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        if (intent?.action == ACTION_STOP) {
+            graph.stopScan()
+            stopSelf()
+            return START_NOT_STICKY
+        }
         return START_STICKY
     }
 
@@ -39,6 +45,7 @@ class TrackingService : LifecycleService() {
 
     companion object {
         const val ID = 42
+        const val ACTION_STOP = "dev.assami.signaltrack.STOP_TRACKING"
 
         fun notification(context: Context): Notification {
             val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
@@ -48,6 +55,8 @@ class TrackingService : LifecycleService() {
                 .setContentText(context.getString(R.string.service_text))
                 .setOngoing(true)
                 .setContentIntent(open)
+                .addAction(0, L10n.t("Arrêter", "Stop"), PendingIntent.getService(context, 1,
+                    Intent(context, TrackingService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE))
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
                 .build()
         }

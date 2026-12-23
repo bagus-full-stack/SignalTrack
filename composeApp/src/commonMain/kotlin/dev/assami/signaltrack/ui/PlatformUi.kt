@@ -24,6 +24,8 @@ interface PlatformUi {
     fun openUrl(url: String)
     /** Feuille de partage du système pour un texte (lien de partage). */
     fun shareText(text: String)
+    /** Impulsion du mode radar (F-ANA-02). */
+    fun radarPulse(sound: Boolean, vibrate: Boolean)
     fun keepScreenOn(on: Boolean)
     /** Décalage horaire local, pour afficher les heures (HH:MM). */
     fun utcOffsetMinutes(): Int

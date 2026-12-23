@@ -139,6 +139,14 @@ class MainActivity : ComponentActivity(), PlatformUi {
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
     }
 
+    private val tone by lazy { android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 60) }
+
+    override fun radarPulse(sound: Boolean, vibrate: Boolean) {
+        if (sound) tone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 60)
+        // Retour haptique système : aucune permission de vibration à demander.
+        if (vibrate) window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+    }
+
     override fun keepScreenOn(on: Boolean) {
         if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
