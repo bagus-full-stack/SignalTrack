@@ -29,6 +29,7 @@ data class WifiDiagnosis(
     val channels24: List<ChannelLoad>,
     val channels5: List<ChannelLoad>,
     val scanThrottled: Boolean = false,
+    val channels6: List<ChannelLoad> = emptyList(),
 )
 
 data class WifiState(
@@ -59,11 +60,20 @@ class WifiAssistantService(
         val c = runCatching { wifi.connected() }.getOrNull()
         val rssi = c?.rssi
         if (rssi != null) _state.value = _state.value.copy(history = (_state.value.history + (clock.nowMs() to rssi)).takeLast(300))
-        if (c?.ssid != null && lastSsid != null && c.ssid != lastSsid) {
-            repo.log(JournalType.WIFI_CHANGED, null, clock.nowMs(), mapOf("from" to (lastSsid ?: ""), "to" to (c.ssid ?: "")))
-        }
-        if (c?.ssid != null) lastSsid = c.ssid
+        c?.ssid?.let { noteNetwork(it) }
         return c
+    }
+
+    /** F-JRN-01 : le dernier réseau est conservé, un changement survenu application fermée est aussi journalisé. */
+    private suspend fun noteNetwork(ssid: String) {
+        val previous = lastSsid ?: repo.store.meta(META_LAST_SSID)
+        if (previous == ssid) {
+            lastSsid = ssid
+            return
+        }
+        lastSsid = ssid
+        repo.store.putMeta(META_LAST_SSID, ssid)
+        if (previous != null) repo.log(JournalType.WIFI_CHANGED, null, clock.nowMs(), mapOf("from" to previous, "to" to ssid))
     }
 
     suspend fun diagnose(): WifiDiagnosis {
@@ -90,6 +100,7 @@ class WifiAssistantService(
                     channels24 = ChannelAnalyzer.load(nearby, WifiBand.GHZ_2_4),
                     channels5 = ChannelAnalyzer.load(nearby, WifiBand.GHZ_5),
                     scanThrottled = wifi.scanThrottled,
+                    channels6 = ChannelAnalyzer.load(nearby, WifiBand.GHZ_6),
                 )
             val baseline = _state.value.baseline
             val comparison =
@@ -112,5 +123,9 @@ class WifiAssistantService(
 
     fun clearComparison() {
         _state.value = _state.value.copy(baseline = null, comparison = null)
+    }
+
+    private companion object {
+        const val META_LAST_SSID = "last_ssid"
     }
 }

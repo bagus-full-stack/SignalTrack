@@ -73,6 +73,8 @@ data class LineSample(
     val rssi: Int? = null,
     /** Résultat de la sonde vers la cible de contrôle, faite seulement après un échec (F-MON-08). */
     val controlReachable: Boolean? = null,
+    /** Canal Wi-Fi au moment de la mesure (Android seulement, F-MON-05). */
+    val channel: Int? = null,
 )
 
 enum class EpisodeKind { OUTAGE, DEGRADATION }
@@ -117,7 +119,9 @@ fun LineMonitor.conclude(
             cellular * 2 > during.size -> t(CoreStrings.readingsTakenOnTheMobile)
             else -> t(CoreStrings.wiFiSignalDoesNot(during.size))
         }
-    return "$conclusion ($level)"
+    val channels = during.mapNotNull { it.channel }.distinct().sorted()
+    val onChannel = if (channels.isEmpty()) "" else " " + t(CoreStrings.wiFiChannel(channels.joinToString()))
+    return "$conclusion ($level)$onChannel"
 }
 
 class LineMonitor(

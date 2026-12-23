@@ -1,0 +1,13 @@
+-- Jamais exécutée (les bases commencent à la version 1) : décrit la table que 1.sqm modifie.
+CREATE TABLE line_probe (
+  id TEXT NOT NULL PRIMARY KEY,
+  app_device_id TEXT NOT NULL,
+  probed_ms INTEGER NOT NULL,
+  median_ms REAL,
+  loss_pct REAL NOT NULL,
+  jitter_ms REAL,
+  network_type TEXT NOT NULL,
+  rssi INTEGER,
+  control_reachable INTEGER,
+  uploaded INTEGER NOT NULL DEFAULT 0
+);

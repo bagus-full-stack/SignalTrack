@@ -36,6 +36,8 @@ object CoreStrings {
         "Wi-Fi was weak ($weak of $p1 readings below -75 dBm): the problem probably comes from Wi-Fi.",
     )
 
+    fun wiFiChannel(list: Any?) = Msg("Canal Wi-Fi : $list.", "Wi-Fi channel: $list.")
+
     val theControlTargetAnsweredThe =
         Msg(
             "La cible de contrôle répondait : le problème vient probablement du serveur testé.",

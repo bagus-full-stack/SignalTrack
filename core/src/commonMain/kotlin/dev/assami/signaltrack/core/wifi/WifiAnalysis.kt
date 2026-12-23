@@ -25,6 +25,9 @@ object ChannelAnalyzer {
     /** Canaux 5 GHz hors DFS (UNII-1 et UNII-3), utilisables sans contrainte radar. */
     val RECOMMENDED_5 = listOf(36, 40, 44, 48, 149, 153, 157, 161, 165)
 
+    /** Canaux 6 GHz « PSC », ceux que les appareils explorent en premier. */
+    val RECOMMENDED_6 = (5..229 step 16).toList()
+
     private fun weight(rssi: Int?): Double {
         val r = rssi ?: -80
         // -40 dBm pèse 1,0 ; -90 dBm pèse 0,1.
@@ -40,7 +43,8 @@ object ChannelAnalyzer {
             when (band) {
                 WifiBand.GHZ_2_4 -> (1..13).toList()
                 WifiBand.GHZ_5 -> (inBand.mapNotNull { it.channel } + RECOMMENDED_5).distinct().sorted()
-                else -> inBand.mapNotNull { it.channel }.distinct().sorted()
+                WifiBand.GHZ_6 -> if (inBand.isEmpty()) emptyList() else (inBand.mapNotNull { it.channel } + RECOMMENDED_6).distinct().sorted()
+                else -> emptyList()
             }
         return candidates.map { ch ->
             var score = 0.0
@@ -69,7 +73,12 @@ object ChannelAnalyzer {
         networks: List<WifiNetwork>,
         band: WifiBand,
     ): ChannelLoad? {
-        val recommended = if (band == WifiBand.GHZ_2_4) RECOMMENDED_24 else RECOMMENDED_5
+        val recommended =
+            when (band) {
+                WifiBand.GHZ_2_4 -> RECOMMENDED_24
+                WifiBand.GHZ_6 -> RECOMMENDED_6
+                else -> RECOMMENDED_5
+            }
         return load(networks, band).filter { it.channel in recommended }.minByOrNull { it.score }
     }
 }

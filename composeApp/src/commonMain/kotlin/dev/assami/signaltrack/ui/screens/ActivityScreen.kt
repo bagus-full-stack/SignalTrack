@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.core.model.Measurement
 import dev.assami.signaltrack.core.signal.downsample
 import dev.assami.signaltrack.core.stats.SessionComparison
@@ -50,6 +51,7 @@ import dev.assami.signaltrack.ui.Route
 import dev.assami.signaltrack.ui.components.Banner
 import dev.assami.signaltrack.ui.components.BannerTone
 import dev.assami.signaltrack.ui.components.ChoiceChips
+import dev.assami.signaltrack.ui.components.ComparisonTable
 import dev.assami.signaltrack.ui.components.EmptyState
 import dev.assami.signaltrack.ui.components.KeyValue
 import dev.assami.signaltrack.ui.components.SectionCard
@@ -57,6 +59,7 @@ import dev.assami.signaltrack.ui.components.SignalChart
 import dev.assami.signaltrack.ui.components.clock
 import dev.assami.signaltrack.ui.components.duration
 import dev.assami.signaltrack.ui.components.rel
+import dev.assami.signaltrack.ui.components.signalText
 import dev.assami.signaltrack.ui.i18n.LocalLang
 import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.ui.i18n.tr
@@ -337,8 +340,24 @@ fun CompareScreen(deviceId: String) {
                         compare = remember(sessions, ia) { downsample(sessions[ia].map { it.rssiSmoothed }, 300) },
                     )
                     Text(tr(UiStrings.solidLineBDashedA), style = MaterialTheme.typography.bodySmall)
-                    KeyValue(tr(UiStrings.averageDifference), "${(c.meanDeltaDb * 10).toInt() / 10.0} dB")
-                    KeyValue(tr(UiStrings.stability), "${(c.stabilityDeltaDb * 10).toInt() / 10.0} dB")
+
+                    fun db(v: Number) = L10n.decimal(v.toDouble()) + " dB"
+                    ComparisonTable(
+                        listOf("A", "B", tr(UiStrings.difference)),
+                        listOf(
+                            listOf(tr(UiStrings.average), signalText(c.a.mean), signalText(c.b.mean), db(c.meanDeltaDb)),
+                            listOf(tr(UiStrings.minimum), signalText(c.a.min), signalText(c.b.min), db(c.b.min - c.a.min)),
+                            listOf(tr(UiStrings.maximum), signalText(c.a.max), signalText(c.b.max), db(c.b.max - c.a.max)),
+                            listOf(tr(UiStrings.standardDeviation), db(c.a.stdDev), db(c.b.stdDev), db(c.b.stdDev - c.a.stdDev)),
+                            listOf(
+                                tr(UiStrings.presenceDuration),
+                                duration(lang, c.a.presenceMs),
+                                duration(lang, c.b.presenceMs),
+                                "",
+                            ),
+                            listOf(tr(UiStrings.readingCount), "${c.a.samples}", "${c.b.samples}", "${c.b.samples - c.a.samples}"),
+                        ),
+                    )
                     Text(c.verdict(), style = MaterialTheme.typography.titleMedium)
                 }
             }

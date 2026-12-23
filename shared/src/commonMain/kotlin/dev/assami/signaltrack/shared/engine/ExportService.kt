@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.shared.engine
 
+import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.core.L10n.t
 import dev.assami.signaltrack.core.export.CsvExporter
 import dev.assami.signaltrack.core.export.ExportFileName
@@ -22,6 +23,7 @@ import dev.assami.signaltrack.shared.remote.ServerApi
 import dev.assami.signaltrack.shared.remote.ShareLinkResult
 import dev.assami.signaltrack.shared.store.Repository
 import dev.assami.signaltrack.shared.util.IsoTime
+import dev.assami.signaltrack.shared.util.LocalTime
 
 enum class ExportFormat(
     val extension: String,
@@ -119,10 +121,7 @@ class ExportService(
         val lines =
             buildList {
                 add(t(SharedStrings.device(device.displayName)))
-                add(
-                    t(SharedStrings.period) +
-                        ": ${IsoTime.format(fromMs).take(16).replace('T', ' ')} → ${IsoTime.format(toMs).take(16).replace('T', ' ')} (UTC)",
-                )
+                add(t(SharedStrings.period) + ": ${LocalTime.dateTime(fromMs)} → ${LocalTime.dateTime(toMs)}")
                 if (stats == null) {
                     add(t(SharedStrings.noReadingsInThisPeriod))
                 } else {
@@ -131,8 +130,8 @@ class ExportService(
                     add(t(SharedStrings.stabilityStdDevDb(fmt(stats.stdDev))))
                     add(t(SharedStrings.presenceMin(stats.presenceMs / 60_000)))
                 }
-                notes.forEach { add("Note ${IsoTime.format(it.startedMs).take(16).replace('T', ' ')} : ${it.note}") }
-                add(t(SharedStrings.generatedBy) + " SignalTrack ${info.appVersion} · ${IsoTime.format(now).take(16).replace('T', ' ')} UTC.")
+                notes.forEach { add("Note ${LocalTime.dateTime(it.startedMs)} : ${it.note}") }
+                add(t(SharedStrings.generatedBy) + " SignalTrack ${info.appVersion} · ${LocalTime.dateTime(now)}.")
             }
         return Report(t(SharedStrings.signalReport), lines, downsample(data.map { it.rssiSmoothed }, 500))
     }
@@ -142,10 +141,10 @@ class ExportService(
         r: StabilityReport,
         latencies: List<Double>,
     ): Report {
-        val day = { ms: Long -> IsoTime.format(ms).take(16).replace('T', ' ') }
+        val day = { ms: Long -> LocalTime.dateTime(ms) }
         val lines =
             buildList {
-                add(t(SharedStrings.period) + ": ${day(r.fromMs)} → ${day(r.toMs)} (UTC)")
+                add(t(SharedStrings.period) + ": ${day(r.fromMs)} → ${day(r.toMs)}")
                 r.availabilityPct?.let { add(t(SharedStrings.availability) + ": ${fmt(it)} %") }
                 add(t(SharedStrings.measurementCoverage) + ": ${r.coveragePct.toInt()} %")
                 add(t(SharedStrings.outages) + ": ${r.outages} · " + t(SharedStrings.slowdowns) + ": ${r.degradations}")
@@ -193,8 +192,5 @@ class ExportService(
         (api ?: return).revokeShareLink(id)
     }
 
-    private fun fmt(v: Double): String {
-        val r = kotlin.math.round(v * 10) / 10
-        return r.toString()
-    }
+    private fun fmt(v: Double) = L10n.decimal(v)
 }

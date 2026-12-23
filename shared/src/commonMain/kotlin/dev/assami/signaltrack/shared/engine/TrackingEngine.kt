@@ -33,11 +33,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.offsetAt
 import kotlin.time.Instant
@@ -179,13 +183,31 @@ class TrackingEngine(
         scanJob =
             scope.launch {
                 launch { scanner.radioState.collect { r -> _state.update { it.copy(radio = r) } } }
-                scanner.advertisements().collect { onAdvertisement(it) }
+                scan(scanner)
             }
         tickJob =
             scope.launch {
                 while (isActive) {
                     delay(1_000)
                     onTick(clock.nowMs())
+                }
+            }
+    }
+
+    /** NF-04 : en mode économe, le scan tourne 5 s sur 10. */
+    private suspend fun scan(scanner: BleScanner) {
+        store
+            .observeSettings()
+            .map { it.economyScan }
+            .distinctUntilChanged()
+            .collectLatest { economy ->
+                if (!economy) {
+                    scanner.advertisements().collect { onAdvertisement(it) }
+                } else {
+                    while (true) {
+                        withTimeoutOrNull(ECONOMY_SCAN_MS) { scanner.advertisements().collect { onAdvertisement(it) } }
+                        delay(ECONOMY_SCAN_MS)
+                    }
                 }
             }
     }
@@ -355,6 +377,7 @@ class TrackingEngine(
 
     companion object {
         const val PURGE_EVERY_MS = 3_600_000L
+        const val ECONOMY_SCAN_MS = 5_000L
     }
 }
 

@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.shared.AppGraph
 import dev.assami.signaltrack.shared.model.UserSettings
 import dev.assami.signaltrack.ui.i18n.Lang
@@ -286,6 +287,6 @@ fun rememberAction(): (suspend () -> Unit) -> Unit {
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbar.current
     return remember(scope, snackbar) {
-        { block -> scope.launch { runCatching { block() }.onFailure { snackbar.showSnackbar(it.message ?: "Erreur") } } }
+        { block -> scope.launch { runCatching { block() }.onFailure { snackbar.showSnackbar(it.message ?: L10n.t(UiStrings.genericError)) } } }
     }
 }

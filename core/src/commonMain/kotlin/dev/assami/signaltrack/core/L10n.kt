@@ -10,4 +10,7 @@ object L10n {
     ) = if (english) en else fr
 
     fun t(m: Msg) = t(m.fr, m.en)
+
+    /** Une décimale, avec le séparateur de la langue (NF-12). Jamais pour les exports CSV et JSON. */
+    fun decimal(v: Double): String = (kotlin.math.round(v * 10) / 10).toString().let { if (english) it else it.replace('.', ',') }
 }

@@ -32,7 +32,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSURL
+import platform.UIKit.UIApplicationDidEnterBackgroundNotification
 
 /**
  * Point d'entrée appelé depuis Swift : les services propres à iOS (Keychain, Wi-Fi, notifications,
@@ -86,6 +88,10 @@ object IosBootstrap {
                 ),
             )
         graph.start(scope)
+        // F-DAT-01 : iOS suspend l'application, les mesures en tampon sont écrites avant.
+        NSNotificationCenter.defaultCenter.addObserverForName(UIApplicationDidEnterBackgroundNotification, null, null) { _ ->
+            scope.launch { graph.tracking.flush() }
+        }
         // Jeton APNs reçu avant la connexion : enregistré dès qu'un compte est connecté.
         graph.auth?.let { auth ->
             scope.launch {

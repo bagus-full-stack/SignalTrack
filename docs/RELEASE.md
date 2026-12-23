@@ -9,6 +9,7 @@
 | `GOOGLE_WEB_CLIENT_ID` | variable | client OAuth « Web » (audience du jeton Google natif) |
 | `WEB_BASE_URL`, `WEB_BASE_URL_STAGING` | variable | pages confidentialité / suppression de compte |
 | `DATABASE_URL` | secret | connexion Postgres pour migrations et sauvegarde |
+| `BACKUP_PASSPHRASE` | secret (`production`) | chiffrement de la sauvegarde quotidienne |
 | `DEPLOY_HOST`, `FUNCTIONS_ROOT` | secret / variable | serveur et dossier des Edge Functions |
 | `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | secrets | signature Android |
 | `GOOGLE_SERVICES_JSON` | secret | configuration Firebase (FCM uniquement) |
@@ -38,3 +39,15 @@ L'environnement `production` exige une approbation manuelle.
 - Surveillance de ligne pendant une nuit ; rapport sans fausse coupure.
 - Connexion Google (Android natif, iOS navigateur) et Apple (iOS natif) ; suppression de compte.
 - Widgets Android et iOS.
+
+## Sauvegardes et reprise (NF-18)
+
+`backup.yml` sauvegarde chaque nuit les schémas `public` et `auth`, essaie de le restaurer dans une base jetable,
+puis garde l'archive chiffrée 30 jours. Restauration (objectif : moins de 4 h) :
+
+1. Télécharger l'artefact `daily-backup-*` puis `gpg --decrypt backup.dump.gpg > backup.dump`.
+2. Sur le serveur remis en place : `supabase db push`, puis `pg_restore --data-only --no-owner --dbname="$DATABASE_URL" backup.dump`.
+3. Vérifier la connexion d'un compte et la synchronisation.
+
+Limite : les fichiers du Storage ne sont pas dans cette archive ; sauvegarder aussi le volume Storage du
+serveur auto-hébergé. La restauration complète n'a encore jamais été essayée sur le serveur réel.

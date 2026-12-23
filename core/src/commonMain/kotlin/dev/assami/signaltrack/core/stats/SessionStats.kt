@@ -1,6 +1,7 @@
 package dev.assami.signaltrack.core.stats
 
 import dev.assami.signaltrack.core.CoreStrings
+import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.core.L10n.t
 import dev.assami.signaltrack.core.model.Measurement
 import kotlin.math.sqrt
@@ -71,7 +72,7 @@ data class SessionComparison(
             else -> t(CoreStrings.noSignificantSignalDifferenceDb(fmt(meanDeltaDb)))
         }
 
-    private fun fmt(v: Double): String = ((v * 10).toLong() / 10.0).toString()
+    private fun fmt(v: Double): String = L10n.decimal(v)
 }
 
 /** Agrégat d'une minute, seule forme de mesure synchronisée avec le serveur. */

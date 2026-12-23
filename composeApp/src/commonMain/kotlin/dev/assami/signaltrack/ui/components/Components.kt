@@ -442,3 +442,71 @@ val LocalSignalPercent = androidx.compose.runtime.staticCompositionLocalOf { fal
 
 @Composable
 fun signalText(dbm: Number): String = if (LocalSignalPercent.current) "${((dbm.toInt() + 100) * 100 / 70).coerceIn(0, 100)} %" else "${dbm.toInt()} dBm"
+
+/** Valeurs côte à côte : libellé puis une colonne par série (F-JRN-03, F-WAS-03). */
+@Composable
+fun ComparisonTable(
+    headers: List<String>,
+    rows: List<List<String>>,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        (listOf(listOf("") + headers) + rows).forEachIndexed { i, row ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                row.forEachIndexed { col, text ->
+                    Text(
+                        text,
+                        Modifier.weight(if (col == 0) 1.5f else 1f),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = if (i == 0) FontWeight.SemiBold else null,
+                        textAlign = if (col == 0) TextAlign.Start else TextAlign.End,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Signal (pointillés) et latence sur la même chronologie (F-NET-04). Les tranches où le signal est bon
+ * mais la latence élevée sont surlignées.
+ */
+@Composable
+fun SignalLatencyChart(
+    samples: List<Pair<Int, Double>>,
+    highlighted: (Int, Double) -> Boolean,
+    description: String,
+) {
+    val latency = MaterialTheme.colorScheme.primary
+    val signal = MaterialTheme.colorScheme.secondary
+    val alert = MaterialTheme.colorScheme.error.copy(alpha = 0.2f)
+    val buckets = samples.chunked((samples.size / 300).coerceAtLeast(1))
+    val top = samples.maxOfOrNull { it.second }?.coerceAtLeast(100.0) ?: 100.0
+    Canvas(Modifier.fillMaxWidth().height(180.dp).semantics { contentDescription = description }) {
+        if (buckets.size < 2) return@Canvas
+        val step = size.width / (buckets.size - 1)
+        buckets.forEachIndexed { i, b ->
+            if (b.any { highlighted(it.first, it.second) }) {
+                drawRect(
+                    alert,
+                    Offset(i * step - step / 2, 0f),
+                    androidx.compose.ui.geometry
+                        .Size(step, size.height),
+                )
+            }
+        }
+
+        fun path(ratio: (List<Pair<Int, Double>>) -> Double) =
+            Path().apply {
+                buckets.forEachIndexed { i, b ->
+                    val y = (size.height * (1 - ratio(b).coerceIn(0.0, 1.0))).toFloat()
+                    if (i == 0) moveTo(0f, y) else lineTo(i * step, y)
+                }
+            }
+        drawPath(
+            path { b -> (b.map { it.first }.average() + 100) / 70 },
+            signal,
+            style = Stroke(3f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 6f))),
+        )
+        drawPath(path { b -> b.maxOf { it.second } / top }, latency, style = Stroke(3f))
+    }
+}

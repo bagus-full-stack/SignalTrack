@@ -45,6 +45,7 @@ import dev.assami.signaltrack.shared.remote.ServerApi
 import dev.assami.signaltrack.shared.store.LocalStore
 import dev.assami.signaltrack.shared.store.Repository
 import dev.assami.signaltrack.shared.sync.SyncEngine
+import dev.assami.signaltrack.shared.sync.SyncStatus
 import dev.assami.signaltrack.shared.util.SemVer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -311,6 +312,7 @@ class AppGraph(
                     .collect { if (it) onSignedIn() }
             }
         }
+        retryFailedSync(scope)
         loops =
             scope.launch {
                 var minute = 0
@@ -320,11 +322,27 @@ class AppGraph(
                     minute++
                     runCatching { sentinel?.onMinute() }
                     runCatching { unknown.evaluate() }
+                    // F-JRN-01 : un changement de réseau est relevé même écran Wi-Fi fermé.
+                    if (!_status.value.demo) runCatching { wifi.sample() }
                     if (minute % 60 == 0) purgeExpired()
                     // F-SEN-13 : avec une sentinelle, la dernière détection doit dater de moins d'une minute.
-                    if (minute % 5 == 0 || store.appDevices().any { it.role == DeviceRole.SENTINEL }) runCatching { syncNow() }
+                    val due = minute % 5 == 0 || store.appDevices().any { it.role == DeviceRole.SENTINEL }
+                    if (due && sync?.status?.value !is SyncStatus.Failed) runCatching { syncNow() }
                 }
             }
+    }
+
+    /** F-SYN-06 : après un échec, nouvel essai avec un délai croissant. */
+    private fun retryFailedSync(scope: CoroutineScope) {
+        val engine = sync ?: return
+        scope.launch {
+            engine.status.collect { s ->
+                if (s is SyncStatus.Failed) {
+                    delay((s.nextRetryMs - clock.nowMs()).coerceAtLeast(0))
+                    runCatching { syncNow() }
+                }
+            }
+        }
     }
 
     /** F-DAT-04 et F-JRN-05 : purge même sans scan en cours. */

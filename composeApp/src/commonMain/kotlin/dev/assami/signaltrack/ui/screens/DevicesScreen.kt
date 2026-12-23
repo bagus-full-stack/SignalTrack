@@ -191,6 +191,7 @@ fun ScanScreen() {
     var uuid by remember { mutableStateOf(state.filter.serviceUuid?.substring(4, 8) ?: "") }
     var showFilters by remember { mutableStateOf(false) }
     var naming by remember { mutableStateOf<ScannedDevice?>(null) }
+    val now = rememberNow()
     val trackedIds = state.tracked.mapNotNull { it.record.platformId }.toSet()
 
     DisposableEffect(Unit) {
@@ -278,6 +279,11 @@ fun ScanScreen() {
                         Text(d.name ?: tr(UiStrings.unnamedDevice), style = MaterialTheme.typography.titleMedium)
                         Text(
                             "${proximityLabel(d.proximity)} · ${signalText(d.smoothedRssi)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            d.platformId + " · " + tr(UiStrings.seen) + rel(d.lastSeenMs, now),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

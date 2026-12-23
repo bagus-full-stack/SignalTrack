@@ -154,7 +154,7 @@ export async function buildMessage(eventId: string, d: Deps): Promise<{ message:
   const discreet = settings.discreet_notifications === true;
   const tracked = event.tracked_device_id ? await d.store.trackedDevice(event.tracked_device_id) : null;
   const sentinel = event.sentinel_device_id ? await d.store.appDevice(event.sentinel_device_id) : null;
-  const en = settings.language === "en";
+  const en = isEnglish(settings);
   const deviceName = discreet || !tracked ? (en ? "A tracked device" : "Un appareil suivi") : tracked.display_name;
   const sentinelName = sentinel
     ? (sentinel.room ? (en ? `the ${sentinel.room} sentinel` : `la sentinelle ${sentinel.room}`) : sentinel.name)
@@ -208,6 +208,11 @@ export async function deliver(eventId: string, d: Deps) {
   return { receivers: receivers.length, sent, emailed };
 }
 
+/** Langue choisie, sinon langue effective du téléphone (F-UX-05). */
+function isEnglish(settings: Record<string, unknown>): boolean {
+  return (settings.language ?? settings.ui_language) === "en";
+}
+
 async function sendFallbackEmail(eventId: string, userId: string, message: PushMessage, d: Deps): Promise<boolean> {
   const settings = await d.store.userSettings(userId);
   if (settings.email_fallback === false) return false;
@@ -219,9 +224,13 @@ async function sendFallbackEmail(eventId: string, userId: string, message: PushM
   const ok = await d.email.send({
     to,
     subject: `SignalTrack : ${message.title}`,
-    text: `${message.body}\n\nHeure : ${new Date(message.data.occurred_at).toUTCString()}\n\n` +
-      "Vous recevez cet e-mail car la notification n'a pas pu être remise sur vos téléphones. " +
-      "Vous pouvez désactiver ce repli dans les réglages de l'application.",
+    text: isEnglish(settings)
+      ? `${message.body}\n\nTime: ${new Date(message.data.occurred_at).toUTCString()}\n\n` +
+        "You receive this e-mail because the notification could not be delivered to your phones. " +
+        "You can turn this fallback off in the app settings."
+      : `${message.body}\n\nHeure : ${new Date(message.data.occurred_at).toUTCString()}\n\n` +
+        "Vous recevez cet e-mail car la notification n'a pas pu être remise sur vos téléphones. " +
+        "Vous pouvez désactiver ce repli dans les réglages de l'application.",
   });
   if (ok) {
     const target = statuses[0]?.target_device_id;
@@ -382,12 +391,16 @@ export async function accountDelete(req: Request, d: Deps): Promise<Response> {
   await limit(d.store, `delete:${user.id}`, 3, 86_400);
   const body = await readJson(req);
   if (body.confirmation !== "DELETE") throw new HttpError(400, "confirmation_required", "Confirmation requise");
+  // Lu avant la suppression : les réglages disparaissent avec le compte.
+  const en = isEnglish(await d.store.userSettings(user.id));
   const failures = await deleteAccount(user.id, d);
   if (user.email) {
     await d.email.send({
       to: user.email,
-      subject: "SignalTrack : compte supprimé",
-      text: "Votre compte SignalTrack et les données associées ont été supprimés. Les sauvegardes sont effacées à leur rotation, sous 30 jours.",
+      subject: en ? "SignalTrack: account deleted" : "SignalTrack : compte supprimé",
+      text: en
+        ? "Your SignalTrack account and its data have been deleted. Backups are erased on rotation, within 30 days."
+        : "Votre compte SignalTrack et les données associées ont été supprimés. Les sauvegardes sont effacées à leur rotation, sous 30 jours.",
     });
   }
   return json(202, { status: "deleted", manual_revocation: failures });
@@ -400,13 +413,17 @@ export async function deletionRequest(req: Request, d: Deps): Promise<Response> 
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HttpError(400, "invalid_payload", "Adresse invalide");
   await limit(d.store, `delreq:${await sha256Hex(email)}`, 3, 86_400);
   // Réponse identique que le compte existe ou non (pas d'énumération des comptes).
-  if (await d.store.userIdByEmail(email)) {
+  const userId = await d.store.userIdByEmail(email);
+  if (userId) {
+    const en = isEnglish(await d.store.userSettings(userId));
     const token = randomToken();
     await d.store.createDeletionRequest(email, await sha256Hex(token), new Date(d.now() + 24 * 3600_000).toISOString());
     await d.email.send({
       to: email,
-      subject: "SignalTrack : confirmer la suppression de votre compte",
-      text: `Pour supprimer définitivement votre compte, ouvrez ce lien sous 24 heures :\n${d.config.publicSiteUrl}/delete-account?token=${token}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.`,
+      subject: en ? "SignalTrack: confirm the deletion of your account" : "SignalTrack : confirmer la suppression de votre compte",
+      text: en
+        ? `To permanently delete your account, open this link within 24 hours:\n${d.config.publicSiteUrl}/delete-account?token=${token}\n\nIf you did not ask for this, ignore this e-mail.`
+        : `Pour supprimer définitivement votre compte, ouvrez ce lien sous 24 heures :\n${d.config.publicSiteUrl}/delete-account?token=${token}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.`,
     });
   }
   return json(202, { status: "check_your_email" });

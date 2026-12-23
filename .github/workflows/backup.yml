@@ -1,0 +1,48 @@
+name: Sauvegarde quotidienne
+
+# NF-18 : au plus 24 h de données perdues. Chaque sauvegarde est restaurée dans une base jetable avant d'être gardée.
+# Secrets : DATABASE_URL, BACKUP_PASSPHRASE (chiffrement de l'archive). Sans eux, le travail ne fait rien.
+# Les fichiers du Storage (rapports partagés, exports) ne sont pas couverts : ils se régénèrent depuis l'application.
+
+on:
+  schedule:
+    - cron: "23 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 30
+    services:
+      restore:
+        image: supabase/postgres:15.8.1.060
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 30
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      RESTORE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - name: Sauvegarde
+        if: env.DATABASE_URL != '' && env.BACKUP_PASSPHRASE != ''
+        run: pg_dump "$DATABASE_URL" --format=custom --schema=public --schema=auth --file=backup.dump
+      - name: Restauration d'essai
+        if: env.DATABASE_URL != '' && env.BACKUP_PASSPHRASE != ''
+        run: |
+          # Les clés étrangères vers auth.users sont ignorées : le schéma auth de la base jetable est vide.
+          pg_restore --no-owner --dbname="$RESTORE_URL" backup.dump || echo "avertissements de restauration"
+          count=$(psql "$RESTORE_URL" -tAc "select count(*) from information_schema.tables where table_schema = 'public'")
+          test "$count" -ge 10
+          psql "$RESTORE_URL" -tAc "select count(*) from public.tracked_device"
+      - name: Chiffrement
+        if: env.DATABASE_URL != '' && env.BACKUP_PASSPHRASE != ''
+        run: gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$BACKUP_PASSPHRASE" --output backup.dump.gpg backup.dump
+      - uses: actions/upload-artifact@v5
+        if: env.DATABASE_URL != '' && env.BACKUP_PASSPHRASE != ''
+        with: { name: "daily-backup-${{ github.run_number }}", path: backup.dump.gpg, retention-days: 30 }

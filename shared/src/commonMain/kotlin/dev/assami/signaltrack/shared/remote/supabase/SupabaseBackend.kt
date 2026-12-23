@@ -169,7 +169,7 @@ class SupabaseServerApi(
                     }
                 }
             } catch (e: IOException) {
-                throw BackendException(0, "network", e.message ?: L10n.t(SharedStrings.networkUnavailable))
+                throw BackendException(0, "network", L10n.t(SharedStrings.networkUnavailable))
             }
         val text = response.bodyAsText()
         if (response.status.value !in 200..299) {
@@ -518,9 +518,9 @@ internal suspend fun <T> mapErrors(block: suspend () -> T): T =
     } catch (e: BackendException) {
         throw e
     } catch (e: IOException) {
-        throw BackendException(0, "network", e.message ?: L10n.t(SharedStrings.networkUnavailable))
+        throw BackendException(0, "network", L10n.t(SharedStrings.networkUnavailable))
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
     } catch (e: Exception) {
-        throw BackendException(0, "network", e.message ?: L10n.t(SharedStrings.networkUnavailable))
+        throw BackendException(0, "network", L10n.t(SharedStrings.networkUnavailable))
     }

@@ -16,7 +16,7 @@ ligne, widgets Android et iOS, mode démo, FR / EN.
 ## Limites connues
 
 - iOS : la partie Kotlin compile, le Swift (`iosApp/`) reste à compiler sur Mac avec Xcode. La cible
-  est iOS 17 (le cahier des charges demande iOS 15 ; le widget utilise des API iOS 17).
+  est iOS 15 ; les fonds de widget iOS 17 et l'écran verrouillé iOS 16 sont conditionnels.
 - Les migrations s'exécutent dans un Postgres embarqué (PGlite, schémas `auth` et `storage` simulés).
   Les tests SQL de `supabase/tests` et `pg_cron` n'ont pas été exécutés sur un vrai Supabase.
 - Révocation Google : le jeton est confié au serveur (Android à la suppression, navigateur à la

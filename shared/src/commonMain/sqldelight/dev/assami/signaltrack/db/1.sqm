@@ -1,0 +1,1 @@
+ALTER TABLE line_probe ADD COLUMN channel INTEGER;

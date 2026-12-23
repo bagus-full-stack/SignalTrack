@@ -122,6 +122,7 @@ data class LineProbeRecord(
     val rssi: Int?,
     val controlReachable: Boolean?,
     val uploaded: Boolean = false,
+    val channel: Int? = null,
 )
 
 data class MinuteRecord(
@@ -189,6 +190,8 @@ data class UserSettings(
     val suspendFromHour: Int? = null,
     val suspendToHour: Int? = null,
     val signalInPercent: Boolean = false,
+    // Mode économe : scan 5 s sur 15 (NF-04).
+    val economyScan: Boolean = false,
     val defaultThresholdDbm: Int = -80,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val language: String? = null,

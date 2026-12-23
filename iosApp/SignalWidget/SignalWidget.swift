@@ -56,7 +56,7 @@ struct SignalWidgetView: View {
                 .widgetURL(URL(string: "signaltrack://device/\(item.id)"))
             }
         }
-        .containerBackground(.fill.tertiary, for: .widget)
+        .widgetBackground()
     }
 
     private func color(_ p: String) -> Color {
@@ -91,6 +91,22 @@ struct SignalWidget: Widget {
         StaticConfiguration(kind: "SignalWidget", provider: Provider()) { SignalWidgetView(entry: $0) }
             .configurationDisplayName(String(localized: "Mes appareils"))
             .description(String(localized: "Proximité de vos appareils suivis"))
-            .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+            .supportedFamilies(families)
+    }
+
+    /// L'écran verrouillé n'accepte les widgets qu'à partir d'iOS 16.
+    private var families: [WidgetFamily] {
+        if #available(iOS 16.0, *) { return [.systemSmall, .systemMedium, .accessoryRectangular] }
+        return [.systemSmall, .systemMedium]
+    }
+}
+
+private extension View {
+    @ViewBuilder func widgetBackground() -> some View {
+        if #available(iOS 17.0, *) {
+            containerBackground(.fill.tertiary, for: .widget)
+        } else {
+            padding().background(Color(.secondarySystemBackground))
+        }
     }
 }

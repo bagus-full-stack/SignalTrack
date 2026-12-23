@@ -195,6 +195,7 @@ class SqlDelightLocalStore(
             rssi?.toInt(),
             control_reachable?.let { it == 1L },
             uploaded == 1L,
+            channel?.toInt(),
         )
 
     private fun Line_episode.toRecord() = LineEpisodeRecord(id, app_device_id, kind, cause, started_ms, ended_ms, modified_ms)
@@ -391,6 +392,7 @@ class SqlDelightLocalStore(
                     record.rssi?.toLong(),
                     record.controlReachable.toLong(),
                     if (record.uploaded) 1 else 0,
+                    record.channel?.toLong(),
                 ),
             )
         }

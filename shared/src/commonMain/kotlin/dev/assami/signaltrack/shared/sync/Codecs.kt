@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.shared.sync
 
+import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.core.alerts.QuietHours
 import dev.assami.signaltrack.core.model.Platform
 import dev.assami.signaltrack.core.sentinel.DeviceRole
@@ -108,6 +109,9 @@ object Codecs {
                     put("suspend_from_hour", s.suspendFromHour)
                     put("suspend_to_hour", s.suspendToHour)
                     put("signal_percent", s.signalInPercent)
+                    put("economy_scan", s.economyScan)
+                    // Langue effective, pour les e-mails du serveur quand « langue du téléphone » est choisie.
+                    put("ui_language", if (L10n.english) "en" else "fr")
                     put("default_threshold_dbm", s.defaultThresholdDbm)
                     put("theme", s.theme.name.lowercase())
                     put("language", s.language)
@@ -160,6 +164,7 @@ object Codecs {
             suspendFromHour = d.int("suspend_from_hour")?.coerceIn(0, 23),
             suspendToHour = d.int("suspend_to_hour")?.coerceIn(0, 23),
             signalInPercent = d.bool("signal_percent") ?: def.signalInPercent,
+            economyScan = d.bool("economy_scan") ?: def.economyScan,
             defaultThresholdDbm = d.int("default_threshold_dbm")?.coerceIn(-100, -40) ?: def.defaultThresholdDbm,
             theme = d.str("theme")?.let { t -> ThemeMode.entries.firstOrNull { it.name.equals(t, true) } } ?: def.theme,
             language = d.str("language"),
@@ -369,6 +374,7 @@ object Codecs {
             put("network_type", r.networkType)
             put("rssi_dbm", r.rssi)
             put("control_reachable", r.controlReachable)
+            put("wifi_channel", r.channel)
         }
 
     fun primitive(v: String?): JsonElement = if (v == null) JsonNull else JsonPrimitive(v)

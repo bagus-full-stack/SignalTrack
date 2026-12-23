@@ -259,6 +259,13 @@ fun SettingsScreen() {
                 SliderRow(tr(UiStrings.defaultAlertThreshold), "${thr.toInt()} dBm", thr, -100f..-40f, 0, { thr = it.toInt().toFloat() }) {
                     save { it.copy(defaultThresholdDbm = thr.toInt()) }
                 }
+                var low by remember(s.lowBatteryPercent) { mutableFloatStateOf(s.lowBatteryPercent.toFloat()) }
+                SliderRow(tr(UiStrings.lowBatteryThreshold), "${low.toInt()} %", low, 5f..50f, 0, { low = it.toInt().toFloat() }) {
+                    save { it.copy(lowBatteryPercent = low.toInt()) }
+                }
+                SwitchRow(tr(UiStrings.economyScan), tr(UiStrings.economyScanHelp), checked = s.economyScan) { v ->
+                    save { it.copy(economyScan = v) }
+                }
                 var loss by remember(s.lossDelaySeconds) { mutableFloatStateOf(s.lossDelaySeconds.toFloat()) }
                 SliderRow(tr(UiStrings.defaultLossDelay), "${loss.toInt()} s", loss, 10f..600f, 0, { loss = (it / 10).toInt() * 10f }) {
                     save { it.copy(lossDelaySeconds = loss.toInt()) }

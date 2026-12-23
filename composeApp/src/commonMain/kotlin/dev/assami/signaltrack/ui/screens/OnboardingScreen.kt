@@ -139,7 +139,7 @@ fun OnboardingScreen() {
         if (step < 2) {
             PrimaryAction(tr(UiStrings.label_continue)) { step++ }
         } else {
-            PrimaryAction(tr(UiStrings.getStarted)) { act { graph.completeOnboarding() } }
+            PrimaryAction(tr(UiStrings.continueWithoutAccount)) { act { graph.completeOnboarding() } }
         }
         Spacer(Modifier.height(8.dp))
         TextButton(onClick = {

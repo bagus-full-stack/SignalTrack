@@ -86,9 +86,11 @@ class LineMonitorService(
                 } else {
                     null
                 }
-            val rssi = if (type == NetworkType.WIFI) runCatching { wifi.connected()?.rssi }.getOrNull() else null
+            val network = if (type == NetworkType.WIFI) runCatching { wifi.connected() }.getOrNull() else null
+            val rssi = network?.rssi
             val record =
                 LineProbeRecord(
+                    channel = network?.channel,
                     id = ids.uuid(),
                     appDeviceId = appDeviceId(),
                     probedMs = now,
@@ -166,6 +168,7 @@ class LineMonitorService(
                 jitterMs = it.jitterMs,
                 networkType = NetworkType.entries.firstOrNull { t -> t.name.equals(it.networkType, true) } ?: NetworkType.OTHER,
                 rssi = it.rssi,
+                channel = it.channel,
                 controlReachable = it.controlReachable,
             )
         }

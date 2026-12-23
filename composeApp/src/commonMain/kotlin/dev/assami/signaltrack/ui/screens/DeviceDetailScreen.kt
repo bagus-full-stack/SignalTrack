@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.core.model.ProximityLevel
 import dev.assami.signaltrack.core.rooms.Confidence
 import dev.assami.signaltrack.core.scan.ShareTtl
@@ -81,7 +82,6 @@ import dev.assami.signaltrack.ui.i18n.tr
 import dev.assami.signaltrack.ui.rememberAction
 import dev.assami.signaltrack.ui.rememberShareWarning
 import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** Fiche d'un appareil : où il est, le chercher, être prévenu, son historique. */
@@ -293,6 +293,9 @@ fun DeviceDetailScreen(
                 val stats = remember(measurements) { SessionStats.of(measurements) }
                 stats?.let {
                     KeyValue(tr(UiStrings.average), signalText(it.mean))
+                    KeyValue(tr(UiStrings.minimum), signalText(it.min))
+                    KeyValue(tr(UiStrings.maximum), signalText(it.max))
+                    KeyValue(tr(UiStrings.presenceDuration), duration(lang, it.presenceMs))
                     KeyValue(
                         tr(UiStrings.stability),
                         if (it.stdDev < 3) {
@@ -671,7 +674,7 @@ private fun trIn(
 ) = dev.assami.signaltrack.ui.i18n
     .trIn(lang, m)
 
-private fun oneDecimal(v: Double) = ((v * 10).roundToInt() / 10.0).toString()
+private fun oneDecimal(v: Double) = L10n.decimal(v)
 
 private fun stdDev(values: List<Double>): Double {
     if (values.size < 2) return 0.0

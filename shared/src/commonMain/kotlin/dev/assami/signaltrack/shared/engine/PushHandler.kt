@@ -6,6 +6,7 @@ import dev.assami.signaltrack.shared.platform.Clock
 import dev.assami.signaltrack.shared.platform.Notifier
 import dev.assami.signaltrack.shared.remote.ServerApi
 import dev.assami.signaltrack.shared.util.IsoTime
+import dev.assami.signaltrack.shared.util.LocalTime
 
 /**
  * Réception d'une notification de sentinelle (FCM sur Android, APNs sur iOS).
@@ -24,14 +25,15 @@ class PushHandler(
         showLocally: Boolean,
     ): Boolean {
         val type = data["type"] ?: return false
+        val occurredAt = data["occurred_at"]?.let { IsoTime.parse(it) }
         if (showLocally && title != null && body != null) {
             notifier.show(
                 AlertNotification(
                     kind = kindOf(type),
                     deviceId = data["tracked_device_id"],
                     title = title,
-                    body = body,
-                    timestampMs = data["occurred_at"]?.let { IsoTime.parse(it) } ?: clock.nowMs(),
+                    body = occurredAt?.let { "$body · ${LocalTime.time(it)}" } ?: body,
+                    timestampMs = occurredAt ?: clock.nowMs(),
                     actionKey = data["notification_id"],
                 ),
             )

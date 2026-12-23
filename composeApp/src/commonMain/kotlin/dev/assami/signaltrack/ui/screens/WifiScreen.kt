@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.core.line.EpisodeKind
 import dev.assami.signaltrack.core.line.LineQuality
 import dev.assami.signaltrack.core.model.WifiBand
@@ -47,6 +48,7 @@ import dev.assami.signaltrack.ui.Route
 import dev.assami.signaltrack.ui.components.Banner
 import dev.assami.signaltrack.ui.components.Bars
 import dev.assami.signaltrack.ui.components.ChoiceChips
+import dev.assami.signaltrack.ui.components.ComparisonTable
 import dev.assami.signaltrack.ui.components.KeyValue
 import dev.assami.signaltrack.ui.components.NavRow
 import dev.assami.signaltrack.ui.components.PrimaryAction
@@ -54,6 +56,7 @@ import dev.assami.signaltrack.ui.components.SecondaryAction
 import dev.assami.signaltrack.ui.components.SectionCard
 import dev.assami.signaltrack.ui.components.SignalBar
 import dev.assami.signaltrack.ui.components.SignalChart
+import dev.assami.signaltrack.ui.components.SignalLatencyChart
 import dev.assami.signaltrack.ui.components.SwitchRow
 import dev.assami.signaltrack.ui.components.clock
 import dev.assami.signaltrack.ui.components.duration
@@ -114,6 +117,7 @@ fun WifiScreen() {
                     KeyValue("BSSID", c.bssid ?: why)
                     KeyValue(tr(UiStrings.band), c.band.takeIf { it != WifiBand.UNKNOWN }?.let { bandLabel(it) } ?: why)
                     KeyValue(tr(UiStrings.channel), c.channel?.toString() ?: why)
+                    KeyValue(tr(UiStrings.frequency), c.frequencyMhz?.let { "$it MHz" } ?: why)
                     KeyValue(tr(UiStrings.linkSpeed), c.linkSpeedMbps?.let { "$it Mb/s" } ?: why)
                     if (c.ssid == null && !perms.wifiDetails) {
                         TextButton(onClick = { platform.request(PermissionKind.WIFI_DETAILS) }) {
@@ -142,6 +146,28 @@ fun WifiScreen() {
                 ) { act { graph.wifi.diagnose() } }
                 wifi.comparison?.let { c ->
                     Banner(c)
+                    val before = wifi.baseline
+                    val after = wifi.diagnosis
+                    val pb = before?.probe
+                    val pa = after?.probe
+                    if (pb != null && pa != null) {
+                        fun ms(v: Double?) = v?.let { "${it.toInt()} ms" } ?: "—"
+                        val rb = before.connected?.rssi
+                        val ra = after.connected?.rssi
+                        ComparisonTable(
+                            listOf(tr(UiStrings.before), tr(UiStrings.after2), tr(UiStrings.difference)),
+                            listOfNotNull(
+                                if (rb != null && ra != null) listOf(tr(UiStrings.signal), signalText(rb), signalText(ra), "${ra - rb} dB") else null,
+                                listOf(
+                                    tr(UiStrings.medianLatency),
+                                    ms(pb.medianMs),
+                                    ms(pa.medianMs),
+                                    ms(pa.medianMs?.let { a -> pb.medianMs?.let { a - it } }),
+                                ),
+                                listOf(tr(UiStrings.loss), "${pb.lossPct.toInt()} %", "${pa.lossPct.toInt()} %", "${(pa.lossPct - pb.lossPct).toInt()} points"),
+                            ),
+                        )
+                    }
                     TextButton(onClick = { graph.wifi.clearComparison() }) { Text(tr(UiStrings.endComparison)) }
                 }
                 wifi.diagnosis?.let { d ->
@@ -197,6 +223,18 @@ fun WifiScreen() {
                 }
             }
         }
+        if (caps.wifiScan && diag != null && diag.channels6.any { it.score > 0 }) {
+            item {
+                SectionCard(tr(UiStrings.s6ghzchannelusage)) {
+                    val best = ChannelAnalyzer.bestChannel(diag.nearby, WifiBand.GHZ_6)?.channel
+                    Bars(
+                        diag.channels6.filter { it.score > 0 || it.channel == best }.map { it.channel.toString() to it.score.toFloat() },
+                        highlight = best?.toString(),
+                    )
+                    best?.let { Text(tr(UiStrings.leastCrowdedChannel(it)), fontWeight = FontWeight.Medium) }
+                }
+            }
+        }
         if (caps.wifiScan && diag != null && diag.nearby.isNotEmpty()) {
             item { Text(tr(UiStrings.nearbyNetworks), style = MaterialTheme.typography.titleMedium) }
             items(diag.nearby.take(20)) { n ->
@@ -232,7 +270,7 @@ fun WifiScreen() {
                     }
                     val mb = graph.line.monthlyBudgetBytes(settings.lineIntervalMinutes) / 1_000_000.0
                     Text(
-                        tr(UiStrings.estimatedUsageMbPerMonth((mb * 10).toInt() / 10.0)),
+                        tr(UiStrings.estimatedUsageMbPerMonth(L10n.decimal(mb))),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -342,7 +380,7 @@ private fun signalWord(rssi: Int) =
 
 private fun bandLabel(b: WifiBand) =
     when (b) {
-        WifiBand.GHZ_2_4 -> "2,4 GHz"
+        WifiBand.GHZ_2_4 -> L10n.decimal(2.4) + " GHz"
         WifiBand.GHZ_5 -> "5 GHz"
         WifiBand.GHZ_6 -> "6 GHz"
         WifiBand.UNKNOWN -> "?"
@@ -384,7 +422,7 @@ fun LineReportScreen() {
         } else {
             item {
                 SectionCard {
-                    Text("${(availability * 10).toInt() / 10.0} %", style = MaterialTheme.typography.displayMedium)
+                    Text("${L10n.decimal(availability)} %", style = MaterialTheme.typography.displayMedium)
                     Text(tr(UiStrings.availability), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     KeyValue(tr(UiStrings.measurementCoverage), "${r.coveragePct.toInt()} %")
                     KeyValue(tr(UiStrings.outages), r.outages.toString())
@@ -397,11 +435,15 @@ fun LineReportScreen() {
                         SignalChart(downsample(latencies, 300), minDb = 0.0, maxDb = latencies.max().coerceAtLeast(100.0), gridLines = emptyList(), unit = "ms")
                     }
                     if (timeline.size >= 2) {
-                        Text(tr(UiStrings.wiFiSignalAtThe), style = MaterialTheme.typography.labelLarge)
-                        SignalChart(downsample(timeline.map { it.first.toDouble() }, 300))
+                        Text(tr(UiStrings.signalAndLatency), style = MaterialTheme.typography.labelLarge)
                         val median = timeline.map { it.second }.sorted()[timeline.size / 2]
-                        val odd = timeline.count { it.first >= -65 && it.second > median * 2 }
-                        if (odd > 0) Banner(tr(UiStrings.readingsWithGoodSignalBut(odd)))
+                        val isOdd = { rssi: Int, latency: Double -> rssi >= -65 && latency > median * 2 }
+                        SignalLatencyChart(timeline, isOdd, tr(UiStrings.signalAndLatency))
+                        val odd = timeline.count { isOdd(it.first, it.second) }
+                        if (odd > 0) {
+                            Text(tr(UiStrings.highlightedGoodSignal), style = MaterialTheme.typography.bodySmall)
+                            Banner(tr(UiStrings.readingsWithGoodSignalBut(odd)))
+                        }
                     }
                     SecondaryAction(tr(UiStrings.exportAsPdf)) { preview = graph.export.lineReport(r, latencies) }
                 }
