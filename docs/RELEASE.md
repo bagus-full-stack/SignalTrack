@@ -8,9 +8,8 @@
 | `SUPABASE_ANON_KEY`, `SUPABASE_STAGING_ANON_KEY` | secret | clé anon (protégée par RLS) |
 | `GOOGLE_WEB_CLIENT_ID` | variable | client OAuth « Web » (audience du jeton Google natif) |
 | `WEB_BASE_URL`, `WEB_BASE_URL_STAGING` | variable | pages confidentialité / suppression de compte |
-| `DATABASE_URL` | secret | connexion Postgres pour migrations et sauvegarde |
+| `DATABASE_URL` | secret (environnement `backup`) | connexion Postgres de la sauvegarde quotidienne |
 | `BACKUP_PASSPHRASE` | secret (environnement `backup`, avec `DATABASE_URL`, sans approbation) | chiffrement de la sauvegarde quotidienne |
-| `DEPLOY_HOST`, `FUNCTIONS_ROOT` | secret / variable | serveur et dossier des Edge Functions |
 | `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | secrets | signature Android |
 | `GOOGLE_SERVICES_JSON` | secret | configuration Firebase (FCM uniquement) |
 | `PLAY_JSON_KEY` | secret | compte de service Google Play |
@@ -20,6 +19,24 @@
 
 L'environnement `production` exige une approbation manuelle.
 
+## Déploiement du backend (Coolify)
+
+Le Supabase auto-hébergé est **partagé avec d'autres applications**. L'application Coolify
+`signaltrack-supabase-deployer` (`deploy/supabase/`, variable `POSTGRES_PASSWORD`) lance
+`scripts/apply-supabase.sh` à chaque redéploiement : sauvegarde, migrations en attente, Edge Functions.
+Il n'y a qu'un serveur : activer le déploiement automatique sur `main` revient à déployer en production.
+
+À vérifier avant le premier déploiement :
+
+- **Comptes communs** : la suppression de compte dans SignalTrack supprime l'utilisateur `auth`, donc aussi ses
+  données dans les autres applications du serveur.
+- Le service `edge-functions` doit recevoir les variables listées à la fin du journal du déployeur, et ne pas
+  exiger de JWT pour `ping`, `min-version`, `notify` et `web`.
+- `app.notify_url` et `app.notify_secret` sont à définir en base.
+- Si le script s'arrête sur « already exists », des objets du même nom existent : ne rien forcer, comparer à la main.
+  Des migrations SignalTrack déjà appliquées s'enregistrent dans `signaltrack.migrations` (`filename`,
+  `checksum` = SHA-256 du fichier en fins de ligne LF).
+
 ## Étapes
 
 1. Mettre à jour `app_version_policy.latest` si besoin ; `min_supported` seulement pour bloquer une version.
@@ -27,8 +44,8 @@ L'environnement `production` exige une approbation manuelle.
 3. La release publie sur la piste interne Google Play et sur TestFlight, puis migre le backend.
 4. Tester sur appareils réels (liste de contrôle ci-dessous), puis promouvoir :
    `bundle exec fastlane android promote rollout:0.1` puis `0.5`, puis `1.0` après 48 h sans anomalie.
-5. Retour arrière backend : rebasculer le lien `current` vers la version précédente des fonctions ;
-   restaurer la sauvegarde `backup.dump` (artefact du workflow) en cas de migration fautive.
+5. Retour arrière backend : redéployer le commit précédent dans Coolify (fonctions). Une migration fautive se
+   corrige par une nouvelle migration, ou en restaurant le fichier `before-*.dump` du volume `backups`.
 
 ## Contrôle sur appareils réels (avant promotion)
 

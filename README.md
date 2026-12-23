@@ -67,7 +67,7 @@ essayer sans appareil Bluetooth.
 
 ```bash
 cp supabase/.env.example supabase/.env           # secrets des fonctions, jamais versionnés
-supabase db push --db-url "$DATABASE_URL"        # migration
+supabase db reset                                # migrations en local (serveur : voir docs/RELEASE.md)
 supabase test db                                 # tests pgTAP
 cd supabase/functions && deno test --allow-env _tests/
 ```

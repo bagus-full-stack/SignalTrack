@@ -68,13 +68,8 @@ jobs:
           SIGNALTRACK_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           SIGNALTRACK_WEB_BASE_URL: ${{ vars.WEB_BASE_URL }}
 
-  backend:
-    uses: ./.github/workflows/backend-deploy.yml
-    with: { environment: production }
-    secrets: inherit
-
   notes:
-    needs: [android, ios, backend]
+    needs: [android, ios]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5

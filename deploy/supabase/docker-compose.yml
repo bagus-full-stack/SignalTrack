@@ -1,0 +1,28 @@
+# Application Coolify « signaltrack-supabase-deployer » : build pack Docker Compose
+#   Base Directory: /deploy/supabase    Compose Location: /docker-compose.yml
+# Variable (Coolify) : POSTGRES_PASSWORD = SERVICE_PASSWORD_POSTGRES du service Supabase
+# Le serveur est celui de health-chef : mêmes identifiants de réseau et de volume.
+services:
+  deployer:
+    build:
+      context: ../..
+      dockerfile: deploy/supabase/Dockerfile
+    restart: 'no'
+    environment:
+      PGHOST: supabase-db
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      FUNCTIONS_DIR: /functions
+      BACKUP_DIR: /backups
+    volumes:
+      - /data/coolify/services/cpahgclbkgadccrsd81ioi7o/volumes/functions:/functions
+      - backups:/backups
+    networks:
+      - supabase
+
+volumes:
+  backups:
+
+networks:
+  supabase:
+    external: true
+    name: cpahgclbkgadccrsd81ioi7o
