@@ -14,8 +14,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.uuid.ExperimentalUuidApi
@@ -43,19 +45,24 @@ class KableBleScanner(
         }.stateIn(scope, SharingStarted.Eagerly, radio())
 
     override fun advertisements(): Flow<Advertisement> =
-        Scanner().advertisements.map { a ->
-            val id = a.identifier.toString()
-            seen[id] = a
-            Advertisement(
-                platformId = id,
-                name = a.name ?: a.peripheralName,
-                rssi = a.rssi,
-                timestampMs = clock.nowMs(),
-                txPower = a.txPower,
-                serviceUuids = a.uuids.map { it.toString() },
-                manufacturerId = a.manufacturerData?.code,
-            )
-        }
+        flow { emitAll(Scanner().advertisements) }
+            // Bluetooth éteint, autorisation retirée : Kable lève. On attend puis on reprend le scan.
+            .retryWhen { cause, _ ->
+                delay(SCAN_RETRY_MS)
+                cause is Exception
+            }.map { a ->
+                val id = a.identifier.toString()
+                seen[id] = a
+                Advertisement(
+                    platformId = id,
+                    name = a.name ?: a.peripheralName,
+                    rssi = a.rssi,
+                    timestampMs = clock.nowMs(),
+                    txPower = a.txPower,
+                    serviceUuids = a.uuids.map { it.toString() },
+                    manufacturerId = a.manufacturerData?.code,
+                )
+            }
 
     override suspend fun readBatteryLevel(platformId: String): Int? {
         val ad = seen[platformId] ?: return null
@@ -75,6 +82,7 @@ class KableBleScanner(
 
     companion object {
         private const val RADIO_POLL_MS = 2_000L
+        private const val SCAN_RETRY_MS = 5_000L
         const val BATTERY_SERVICE = "0000180f-0000-1000-8000-00805f9b34fb"
         const val BATTERY_LEVEL = "00002a19-0000-1000-8000-00805f9b34fb"
     }
