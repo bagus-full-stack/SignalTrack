@@ -1,6 +1,7 @@
 // Tests des fonctions serveur : deno test supabase/functions/_tests
 import { assert, assertEquals } from "./assert.ts";
 import { MemoryStore } from "./memory_store.ts";
+import { SupabaseStore } from "../_signaltrack_shared/supabase_store.ts";
 import type { Deps } from "../_signaltrack_shared/handlers.ts";
 import * as h from "../_signaltrack_shared/handlers.ts";
 import type { PushMessage, PushResult, PushSender } from "../_signaltrack_shared/push.ts";
@@ -294,4 +295,27 @@ Deno.test("suppression de compte : identifiant gardé si une autre application s
   assertEquals(t.store.erasedUsers, [t.alice.id]);
   assertEquals(t.store.endedSessions, [t.alice.id]);
   assert([...t.store.users.values()].some((u) => u.id === t.alice.id));
+});
+
+Deno.test("relance : un échec n'arrête pas les autres et sera retenté", async () => {
+  const t = setup();
+  const { event } = await t.store.insertEvent({
+    user_id: t.alice.id, sentinel_device_id: t.salon.id, tracked_device_id: t.keys.id,
+    type: "lost", occurred_at: "2027-03-14T14:00:00Z", idempotency_key: "relaunch-1",
+  });
+  t.store.relaunchable = ["absent", event.id];
+  assertEquals(await h.sweepRelaunches(t.deps), 1);
+  assertEquals([...t.store.relaunched], [event.id]);
+});
+
+Deno.test("stockage : un échec de suppression n'est pas ignoré", async () => {
+  const store = new SupabaseStore("http://localhost", "key");
+  const fail = { data: null, error: { message: "x" } };
+  // deno-lint-ignore no-explicit-any
+  (store as any).db = { storage: { from: () => ({ list: () => Promise.resolve(fail), remove: () => Promise.resolve(fail) }) } };
+  for (const call of [() => store.deleteObject("u/f.pdf"), () => store.deleteUserObjects("u")]) {
+    let failed = false;
+    await call().catch(() => failed = true);
+    assert(failed, "erreur avalée");
+  }
 });

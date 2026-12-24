@@ -4,6 +4,7 @@ import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.core.sync.Backoff
 import dev.assami.signaltrack.core.sync.ConflictResolver
 import dev.assami.signaltrack.core.sync.Outbox
+import dev.assami.signaltrack.core.sync.OutboxEntry
 import dev.assami.signaltrack.core.sync.OutboxOp
 import dev.assami.signaltrack.core.sync.needsFullResync
 import dev.assami.signaltrack.shared.SharedStrings
@@ -110,39 +111,54 @@ class SyncEngine(
         for (table in Codecs.PUSH_ORDER) {
             val list = byTable[table] ?: continue
             for (batch in list.chunked(100)) {
-                val rows =
-                    JsonArray(
-                        batch.map { e ->
-                            val obj = json.parseToJsonElement(e.payload).jsonObject
-                            if (e.op == OutboxOp.DELETE && obj["deleted_at"] == null) {
-                                JsonObject(
-                                    obj + (
-                                        "deleted_at" to
-                                            Codecs.primitive(
-                                                dev.assami.signaltrack.shared.util.IsoTime
-                                                    .format(e.createdMs),
-                                            )
-                                    ),
-                                )
-                            } else {
-                                obj
-                            }
-                        },
-                    )
                 try {
-                    total += remote.push(table, rows)
+                    sendSkippingRejected(batch) { part -> total += remote.push(table, outboxRows(part)) }
                     // Toutes les entrées de cette ligne, y compris les états intermédiaires compactés.
                     val ids = store.outbox(5_000).filter { o -> o.table == table && batch.any { it.rowId == o.rowId && o.id <= it.id } }.map { it.id }
                     store.removeOutbox(ids)
                 } catch (e: BackendException) {
                     store.bumpOutboxAttempts(batch.map { it.id })
-                    if (e.retryable) throw e
-                    // Ligne refusée définitivement (contrainte) : on l'écarte pour ne pas bloquer la file.
-                    store.removeOutbox(batch.map { it.id })
+                    throw e
                 }
             }
         }
         return total
+    }
+
+    private fun outboxRows(part: List<OutboxEntry>): JsonArray =
+        JsonArray(
+            part.map { e ->
+                val obj = json.parseToJsonElement(e.payload).jsonObject
+                if (e.op == OutboxOp.DELETE && obj["deleted_at"] == null) {
+                    JsonObject(
+                        obj + (
+                            "deleted_at" to
+                                Codecs.primitive(
+                                    dev.assami.signaltrack.shared.util.IsoTime
+                                        .format(e.createdMs),
+                                )
+                        ),
+                    )
+                } else {
+                    obj
+                }
+            },
+        )
+
+    /**
+     * Seul un refus des données (400, 409, 422) écarte une ligne : un lot refusé est renvoyé ligne par
+     * ligne. Toute autre erreur (réseau, session, droits, serveur) remonte et rien n'est perdu.
+     */
+    private suspend fun <T> sendSkippingRejected(
+        items: List<T>,
+        send: suspend (List<T>) -> Unit,
+    ) {
+        try {
+            send(items)
+        } catch (e: BackendException) {
+            if (e.status !in REJECTED) throw e
+            if (items.size > 1) items.forEach { sendSkippingRejected(listOf(it), send) }
+        }
     }
 
     @Suppress("LoopWithTooManyJumpStatements")
@@ -159,7 +175,9 @@ class SyncEngine(
                     .toSet()
             val sendable = pending.filter { it.deviceId in known }
             if (sendable.isNotEmpty()) {
-                remote.upsert(Codecs.MEASUREMENT_MINUTE, JsonArray(sendable.map(Codecs::encodeMinute)), "tracked_device_id,minute")
+                sendSkippingRejected(sendable) {
+                    remote.upsert(Codecs.MEASUREMENT_MINUTE, JsonArray(it.map(Codecs::encodeMinute)), "tracked_device_id,minute")
+                }
             }
             store.markMinutesUploaded(pending)
             n += sendable.size
@@ -171,7 +189,7 @@ class SyncEngine(
     internal suspend fun pushProbes(): Int {
         val pending = store.pendingProbes(500)
         if (pending.isEmpty()) return 0
-        remote.upsert(Codecs.LINE_PROBE, JsonArray(pending.map(Codecs::encodeProbe)), "id")
+        sendSkippingRejected(pending) { remote.upsert(Codecs.LINE_PROBE, JsonArray(it.map(Codecs::encodeProbe)), "id") }
         store.markProbesUploaded(pending.map { it.id })
         return pending.size
     }
@@ -289,6 +307,7 @@ class SyncEngine(
     }
 
     companion object {
+        private val REJECTED = setOf(400, 409, 422)
         const val PAGE = 500
         const val META_LAST_SYNC = "last_sync_ms"
     }

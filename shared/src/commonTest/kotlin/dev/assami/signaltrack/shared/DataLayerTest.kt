@@ -4,11 +4,13 @@ import dev.assami.signaltrack.core.alerts.QuietHours
 import dev.assami.signaltrack.core.signal.FilterKind
 import dev.assami.signaltrack.shared.model.AlertType
 import dev.assami.signaltrack.shared.model.JournalType
+import dev.assami.signaltrack.shared.model.LineProbeRecord
 import dev.assami.signaltrack.shared.model.UserSettings
 import dev.assami.signaltrack.shared.remote.BackendException
 import dev.assami.signaltrack.shared.store.InMemoryLocalStore
 import dev.assami.signaltrack.shared.store.Repository
 import dev.assami.signaltrack.shared.sync.Codecs
+import dev.assami.signaltrack.shared.sync.Codecs.str
 import dev.assami.signaltrack.shared.sync.SyncEngine
 import dev.assami.signaltrack.shared.util.IsoTime
 import dev.assami.signaltrack.shared.util.SemVer
@@ -221,6 +223,44 @@ class SyncEngineTest {
             server.failNext = BackendException(400, "check_violation", "contrainte")
             a.sync.syncOnce()
             assertTrue(a.store.outbox().isEmpty())
+        }
+
+    @Test fun authErrorKeepsOutbox() =
+        runTest {
+            val clock = FakeClock()
+            val server = FakeServer(clock)
+            val a = Phone(server, clock, "aaaaaaaa-0000-4000-8000-")
+            a.repo.track("m", "X", null, null)
+            server.failNext = BackendException(401, "unauthorized", "session")
+            assertFailsWith<BackendException> { a.sync.syncOnce() }
+            assertEquals(1, a.store.outbox().size)
+        }
+
+    @Test fun rejectedRowDoesNotDropItsBatch() =
+        runTest {
+            val clock = FakeClock()
+            val server = FakeServer(clock)
+            val a = Phone(server, clock, "aaaaaaaa-0000-4000-8000-")
+            val bad = a.repo.track("m1", "A", null, null)
+            val good = a.repo.track("m2", "B", null, null)
+            server.rejectId = bad.id
+            a.sync.syncOnce()
+            assertEquals(setOf(good.id), server.tables.getValue("tracked_device").keys)
+            assertTrue(a.store.outbox().isEmpty())
+        }
+
+    @Test fun rejectedProbeDoesNotBlockSync() =
+        runTest {
+            val clock = FakeClock()
+            val server = FakeServer(clock)
+            val a = Phone(server, clock, "aaaaaaaa-0000-4000-8000-")
+            for (id in listOf("bad", "good")) {
+                a.store.insertProbe(LineProbeRecord(id, "d", clock.now, 20.0, 0.0, 1.0, "wifi", null, true))
+            }
+            server.rejectId = "bad"
+            a.sync.syncOnce()
+            assertEquals(listOf("good"), server.upserts.getValue("line_probe").map { it.str("id") })
+            assertTrue(a.store.pendingProbes(10).isEmpty())
         }
 
     @Test fun minutesUploadedOnlyForKnownDevices() =
