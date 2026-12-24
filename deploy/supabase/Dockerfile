@@ -1,5 +1,5 @@
 FROM postgres:15-alpine
-RUN apk add --no-cache bash rsync
+RUN apk add --no-cache bash rsync gnupg rclone tar
 WORKDIR /src
 COPY supabase/migrations ./migrations
 COPY supabase/functions ./functions
