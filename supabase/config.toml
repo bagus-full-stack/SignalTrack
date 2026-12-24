@@ -4,7 +4,7 @@ project_id = "signaltrack"
 [api]
 enabled = true
 port = 54321
-schemas = ["public"]
+schemas = ["public", "signaltrack", "signaltrack_private"]
 extra_search_path = ["public", "extensions"]
 max_rows = 1000
 

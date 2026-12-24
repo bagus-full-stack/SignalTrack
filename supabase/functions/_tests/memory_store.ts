@@ -1,5 +1,5 @@
 // Store en mémoire pour les tests des fonctions serveur.
-import type { AppDevice, NotificationStatus, NotifState, Platform, Receiver, SentinelEvent, ShareLink, Store, TrackedDevice, User } from "../_shared/store.ts";
+import type { AppDevice, NotificationStatus, NotifState, Platform, Receiver, SentinelEvent, ShareLink, Store, TrackedDevice, User } from "../_signaltrack_shared/store.ts";
 
 export class MemoryStore implements Store {
   users = new Map<string, User & { jwt: string }>();

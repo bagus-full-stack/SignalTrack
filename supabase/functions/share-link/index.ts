@@ -1,7 +1,7 @@
 // POST /share-link : crée un lien ; DELETE /share-link/{id} : le révoque.
-import { HttpError, route } from "../_shared/http.ts";
-import { createShareLink, revokeShareLink } from "../_shared/handlers.ts";
-import { deps } from "../_shared/env.ts";
+import { HttpError, route } from "../_signaltrack_shared/http.ts";
+import { createShareLink, revokeShareLink } from "../_signaltrack_shared/handlers.ts";
+import { deps } from "../_signaltrack_shared/env.ts";
 
 Deno.serve(route(["POST", "DELETE"], (req) => {
   if (req.method === "POST") return createShareLink(req, deps());

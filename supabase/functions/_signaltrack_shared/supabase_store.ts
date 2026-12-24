@@ -8,10 +8,12 @@ function check<T>(r: { data: T; error: { message: string; code?: string } | null
 }
 
 export class SupabaseStore implements Store {
-  private db: SupabaseClient;
+  // Sans types générés : le schéma est nommé, les lignes restent non typées.
+  // deno-lint-ignore no-explicit-any
+  private db: SupabaseClient<any, "signaltrack", any>;
 
   constructor(url: string, serviceRoleKey: string) {
-    this.db = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    this.db = createClient(url, serviceRoleKey, { db: { schema: "signaltrack" }, auth: { persistSession: false, autoRefreshToken: false } });
   }
 
   async getUser(jwt: string): Promise<User | null> {
@@ -21,7 +23,7 @@ export class SupabaseStore implements Store {
   }
 
   async rateLimit(key: string, limit: number, windowSeconds: number): Promise<boolean> {
-    return check(await this.db.schema("private").rpc("hit_rate_limit", { p_key: key, p_limit: limit, p_window_seconds: windowSeconds })) as boolean;
+    return check(await this.db.schema("signaltrack_private").rpc("hit_rate_limit", { p_key: key, p_limit: limit, p_window_seconds: windowSeconds })) as boolean;
   }
 
   async appDevice(id: string): Promise<AppDevice | null> {
@@ -135,7 +137,7 @@ export class SupabaseStore implements Store {
 
   async objectSize(path: string) {
     const [folder, file] = path.split("/");
-    const { data, error } = await this.db.storage.from("exports").list(folder, { search: file, limit: 1 });
+    const { data, error } = await this.db.storage.from("signaltrack-exports").list(folder, { search: file, limit: 1 });
     if (error || !data?.length) return null;
     return Number(data[0].metadata?.size ?? 0);
   }
@@ -152,7 +154,7 @@ export class SupabaseStore implements Store {
   }
 
   async signedUrl(path: string, ttlSeconds: number) {
-    const { data, error } = await this.db.storage.from("exports").createSignedUrl(path, ttlSeconds);
+    const { data, error } = await this.db.storage.from("signaltrack-exports").createSignedUrl(path, ttlSeconds);
     if (error || !data) throw new Error("storage");
     return data.signedUrl;
   }
@@ -166,21 +168,21 @@ export class SupabaseStore implements Store {
   }
 
   async deleteObject(path: string) {
-    await this.db.storage.from("exports").remove([path]);
+    await this.db.storage.from("signaltrack-exports").remove([path]);
   }
 
   async saveProviderToken(userId: string, provider: "apple" | "google", encryptedToken: string) {
-    check(await this.db.schema("private").from("provider_token").upsert({ user_id: userId, provider, refresh_token: encryptedToken, updated_at: new Date().toISOString() }));
+    check(await this.db.schema("signaltrack_private").from("provider_token").upsert({ user_id: userId, provider, refresh_token: encryptedToken, updated_at: new Date().toISOString() }));
   }
 
   async providerTokens(userId: string) {
-    const rows = check(await this.db.schema("private").from("provider_token").select("provider,refresh_token").eq("user_id", userId)) as { provider: "apple" | "google"; refresh_token: string }[];
+    const rows = check(await this.db.schema("signaltrack_private").from("provider_token").select("provider,refresh_token").eq("user_id", userId)) as { provider: "apple" | "google"; refresh_token: string }[];
     return rows.map((r) => ({ provider: r.provider, token: r.refresh_token }));
   }
 
   async deleteUserObjects(userId: string) {
-    const { data } = await this.db.storage.from("exports").list(userId, { limit: 1000 });
-    if (data?.length) await this.db.storage.from("exports").remove(data.map((f) => `${userId}/${f.name}`));
+    const { data } = await this.db.storage.from("signaltrack-exports").list(userId, { limit: 1000 });
+    if (data?.length) await this.db.storage.from("signaltrack-exports").remove(data.map((f) => `${userId}/${f.name}`));
   }
 
   async eraseUserData(userId: string) {
@@ -195,7 +197,7 @@ export class SupabaseStore implements Store {
   }
 
   async deleteProviderTokens(userId: string) {
-    const { error } = await this.db.schema("private").from("provider_token").delete().eq("user_id", userId);
+    const { error } = await this.db.schema("signaltrack_private").from("provider_token").delete().eq("user_id", userId);
     if (error) throw new Error("erase_provider_token");
   }
 
@@ -217,11 +219,11 @@ export class SupabaseStore implements Store {
   }
 
   async createDeletionRequest(email: string, tokenHash: string, expiresAt: string) {
-    check(await this.db.schema("private").from("deletion_request").insert({ email, token_hash: tokenHash, expires_at: expiresAt }));
+    check(await this.db.schema("signaltrack_private").from("deletion_request").insert({ email, token_hash: tokenHash, expires_at: expiresAt }));
   }
 
   async consumeDeletionRequest(tokenHash: string) {
-    const rows = check(await this.db.schema("private").from("deletion_request").update({ confirmed_at: new Date().toISOString() })
+    const rows = check(await this.db.schema("signaltrack_private").from("deletion_request").update({ confirmed_at: new Date().toISOString() })
       .eq("token_hash", tokenHash).is("confirmed_at", null).gt("expires_at", new Date().toISOString()).select("email")) as { email: string }[];
     return rows[0]?.email ?? null;
   }

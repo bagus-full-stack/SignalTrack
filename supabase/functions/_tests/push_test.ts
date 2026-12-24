@@ -1,7 +1,7 @@
 // Tests des clients APNs et FCM avec un serveur simulé : signature ES256 vérifiée, cache des jetons.
 import { assert, assertEquals } from "./assert.ts";
-import { ApnsClient, FcmClient } from "../_shared/push.ts";
-import { b64urlDecode } from "../_shared/crypto.ts";
+import { ApnsClient, FcmClient } from "../_signaltrack_shared/push.ts";
+import { b64urlDecode } from "../_signaltrack_shared/crypto.ts";
 
 async function pem(key: CryptoKey): Promise<string> {
   const der = new Uint8Array(await crypto.subtle.exportKey("pkcs8", key));

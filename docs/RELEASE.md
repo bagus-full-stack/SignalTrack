@@ -28,6 +28,10 @@ Il n'y a qu'un serveur : activer le déploiement automatique sur `main` revient 
 
 À vérifier avant le premier déploiement :
 
+- **Schéma dédié** `signaltrack` : ajouter `signaltrack,signaltrack_private` à `PGRST_DB_SCHEMAS` du service Supabase
+  puis le redémarrer, sinon l'API répond « schema must be one of the following ».
+  **Seulement après un `DEPLOY OK`** : un schéma absent dans cette liste coupe l'API REST de toutes les
+  applications (erreur 503).
 - **Comptes communs** : « supprimer mon compte » efface les données SignalTrack et ferme les sessions (de toutes les
   applications du serveur), mais garde l'utilisateur `auth`. Apple et Google exigent la suppression du compte :
   avant une publication sur les stores, donner à SignalTrack son propre Supabase et rétablir
@@ -36,7 +40,7 @@ Il n'y a qu'un serveur : activer le déploiement automatique sur `main` revient 
   exiger de JWT pour `ping`, `min-version`, `notify` et `web`.
 - `app.notify_url` et `app.notify_secret` sont à définir en base.
 - Si le script s'arrête sur « already exists », des objets du même nom existent : ne rien forcer, comparer à la main.
-  Des migrations SignalTrack déjà appliquées s'enregistrent dans `signaltrack.migrations` (`filename`,
+  Des migrations SignalTrack déjà appliquées s'enregistrent dans `signaltrack_private.migrations` (`filename`,
   `checksum` = SHA-256 du fichier en fins de ligne LF).
 
 ## Étapes
@@ -61,12 +65,12 @@ Il n'y a qu'un serveur : activer le déploiement automatique sur `main` revient 
 
 ## Sauvegardes et reprise (NF-18)
 
-`backup.yml` sauvegarde chaque nuit les schémas `public`, `private` et `auth`, essaie de le restaurer dans une base jetable,
+`backup.yml` sauvegarde chaque nuit les schémas `signaltrack`, `signaltrack_private` et `auth`, essaie de le restaurer dans une base jetable,
 puis garde l'archive chiffrée 30 jours. Restauration (objectif : moins de 4 h) :
 
 1. Télécharger l'artefact `daily-backup-*` puis `gpg --decrypt backup.dump.gpg > backup.dump`.
 2. Sur le serveur remis en place : `supabase db push`, puis, avec une connexion `supabase_admin` (`$ADMIN_URL`) :
-   `psql "$ADMIN_URL" -c "truncate public.app_version_policy"`, puis
+   `psql "$ADMIN_URL" -c "truncate signaltrack.app_version_policy"`, puis
    `PGOPTIONS="-c session_replication_role=replica" pg_restore --data-only --no-owner --dbname="$ADMIN_URL" backup.dump`.
    Sans ce réglage, les déclencheurs renverraient les anciennes alertes. Des doublons sur les tables
    `schema_migrations` sont sans conséquence.

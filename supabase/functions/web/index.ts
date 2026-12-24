@@ -1,7 +1,7 @@
 // Site public minimal servi par une fonction (derrière un nom de domaine dédié, ex. signaltrack.app).
-import { errorResponse, json } from "../_shared/http.ts";
-import { confirmDeletion, deletionRequest } from "../_shared/handlers.ts";
-import { deps } from "../_shared/env.ts";
+import { errorResponse, json } from "../_signaltrack_shared/http.ts";
+import { confirmDeletion, deletionRequest } from "../_signaltrack_shared/handlers.ts";
+import { deps } from "../_signaltrack_shared/env.ts";
 import { deletionConfirm, deletionForm, privacy, terms } from "./pages.ts";
 
 Deno.serve(async (req) => {

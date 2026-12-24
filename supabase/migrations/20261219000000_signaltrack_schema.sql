@@ -4,23 +4,31 @@
 
 create extension if not exists pgcrypto with schema extensions;
 
-create schema if not exists private;
-revoke all on schema private from public;
+-- Schéma dédié : le serveur Supabase est commun à plusieurs applications.
+create schema if not exists signaltrack;
+grant usage on schema signaltrack to anon, authenticated, service_role;
+-- Mêmes droits par défaut que « public » ; la RLS protège les lignes.
+alter default privileges in schema signaltrack grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema signaltrack grant all on functions to anon, authenticated, service_role;
+alter default privileges in schema signaltrack grant all on sequences to anon, authenticated, service_role;
+
+create schema if not exists signaltrack_private;
+revoke all on schema signaltrack_private from public;
 
 -- ---------------------------------------------------------------------------------------------
 -- Types
 -- ---------------------------------------------------------------------------------------------
-create type public.platform as enum ('android', 'ios');
-create type public.device_role as enum ('sentinel', 'receiver');
-create type public.alert_type as enum ('threshold', 'loss');
-create type public.event_type as enum ('lost', 'recovered', 'threshold_crossed', 'sentinel_offline', 'low_battery', 'line_outage', 'line_restored');
-create type public.notif_state as enum ('queued', 'sent', 'failed', 'confirmed', 'email_sent');
-create type public.episode_kind as enum ('outage', 'degradation');
+create type signaltrack.platform as enum ('android', 'ios');
+create type signaltrack.device_role as enum ('sentinel', 'receiver');
+create type signaltrack.alert_type as enum ('threshold', 'loss');
+create type signaltrack.event_type as enum ('lost', 'recovered', 'threshold_crossed', 'sentinel_offline', 'low_battery', 'line_outage', 'line_restored');
+create type signaltrack.notif_state as enum ('queued', 'sent', 'failed', 'confirmed', 'email_sent');
+create type signaltrack.episode_kind as enum ('outage', 'degradation');
 
 -- ---------------------------------------------------------------------------------------------
 -- Fonctions utilitaires
 -- ---------------------------------------------------------------------------------------------
-create function public.set_updated_at() returns trigger
+create function signaltrack.set_updated_at() returns trigger
 language plpgsql set search_path = '' as $$
 begin
   new.updated_at := now();
@@ -28,7 +36,7 @@ begin
 end $$;
 
 -- Un horodatage de téléphone à plus de 5 minutes dans le futur est ramené à l'heure du serveur.
-create function public.clamp_modified_at() returns trigger
+create function signaltrack.clamp_modified_at() returns trigger
 language plpgsql set search_path = '' as $$
 begin
   if new.modified_at is null or new.modified_at > now() + interval '5 minutes' then
@@ -40,7 +48,7 @@ end $$;
 -- ---------------------------------------------------------------------------------------------
 -- Tables
 -- ---------------------------------------------------------------------------------------------
-create table public.user_setting (
+create table signaltrack.user_setting (
   user_id uuid primary key references auth.users (id) on delete cascade,
   data jsonb not null default '{}'::jsonb,
   modified_at timestamptz not null default now(),
@@ -48,11 +56,11 @@ create table public.user_setting (
 );
 
 -- Téléphones du compte : sentinelles et récepteurs.
-create table public.app_device (
+create table signaltrack.app_device (
   id uuid primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
-  platform public.platform not null,
-  role public.device_role not null default 'receiver',
+  platform signaltrack.platform not null,
+  role signaltrack.device_role not null default 'receiver',
   name text not null check (char_length(name) between 1 and 60),
   room text check (room is null or char_length(room) between 1 and 40),
   room_offset_db real not null default 0 check (room_offset_db between -30 and 30),
@@ -64,18 +72,18 @@ create table public.app_device (
   updated_at timestamptz not null default now(),
   deleted_at timestamptz
 );
-create index app_device_user_idx on public.app_device (user_id) where deleted_at is null;
+create index app_device_user_idx on signaltrack.app_device (user_id) where deleted_at is null;
 
-create table public.device_token (
-  app_device_id uuid primary key references public.app_device (id) on delete cascade,
+create table signaltrack.device_token (
+  app_device_id uuid primary key references signaltrack.app_device (id) on delete cascade,
   user_id uuid not null references auth.users (id) on delete cascade,
-  platform public.platform not null,
+  platform signaltrack.platform not null,
   token text not null check (char_length(token) between 16 and 4096),
   updated_at timestamptz not null default now()
 );
 
 -- Appareils BLE suivis : UUID interne et empreinte salée, jamais l'adresse.
-create table public.tracked_device (
+create table signaltrack.tracked_device (
   id uuid primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
   display_name text not null check (char_length(display_name) between 1 and 60),
@@ -85,14 +93,14 @@ create table public.tracked_device (
   updated_at timestamptz not null default now(),
   deleted_at timestamptz
 );
-create index tracked_device_user_idx on public.tracked_device (user_id, updated_at, id);
-create index tracked_device_fingerprint_idx on public.tracked_device (user_id, fingerprint_hash);
+create index tracked_device_user_idx on signaltrack.tracked_device (user_id, updated_at, id);
+create index tracked_device_fingerprint_idx on signaltrack.tracked_device (user_id, fingerprint_hash);
 
-create table public.alert_rule (
+create table signaltrack.alert_rule (
   id uuid primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
-  tracked_device_id uuid not null references public.tracked_device (id) on delete cascade,
-  type public.alert_type not null,
+  tracked_device_id uuid not null references signaltrack.tracked_device (id) on delete cascade,
+  type signaltrack.alert_type not null,
   threshold_dbm smallint check (threshold_dbm between -110 and -20),
   loss_delay_s integer check (loss_delay_s between 10 and 600),
   enabled boolean not null default true,
@@ -101,11 +109,11 @@ create table public.alert_rule (
   deleted_at timestamptz,
   check ((type = 'threshold' and threshold_dbm is not null) or (type = 'loss' and loss_delay_s is not null))
 );
-create index alert_rule_user_idx on public.alert_rule (user_id, updated_at, id);
+create index alert_rule_user_idx on signaltrack.alert_rule (user_id, updated_at, id);
 
 -- Une valeur agrégée par minute et par appareil suivi.
-create table public.measurement_minute (
-  tracked_device_id uuid not null references public.tracked_device (id) on delete cascade,
+create table signaltrack.measurement_minute (
+  tracked_device_id uuid not null references signaltrack.tracked_device (id) on delete cascade,
   minute timestamptz not null check (date_trunc('minute', minute) = minute),
   user_id uuid not null references auth.users (id) on delete cascade,
   rssi_avg real not null check (rssi_avg between -127 and 20),
@@ -116,12 +124,12 @@ create table public.measurement_minute (
   primary key (tracked_device_id, minute),
   check (rssi_min <= rssi_max)
 );
-create index measurement_minute_user_idx on public.measurement_minute (user_id, minute desc);
+create index measurement_minute_user_idx on signaltrack.measurement_minute (user_id, minute desc);
 
 -- Dernière détection de chaque appareil par chaque sentinelle (aucune position GPS).
-create table public.device_sighting (
-  tracked_device_id uuid not null references public.tracked_device (id) on delete cascade,
-  sentinel_device_id uuid not null references public.app_device (id) on delete cascade,
+create table signaltrack.device_sighting (
+  tracked_device_id uuid not null references signaltrack.tracked_device (id) on delete cascade,
+  sentinel_device_id uuid not null references signaltrack.app_device (id) on delete cascade,
   user_id uuid not null references auth.users (id) on delete cascade,
   seen_at timestamptz not null,
   rssi_smoothed real check (rssi_smoothed between -127 and 20),
@@ -129,47 +137,47 @@ create table public.device_sighting (
   updated_at timestamptz not null default now(),
   primary key (tracked_device_id, sentinel_device_id)
 );
-create index device_sighting_user_idx on public.device_sighting (user_id, seen_at desc);
+create index device_sighting_user_idx on signaltrack.device_sighting (user_id, seen_at desc);
 
 -- Dernière détection, toutes sentinelles confondues (F-SEN-13).
-create view public.last_seen with (security_invoker = true) as
+create view signaltrack.last_seen with (security_invoker = true) as
 select distinct on (s.tracked_device_id)
   s.tracked_device_id, s.user_id, s.sentinel_device_id, d.name as sentinel_name, d.room,
   s.seen_at, s.proximity, s.rssi_smoothed
-from public.device_sighting s
-join public.app_device d on d.id = s.sentinel_device_id
+from signaltrack.device_sighting s
+join signaltrack.app_device d on d.id = s.sentinel_device_id
 order by s.tracked_device_id, s.seen_at desc;
 
 -- Événements de sentinelle ; la clé d'idempotence évite les doublons.
-create table public.sentinel_event (
+create table signaltrack.sentinel_event (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
-  sentinel_device_id uuid references public.app_device (id) on delete set null,
-  tracked_device_id uuid references public.tracked_device (id) on delete cascade,
-  type public.event_type not null,
+  sentinel_device_id uuid references signaltrack.app_device (id) on delete set null,
+  tracked_device_id uuid references signaltrack.tracked_device (id) on delete cascade,
+  type signaltrack.event_type not null,
   occurred_at timestamptz not null,
   idempotency_key text not null check (char_length(idempotency_key) between 8 and 200),
   created_at timestamptz not null default now(),
   unique (user_id, idempotency_key)
 );
-create index sentinel_event_user_idx on public.sentinel_event (user_id, occurred_at desc);
+create index sentinel_event_user_idx on signaltrack.sentinel_event (user_id, occurred_at desc);
 
-create table public.notification_status (
+create table signaltrack.notification_status (
   id uuid primary key default gen_random_uuid(),
-  event_id uuid not null references public.sentinel_event (id) on delete cascade,
+  event_id uuid not null references signaltrack.sentinel_event (id) on delete cascade,
   user_id uuid not null references auth.users (id) on delete cascade,
-  target_device_id uuid not null references public.app_device (id) on delete cascade,
-  state public.notif_state not null default 'queued',
+  target_device_id uuid not null references signaltrack.app_device (id) on delete cascade,
+  state signaltrack.notif_state not null default 'queued',
   error text,
   updated_at timestamptz not null default now(),
   unique (event_id, target_device_id)
 );
 
 -- Journal d'événements de l'appareil, synchronisé quand la synchronisation est active (F-JRN-01).
-create table public.journal_event (
+create table signaltrack.journal_event (
   id uuid primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
-  tracked_device_id uuid references public.tracked_device (id) on delete cascade,
+  tracked_device_id uuid references signaltrack.tracked_device (id) on delete cascade,
   type text not null check (type in ('lost', 'recovered', 'threshold_crossed', 'sentinel_offline', 'wifi_changed', 'low_battery', 'line_outage', 'line_restored', 'unknown_device')),
   occurred_at timestamptz not null,
   detail jsonb not null default '{}'::jsonb check (pg_column_size(detail) <= 2048),
@@ -177,12 +185,12 @@ create table public.journal_event (
   updated_at timestamptz not null default now(),
   deleted_at timestamptz
 );
-create index journal_event_user_idx on public.journal_event (user_id, updated_at, id);
+create index journal_event_user_idx on signaltrack.journal_event (user_id, updated_at, id);
 
-create table public.session_note (
+create table signaltrack.session_note (
   id uuid primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
-  tracked_device_id uuid not null references public.tracked_device (id) on delete cascade,
+  tracked_device_id uuid not null references signaltrack.tracked_device (id) on delete cascade,
   started_at timestamptz not null,
   ended_at timestamptz,
   note text not null check (char_length(note) between 1 and 500),
@@ -192,7 +200,7 @@ create table public.session_note (
   check (ended_at is null or ended_at >= started_at)
 );
 
-create table public.share_link (
+create table signaltrack.share_link (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
   storage_path text not null check (storage_path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}\.(pdf|csv|json)$'),
@@ -201,12 +209,12 @@ create table public.share_link (
   created_at timestamptz not null default now(),
   check (expires_at > created_at and expires_at <= created_at + interval '30 days 1 minute')
 );
-create index share_link_user_idx on public.share_link (user_id) where revoked_at is null;
+create index share_link_user_idx on signaltrack.share_link (user_id) where revoked_at is null;
 
-create table public.line_probe (
+create table signaltrack.line_probe (
   id uuid primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
-  app_device_id uuid not null references public.app_device (id) on delete cascade,
+  app_device_id uuid not null references signaltrack.app_device (id) on delete cascade,
   probed_at timestamptz not null,
   median_ms real check (median_ms >= 0),
   loss_pct real not null check (loss_pct between 0 and 100),
@@ -216,13 +224,13 @@ create table public.line_probe (
   control_reachable boolean,
   updated_at timestamptz not null default now()
 );
-create index line_probe_user_idx on public.line_probe (user_id, probed_at desc);
+create index line_probe_user_idx on signaltrack.line_probe (user_id, probed_at desc);
 
-create table public.line_episode (
+create table signaltrack.line_episode (
   id uuid primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
-  app_device_id uuid not null references public.app_device (id) on delete cascade,
-  kind public.episode_kind not null,
+  app_device_id uuid not null references signaltrack.app_device (id) on delete cascade,
+  kind signaltrack.episode_kind not null,
   cause text check (cause in ('line_down', 'target_down', 'unknown')),
   started_at timestamptz not null,
   ended_at timestamptz,
@@ -231,21 +239,21 @@ create table public.line_episode (
   check (ended_at is null or ended_at >= started_at)
 );
 
-create table public.feature_flag (
+create table signaltrack.feature_flag (
   key text primary key check (key ~ '^[a-z0-9_]{2,60}$'),
-  platform public.platform,
+  platform signaltrack.platform,
   percentage smallint not null default 0 check (percentage between 0 and 100)
 );
 
-create table public.app_version_policy (
-  platform public.platform primary key,
+create table signaltrack.app_version_policy (
+  platform signaltrack.platform primary key,
   min_supported text not null check (min_supported ~ '^\d+\.\d+\.\d+$'),
   latest text not null check (latest ~ '^\d+\.\d+\.\d+$')
 );
-insert into public.app_version_policy values ('android', '1.0.0', '1.0.0'), ('ios', '1.0.0', '1.0.0');
+insert into signaltrack.app_version_policy values ('android', '1.0.0', '1.0.0'), ('ios', '1.0.0', '1.0.0');
 
 -- Données réservées aux fonctions serveur (schéma non exposé par l'API).
-create table private.provider_token (
+create table signaltrack_private.provider_token (
   user_id uuid not null references auth.users (id) on delete cascade,
   provider text not null check (provider in ('apple', 'google')),
   refresh_token text not null,
@@ -253,14 +261,14 @@ create table private.provider_token (
   primary key (user_id, provider)
 );
 
-create table private.rate_limit (
+create table signaltrack_private.rate_limit (
   key text not null,
   window_start timestamptz not null,
   hits integer not null default 0,
   primary key (key, window_start)
 );
 
-create table private.deletion_request (
+create table signaltrack_private.deletion_request (
   id uuid primary key default gen_random_uuid(),
   email text not null,
   token_hash text not null,
@@ -279,21 +287,21 @@ begin
                            'measurement_minute', 'device_sighting', 'notification_status', 'journal_event',
                            'session_note', 'line_probe', 'line_episode']
   loop
-    execute format('create trigger %I before insert or update on public.%I
-                    for each row execute function public.set_updated_at()', t || '_set_updated_at', t);
+    execute format('create trigger %I before insert or update on signaltrack.%I
+                    for each row execute function signaltrack.set_updated_at()', t || '_set_updated_at', t);
   end loop;
   foreach t in array array['user_setting', 'app_device', 'tracked_device', 'alert_rule', 'journal_event',
                            'session_note', 'line_episode']
   loop
-    execute format('create trigger %I before insert or update on public.%I
-                    for each row execute function public.clamp_modified_at()', t || '_clamp_modified_at', t);
+    execute format('create trigger %I before insert or update on signaltrack.%I
+                    for each row execute function signaltrack.clamp_modified_at()', t || '_clamp_modified_at', t);
   end loop;
 end $$;
 
 -- ---------------------------------------------------------------------------------------------
 -- Synchronisation : la dernière modification gagne (annexes, partie A.2)
 -- ---------------------------------------------------------------------------------------------
-create function public.sync_push(p_table text, p_rows jsonb) returns integer
+create function signaltrack.sync_push(p_table text, p_rows jsonb) returns integer
 language plpgsql security invoker set search_path = '' as $$
 declare
   conflict_col text;
@@ -320,12 +328,12 @@ begin
              filter (where column_name not in ('id', 'user_id'))
       into cols, sets
       from information_schema.columns
-     where table_schema = 'public' and table_name = p_table
+     where table_schema = 'signaltrack' and table_name = p_table
        and column_name <> 'updated_at' and r ? column_name;
     if sets is null then continue; end if;
     execute format(
-      'insert into public.%1$I (%2$s) select %2$s from jsonb_populate_record(null::public.%1$I, $1)
-       on conflict (%3$I) do update set %4$s where public.%1$I.modified_at < excluded.modified_at',
+      'insert into signaltrack.%1$I (%2$s) select %2$s from jsonb_populate_record(null::signaltrack.%1$I, $1)
+       on conflict (%3$I) do update set %4$s where signaltrack.%1$I.modified_at < excluded.modified_at',
       p_table, cols, conflict_col, sets) using r;
     get diagnostics n = row_count;
     affected := affected + n;
@@ -334,7 +342,7 @@ begin
 end $$;
 
 -- Reprise par pages, curseur (updated_at, id) pour ne perdre aucune ligne de même horodatage.
-create function public.sync_pull(p_table text, p_after_ts timestamptz, p_after_id text, p_limit integer default 500)
+create function signaltrack.sync_pull(p_table text, p_after_ts timestamptz, p_after_id text, p_limit integer default 500)
 returns setof jsonb
 language plpgsql stable security invoker set search_path = '' as $$
 declare key_col text;
@@ -350,7 +358,7 @@ begin
     when 'device_sighting' then 'tracked_device_id::text || sentinel_device_id::text'
     else 'id' end;
   return query execute format(
-    'select to_jsonb(t) || jsonb_build_object(''_cursor_id'', (%2$s)::text) from public.%1$I t
+    'select to_jsonb(t) || jsonb_build_object(''_cursor_id'', (%2$s)::text) from signaltrack.%1$I t
       where (t.updated_at, (%2$s)::text) > ($1, coalesce($2, ''''))
       order by t.updated_at, (%2$s)::text limit $3',
     p_table, key_col)
@@ -360,57 +368,57 @@ end $$;
 -- ---------------------------------------------------------------------------------------------
 -- Limitation de débit et tâches planifiées (exécutées par les fonctions serveur ou pg_cron)
 -- ---------------------------------------------------------------------------------------------
-create function private.hit_rate_limit(p_key text, p_limit integer, p_window_seconds integer) returns boolean
+create function signaltrack_private.hit_rate_limit(p_key text, p_limit integer, p_window_seconds integer) returns boolean
 language plpgsql security definer set search_path = '' as $$
 declare
   w timestamptz := to_timestamp(floor(extract(epoch from now()) / p_window_seconds) * p_window_seconds);
   h integer;
 begin
-  insert into private.rate_limit (key, window_start, hits) values (p_key, w, 1)
-  on conflict (key, window_start) do update set hits = private.rate_limit.hits + 1
+  insert into signaltrack_private.rate_limit (key, window_start, hits) values (p_key, w, 1)
+  on conflict (key, window_start) do update set hits = signaltrack_private.rate_limit.hits + 1
   returning hits into h;
   return h <= p_limit;
 end $$;
 
 -- Perte agrégée entre sentinelles (F-ROM-05) : vrai si une autre sentinelle a vu l'appareil récemment.
-create function public.seen_by_other_sentinel(p_device uuid, p_sentinel uuid, p_within_seconds integer)
+create function signaltrack.seen_by_other_sentinel(p_device uuid, p_sentinel uuid, p_within_seconds integer)
 returns boolean
 language sql stable security invoker set search_path = '' as $$
   select exists (
-    select 1 from public.device_sighting
+    select 1 from signaltrack.device_sighting
      where tracked_device_id = p_device and sentinel_device_id <> p_sentinel
        and seen_at > now() - make_interval(secs => p_within_seconds));
 $$;
 
-create function private.purge_expired() returns void
+create function signaltrack_private.purge_expired() returns void
 language plpgsql security definer set search_path = '' as $$
 begin
-  delete from public.tracked_device where deleted_at < now() - interval '30 days';
-  delete from public.alert_rule where deleted_at < now() - interval '30 days';
-  delete from public.session_note where deleted_at < now() - interval '30 days';
-  delete from public.journal_event where deleted_at < now() - interval '30 days' or occurred_at < now() - interval '400 days';
-  delete from public.app_device where deleted_at < now() - interval '30 days';
-  delete from public.sentinel_event where occurred_at < now() - interval '30 days';
-  delete from public.share_link where expires_at < now() - interval '7 days';
-  delete from private.rate_limit where window_start < now() - interval '1 day';
-  delete from private.deletion_request where expires_at < now() - interval '1 day';
+  delete from signaltrack.tracked_device where deleted_at < now() - interval '30 days';
+  delete from signaltrack.alert_rule where deleted_at < now() - interval '30 days';
+  delete from signaltrack.session_note where deleted_at < now() - interval '30 days';
+  delete from signaltrack.journal_event where deleted_at < now() - interval '30 days' or occurred_at < now() - interval '400 days';
+  delete from signaltrack.app_device where deleted_at < now() - interval '30 days';
+  delete from signaltrack.sentinel_event where occurred_at < now() - interval '30 days';
+  delete from signaltrack.share_link where expires_at < now() - interval '7 days';
+  delete from signaltrack_private.rate_limit where window_start < now() - interval '1 day';
+  delete from signaltrack_private.deletion_request where expires_at < now() - interval '1 day';
   -- Rétention choisie par l'utilisateur (30 jours par défaut).
-  delete from public.measurement_minute m
+  delete from signaltrack.measurement_minute m
    where m.minute < now() - make_interval(days => coalesce(
-     (select (s.data ->> 'retention_days')::int from public.user_setting s where s.user_id = m.user_id), 30));
-  delete from public.line_probe p
+     (select (s.data ->> 'retention_days')::int from signaltrack.user_setting s where s.user_id = m.user_id), 30));
+  delete from signaltrack.line_probe p
    where p.probed_at < now() - make_interval(days => coalesce(
-     (select (s.data ->> 'retention_days')::int from public.user_setting s where s.user_id = p.user_id), 30));
+     (select (s.data ->> 'retention_days')::int from signaltrack.user_setting s where s.user_id = p.user_id), 30));
 end $$;
 
 -- Sentinelle silencieuse depuis 15 minutes : un seul événement par silence.
-create function private.detect_silent_sentinels() returns integer
+create function signaltrack_private.detect_silent_sentinels() returns integer
 language plpgsql security definer set search_path = '' as $$
 declare n integer;
 begin
-  insert into public.sentinel_event (user_id, sentinel_device_id, type, occurred_at, idempotency_key)
+  insert into signaltrack.sentinel_event (user_id, sentinel_device_id, type, occurred_at, idempotency_key)
   select d.user_id, d.id, 'sentinel_offline', now(), 'offline:' || d.id || ':' || extract(epoch from d.last_heartbeat_at)::bigint
-    from public.app_device d
+    from signaltrack.app_device d
    where d.role = 'sentinel' and d.deleted_at is null
      and d.last_heartbeat_at < now() - interval '15 minutes'
   on conflict (user_id, idempotency_key) do nothing;
@@ -422,13 +430,13 @@ end $$;
 do $$
 begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
-    perform cron.schedule('signaltrack-purge', '15 3 * * *', 'select private.purge_expired()');
-    perform cron.schedule('signaltrack-silent-sentinels', '* * * * *', 'select private.detect_silent_sentinels()');
+    perform cron.schedule('signaltrack-purge', '15 3 * * *', 'select signaltrack_private.purge_expired()');
+    perform cron.schedule('signaltrack-silent-sentinels', '* * * * *', 'select signaltrack_private.detect_silent_sentinels()');
   end if;
 end $$;
 
 -- Envoi des notifications : chaque événement appelle la fonction notify, si pg_net est installé.
-create function private.dispatch_event() returns trigger
+create function signaltrack_private.dispatch_event() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
   url text := current_setting('app.notify_url', true);
@@ -443,11 +451,11 @@ begin
   return new;
 end $$;
 
-create trigger sentinel_event_dispatch after insert on public.sentinel_event
-for each row execute function private.dispatch_event();
+create trigger sentinel_event_dispatch after insert on signaltrack.sentinel_event
+for each row execute function signaltrack_private.dispatch_event();
 
 -- Repli par e-mail après 2 minutes sans confirmation (F-SEN-11) : balayage chaque minute.
-create function private.sweep_fallbacks() returns void
+create function signaltrack_private.sweep_fallbacks() returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   url text := current_setting('app.notify_url', true);
@@ -464,7 +472,7 @@ end $$;
 do $$
 begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
-    perform cron.schedule('signaltrack-fallback-sweep', '* * * * *', 'select private.sweep_fallbacks()');
+    perform cron.schedule('signaltrack-fallback-sweep', '* * * * *', 'select signaltrack_private.sweep_fallbacks()');
   end if;
 end $$;
 
@@ -477,32 +485,32 @@ begin
   foreach t in array array['user_setting', 'app_device', 'tracked_device', 'alert_rule', 'measurement_minute',
                            'device_sighting', 'journal_event', 'session_note', 'line_probe', 'line_episode', 'device_token']
   loop
-    execute format('alter table public.%I enable row level security', t);
-    execute format('create policy %I on public.%I for select to authenticated using ((select auth.uid()) = user_id)', t || '_select', t);
-    execute format('create policy %I on public.%I for insert to authenticated with check ((select auth.uid()) = user_id)', t || '_insert', t);
-    execute format('create policy %I on public.%I for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id)', t || '_update', t);
-    execute format('create policy %I on public.%I for delete to authenticated using ((select auth.uid()) = user_id)', t || '_delete', t);
+    execute format('alter table signaltrack.%I enable row level security', t);
+    execute format('create policy %I on signaltrack.%I for select to authenticated using ((select auth.uid()) = user_id)', t || '_select', t);
+    execute format('create policy %I on signaltrack.%I for insert to authenticated with check ((select auth.uid()) = user_id)', t || '_insert', t);
+    execute format('create policy %I on signaltrack.%I for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id)', t || '_update', t);
+    execute format('create policy %I on signaltrack.%I for delete to authenticated using ((select auth.uid()) = user_id)', t || '_delete', t);
   end loop;
 end $$;
 
 -- Les références vers d'autres lignes doivent appartenir au même utilisateur.
-create function public.assert_same_owner() returns trigger
+create function signaltrack.assert_same_owner() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare owner uuid;
 begin
   -- Champs testés dans des blocs séparés : NEW n'a pas les mêmes colonnes selon la table.
   if tg_table_name in ('alert_rule', 'measurement_minute', 'device_sighting', 'session_note', 'journal_event', 'sentinel_event') then
     if new.tracked_device_id is not null then
-      select user_id into owner from public.tracked_device where id = new.tracked_device_id;
+      select user_id into owner from signaltrack.tracked_device where id = new.tracked_device_id;
       if owner is distinct from new.user_id then raise exception 'tracked device belongs to another user' using errcode = '42501'; end if;
     end if;
   end if;
   if tg_table_name = 'device_sighting' then
-    select user_id into owner from public.app_device where id = new.sentinel_device_id;
+    select user_id into owner from signaltrack.app_device where id = new.sentinel_device_id;
     if owner is distinct from new.user_id then raise exception 'sentinel belongs to another user' using errcode = '42501'; end if;
   end if;
   if tg_table_name in ('line_probe', 'line_episode', 'device_token') then
-    select user_id into owner from public.app_device where id = new.app_device_id;
+    select user_id into owner from signaltrack.app_device where id = new.app_device_id;
     if owner is distinct from new.user_id then raise exception 'device belongs to another user' using errcode = '42501'; end if;
   end if;
   return new;
@@ -514,49 +522,49 @@ begin
   foreach t in array array['alert_rule', 'measurement_minute', 'device_sighting', 'session_note', 'journal_event',
                            'sentinel_event', 'line_probe', 'line_episode', 'device_token']
   loop
-    execute format('create trigger %I before insert or update on public.%I
-                    for each row execute function public.assert_same_owner()', t || '_same_owner', t);
+    execute format('create trigger %I before insert or update on signaltrack.%I
+                    for each row execute function signaltrack.assert_same_owner()', t || '_same_owner', t);
   end loop;
 end $$;
 
 -- Lecture seule côté client ; écritures par les fonctions serveur (clé de service).
-alter table public.sentinel_event enable row level security;
-create policy sentinel_event_select on public.sentinel_event for select to authenticated using ((select auth.uid()) = user_id);
+alter table signaltrack.sentinel_event enable row level security;
+create policy sentinel_event_select on signaltrack.sentinel_event for select to authenticated using ((select auth.uid()) = user_id);
 
-alter table public.notification_status enable row level security;
-create policy notification_status_select on public.notification_status for select to authenticated using ((select auth.uid()) = user_id);
+alter table signaltrack.notification_status enable row level security;
+create policy notification_status_select on signaltrack.notification_status for select to authenticated using ((select auth.uid()) = user_id);
 
-alter table public.share_link enable row level security;
-create policy share_link_select on public.share_link for select to authenticated using ((select auth.uid()) = user_id);
+alter table signaltrack.share_link enable row level security;
+create policy share_link_select on signaltrack.share_link for select to authenticated using ((select auth.uid()) = user_id);
 
-alter table public.feature_flag enable row level security;
-create policy feature_flag_select on public.feature_flag for select to authenticated, anon using (true);
+alter table signaltrack.feature_flag enable row level security;
+create policy feature_flag_select on signaltrack.feature_flag for select to authenticated, anon using (true);
 
-alter table public.app_version_policy enable row level security;
-create policy app_version_policy_select on public.app_version_policy for select to authenticated, anon using (true);
+alter table signaltrack.app_version_policy enable row level security;
+create policy app_version_policy_select on signaltrack.app_version_policy for select to authenticated, anon using (true);
 
-revoke all on all tables in schema private from public, anon, authenticated;
-revoke all on all functions in schema private from public, anon, authenticated;
-grant usage on schema private to service_role;
-grant all on all tables in schema private to service_role;
-grant execute on all functions in schema private to service_role;
+revoke all on all tables in schema signaltrack_private from public, anon, authenticated;
+revoke all on all functions in schema signaltrack_private from public, anon, authenticated;
+grant usage on schema signaltrack_private to service_role;
+grant all on all tables in schema signaltrack_private to service_role;
+grant execute on all functions in schema signaltrack_private to service_role;
 
-grant execute on function public.sync_push(text, jsonb) to authenticated;
-grant execute on function public.sync_pull(text, timestamptz, text, integer) to authenticated;
-grant execute on function public.seen_by_other_sentinel(uuid, uuid, integer) to authenticated, service_role;
-revoke execute on function public.sync_push(text, jsonb) from anon;
-revoke execute on function public.sync_pull(text, timestamptz, text, integer) from anon;
+grant execute on function signaltrack.sync_push(text, jsonb) to authenticated;
+grant execute on function signaltrack.sync_pull(text, timestamptz, text, integer) to authenticated;
+grant execute on function signaltrack.seen_by_other_sentinel(uuid, uuid, integer) to authenticated, service_role;
+revoke execute on function signaltrack.sync_push(text, jsonb) from anon;
+revoke execute on function signaltrack.sync_pull(text, timestamptz, text, integer) from anon;
 
 -- ---------------------------------------------------------------------------------------------
 -- Stockage des rapports : bucket privé, un dossier par utilisateur
 -- ---------------------------------------------------------------------------------------------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('exports', 'exports', false, 10485760, array['application/pdf', 'text/csv', 'application/json'])
+values ('signaltrack-exports', 'signaltrack-exports', false, 10485760, array['application/pdf', 'text/csv', 'application/json'])
 on conflict (id) do nothing;
 
-create policy exports_select on storage.objects for select to authenticated
-  using (bucket_id = 'exports' and (storage.foldername(name))[1] = (select auth.uid())::text);
-create policy exports_insert on storage.objects for insert to authenticated
-  with check (bucket_id = 'exports' and (storage.foldername(name))[1] = (select auth.uid())::text);
-create policy exports_delete on storage.objects for delete to authenticated
-  using (bucket_id = 'exports' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy signaltrack_exports_select on storage.objects for select to authenticated
+  using (bucket_id = 'signaltrack-exports' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy signaltrack_exports_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'signaltrack-exports' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy signaltrack_exports_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'signaltrack-exports' and (storage.foldername(name))[1] = (select auth.uid())::text);

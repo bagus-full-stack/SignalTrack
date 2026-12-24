@@ -36,7 +36,7 @@ jobs:
           echo "::warning::Aucune sauvegarde : DATABASE_URL ou BACKUP_PASSPHRASE manque."
       - name: Sauvegarde
         if: env.DATABASE_URL != '' && env.BACKUP_PASSPHRASE != ''
-        run: pg_dump "$DATABASE_URL" --format=custom --schema=public --schema=private --schema=auth --file=backup.dump
+        run: pg_dump "$DATABASE_URL" --format=custom --schema=signaltrack --schema=signaltrack_private --schema=auth --file=backup.dump
       - name: Restauration d'essai
         if: env.DATABASE_URL != '' && env.BACKUP_PASSPHRASE != ''
         run: |
@@ -45,7 +45,7 @@ jobs:
           pg_restore --no-owner --dbname="$RESTORE_URL" backup.dump > restore.log 2>&1 || true
           # Seule erreur attendue : le schéma public existe déjà dans toute base.
           if grep "ERROR:" restore.log | grep -v 'schema "public" already exists'; then exit 1; fi
-          psql "$RESTORE_URL" -v ON_ERROR_STOP=1 -tAc "select (select count(*) from auth.users), (select count(*) from public.tracked_device)"
+          psql "$RESTORE_URL" -v ON_ERROR_STOP=1 -tAc "select (select count(*) from auth.users), (select count(*) from signaltrack.tracked_device)"
       - name: Chiffrement
         if: env.DATABASE_URL != '' && env.BACKUP_PASSPHRASE != ''
         run: gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$BACKUP_PASSPHRASE" --output backup.dump.gpg backup.dump

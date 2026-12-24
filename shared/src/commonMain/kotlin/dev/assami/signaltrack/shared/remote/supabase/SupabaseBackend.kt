@@ -77,7 +77,7 @@ fun createBackendClient(config: BackendConfig): SupabaseClient =
             host = config.deepLinkHost
             alwaysAutoRefresh = true
         }
-        install(Postgrest)
+        install(Postgrest) { defaultSchema = "signaltrack" }
         install(Functions)
         install(Storage)
     }
@@ -263,7 +263,7 @@ class SupabaseServerApi(
     ): String =
         mapErrors {
             val path = "$userId/$fileId.$extension"
-            client.storage.from("exports").upload(path, bytes) {
+            client.storage.from("signaltrack-exports").upload(path, bytes) {
                 upsert = false
                 contentType = ContentType.parse(mimeType)
             }

@@ -1,12 +1,12 @@
 // Tests des fonctions serveur : deno test supabase/functions/_tests
 import { assert, assertEquals } from "./assert.ts";
 import { MemoryStore } from "./memory_store.ts";
-import type { Deps } from "../_shared/handlers.ts";
-import * as h from "../_shared/handlers.ts";
-import type { PushMessage, PushResult, PushSender } from "../_shared/push.ts";
-import type { Email, EmailSender } from "../_shared/email.ts";
-import { route } from "../_shared/http.ts";
-import { decryptSecret, encryptSecret, sha256Hex } from "../_shared/crypto.ts";
+import type { Deps } from "../_signaltrack_shared/handlers.ts";
+import * as h from "../_signaltrack_shared/handlers.ts";
+import type { PushMessage, PushResult, PushSender } from "../_signaltrack_shared/push.ts";
+import type { Email, EmailSender } from "../_signaltrack_shared/email.ts";
+import { route } from "../_signaltrack_shared/http.ts";
+import { decryptSecret, encryptSecret, sha256Hex } from "../_signaltrack_shared/crypto.ts";
 
 class FakePush implements PushSender {
   sent: { platform: string; token: string; message: PushMessage }[] = [];

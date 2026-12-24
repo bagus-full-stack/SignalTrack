@@ -17,7 +17,7 @@ jobs:
           "- [ ] Certificat de distribution et profils Apple : date d'expiration
           - [ ] Clé du compte de service FCM : rotation (90 jours conseillés)
           - [ ] Restaurer la dernière sauvegarde de production sur l'environnement de test
-          - [ ] Purge nocturne private.purge_expired() : journal pg_cron sans erreur
+          - [ ] Purge nocturne signaltrack_private.purge_expired() : journal pg_cron sans erreur
           - [ ] Registre des traitements RGPD et liste des sous-traitants à jour
           - [ ] app_version_policy : bloquer une version si nécessaire"
         env: { GH_TOKEN: "${{ github.token }}" }
