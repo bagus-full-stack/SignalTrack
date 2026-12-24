@@ -25,3 +25,20 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
       - uses: actions/upload-artifact@v5
         with: { name: aab-staging, path: composeApp/build/outputs/bundle/release/*.aab, retention-days: 14 }
+
+  checks:
+    uses: ./.github/workflows/ci-pr.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
+  # Coolify déploie « prod », avancée seulement quand tout est vert.
+  promote:
+    needs: [build, checks]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - run: git push origin "$GITHUB_SHA:refs/heads/prod"

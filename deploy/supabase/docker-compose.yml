@@ -19,6 +19,22 @@ services:
     networks:
       - supabase
 
+  # Sauvegarde quotidienne : redémarre avec le serveur, contrairement au déploiement.
+  backup:
+    build:
+      context: ../..
+      dockerfile: deploy/supabase/Dockerfile
+    command: ['bash', '/usr/local/bin/backup-loop.sh']
+    restart: unless-stopped
+    environment:
+      PGHOST: supabase-db
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      BACKUP_DIR: /backups
+    volumes:
+      - backups:/backups
+    networks:
+      - supabase
+
 volumes:
   backups:
 

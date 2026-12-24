@@ -24,7 +24,9 @@ L'environnement `production` exige une approbation manuelle.
 Le Supabase auto-hébergé est **partagé avec d'autres applications**. L'application Coolify
 `signaltrack-supabase-deployer` (`deploy/supabase/`, variable `POSTGRES_PASSWORD`) lance
 `scripts/apply-supabase.sh` à chaque redéploiement : sauvegarde, migrations en attente, Edge Functions.
-Il n'y a qu'un serveur, et le déploiement automatique est actif : un push sur `main` part en production.
+Il n'y a qu'un serveur, et le déploiement automatique est actif. Coolify doit suivre la branche **`prod`** (réglage de
+l'application, « Git Branch ») : la CI de `main` ne l'avance que si tous les contrôles passent. Tant que Coolify suit `main`,
+un push sur `main` part en production sans contrôle.
 
 À vérifier avant le premier déploiement :
 
@@ -63,6 +65,9 @@ Il n'y a qu'un serveur, et le déploiement automatique est actif : un push sur `
 - Widgets Android et iOS.
 
 ## Sauvegardes et reprise (NF-18)
+
+Le service `backup` de `deploy/supabase/` écrit chaque jour `daily-*.dump` dans le volume `backups` (29 jours). Vérifier
+`BACKUP OK` dans ses Runtime Logs. La copie reste sur le serveur : `backup.yml` ci-dessous en garde une ailleurs.
 
 `backup.yml` sauvegarde chaque nuit les schémas `signaltrack`, `signaltrack_private` et `auth`, essaie de le restaurer dans une base jetable,
 puis garde l'archive chiffrée 30 jours. Restauration (objectif : moins de 4 h) :
