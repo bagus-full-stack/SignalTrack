@@ -5,9 +5,8 @@ ses appareils Bluetooth, diagnostiquer son Wi-Fi et surveiller sa connexion inte
 Supabase auto-hébergé (Auth, Postgres avec RLS, Edge Functions, Storage).
 
 Les fonctionnalités du cahier des charges (versions 1.0, 1.1 et 1.2) sont codées dans une seule
-version. Elles ne sont pas toutes validées : l'interface n'a pas été exercée sur appareil, le Swift
-d'iOS n'a pas été compilé et les migrations SQL ajoutées n'ont pas été testées (voir « Limites
-connues »). Périmètre : suivi et recherche « chaud / froid », alertes d'oubli et de seuil, journal,
+version. Elles ne sont pas toutes validées : l'application n'a été essayée sur aucun téléphone réel
+(voir « Limites connues »). Périmètre : suivi et recherche « chaud / froid », alertes d'oubli et de seuil, journal,
 comparaison de sessions, export CSV / JSON / PDF et lien de partage, comptes (e-mail, Google, Apple),
 synchronisation, sentinelles avec push FCM / APNs et repli e-mail, sentinelles par pièce, dernière
 détection, alerte d'appareil inconnu, batterie GATT, assistant Wi-Fi, surveillance planifiée de la
@@ -15,13 +14,16 @@ ligne, widgets Android et iOS, mode démo, FR / EN.
 
 ## Limites connues
 
-- iOS : la partie Kotlin compile, le Swift (`iosApp/`) reste à compiler sur Mac avec Xcode. La cible
-  est iOS 15 ; les fonds de widget iOS 17 et l'écran verrouillé iOS 16 sont conditionnels.
-- Les migrations s'exécutent dans un Postgres embarqué (PGlite, schémas `auth` et `storage` simulés).
-  Les tests SQL de `supabase/tests` et `pg_cron` n'ont pas été exécutés sur un vrai Supabase.
+- iOS : le Swift (`iosApp/`) est compilé par la CI pour le simulateur, jamais essayé sur iPhone. La
+  cible est iOS 15 ; les fonds de widget iOS 17 et l'écran verrouillé iOS 16 sont conditionnels.
+- Aucune notification n'a été reçue de bout en bout : les clés Firebase et Apple et le fournisseur
+  d'e-mails ne sont pas configurés sur le serveur.
+- Suppression de compte : l'identifiant de connexion est conservé si une autre application du serveur
+  s'en sert ; les stores peuvent le refuser.
+- Politique de confidentialité et conditions : non relues par un juriste.
 - Révocation Google : le jeton est confié au serveur (Android à la suppression, navigateur à la
   connexion). Non testée avec de vrais comptes ; sans jeton, l'écran indique la révocation manuelle.
-- Actions « Vu » / « C'est à moi » / « Ignorer » et raccourcis radar iOS : écrits en Swift, non compilés.
+- Actions « Vu » / « C'est à moi » / « Ignorer » et raccourcis radar iOS : compilés, non essayés.
 - Sections 6, 7 et 12 à 19 du cahier des charges : non auditées.
 
 ## Qualité de connexion (F-NET-03)
@@ -46,7 +48,7 @@ Les textes français et anglais sont dans les catalogues `Strings.kt` des module
 | `composeApp/` | Interface Compose commune, application Android (service de premier plan, WorkManager, FCM, widget Glance) et framework iOS. |
 | `iosApp/` | Application iOS (SwiftUI hôte, Keychain, Wi-Fi, BGTaskScheduler, Sign in with Apple, widget WidgetKit, extension de notification). Projet généré par XcodeGen. |
 | `supabase/` | Migration SQL (schéma, RLS, RPC, purge, cron), tests pgTAP, Edge Functions Deno et leurs tests. |
-| `.github/workflows/` | CI des pull requests, CI de `main`, nightly, release, déploiement backend, rappels. |
+| `.github/workflows/` | CI des pull requests, CI de `main`, nightly, release, sauvegarde, rappels. |
 | `docs/` | Architecture, tests, publication, matrice de traçabilité. |
 
 ## Démarrer
@@ -73,7 +75,11 @@ cd supabase/functions && deno test --allow-env _tests/
 ```
 
 En base, définir `app.notify_url` et `app.notify_secret` (voir la migration) pour l'envoi des alertes,
-puis la politique de version dans `app_version_policy`.
+puis la politique de version dans `signaltrack.app_version_policy`.
+
+Le serveur Supabase est partagé avec d'autres applications : SignalTrack utilise les schémas
+`signaltrack` et `signaltrack_private`, à ajouter à `PGRST_DB_SCHEMAS`. Ses fonctions publiques (`web`,
+`notify`, `ping`, `min-version`) doivent être exemptées de JWT dans la fonction `main` du serveur.
 
 ## Tests
 
@@ -87,5 +93,6 @@ Détails et résultats : [docs/TESTING.md](docs/TESTING.md).
 
 ## Publication
 
-Une étiquette `vX.Y.Z` lance la release : AAB signé vers la piste interne Google Play, build TestFlight,
-migration et fonctions en production (après approbation). Voir [docs/RELEASE.md](docs/RELEASE.md).
+Une étiquette `vX.Y.Z` lance la release : AAB signé vers la piste interne Google Play, build TestFlight.
+Le backend ne suit pas les étiquettes : un push sur `main` redéploie migrations et fonctions **en
+production** via Coolify, sans approbation ni serveur de test. Voir [docs/RELEASE.md](docs/RELEASE.md).

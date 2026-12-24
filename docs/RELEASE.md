@@ -24,7 +24,7 @@ L'environnement `production` exige une approbation manuelle.
 Le Supabase auto-hébergé est **partagé avec d'autres applications**. L'application Coolify
 `signaltrack-supabase-deployer` (`deploy/supabase/`, variable `POSTGRES_PASSWORD`) lance
 `scripts/apply-supabase.sh` à chaque redéploiement : sauvegarde, migrations en attente, Edge Functions.
-Il n'y a qu'un serveur : activer le déploiement automatique sur `main` revient à déployer en production.
+Il n'y a qu'un serveur, et le déploiement automatique est actif : un push sur `main` part en production.
 
 À vérifier avant le premier déploiement :
 
