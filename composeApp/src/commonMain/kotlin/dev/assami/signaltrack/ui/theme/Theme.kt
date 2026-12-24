@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.assami.signaltrack.core.model.ProximityLevel
 import dev.assami.signaltrack.shared.model.ThemeMode
+import dev.assami.signaltrack.ui.SystemBarIcons
 
 private val Blue = Color(0xFF2563EB)
 private val Ink = Color(0xFF0F172A)
@@ -80,6 +81,7 @@ fun SignalTheme(
             ThemeMode.DARK -> true
             ThemeMode.LIGHT -> false
         }
+    SystemBarIcons(dark)
     MaterialTheme(
         colorScheme = if (dark) Dark else Light,
         shapes =

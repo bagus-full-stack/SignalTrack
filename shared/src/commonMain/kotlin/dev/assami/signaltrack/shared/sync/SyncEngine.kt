@@ -65,6 +65,7 @@ class SyncEngine(
     private val _status = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
     val status: StateFlow<SyncStatus> = _status.asStateFlow()
     private var failures = 0
+    private var forbidden: BackendException? = null
     private val json = Json { ignoreUnknownKeys = true }
 
     /** Délai conseillé avant le prochain essai après une erreur. */
@@ -74,6 +75,7 @@ class SyncEngine(
     suspend fun syncOnce(): SyncReport =
         mutex.withLock {
             _status.value = SyncStatus.Running
+            forbidden = null
             try {
                 val now = clock.nowMs()
                 val last = store.meta(META_LAST_SYNC)?.toLongOrNull()
@@ -86,6 +88,8 @@ class SyncEngine(
                 var pulled = 0
                 for (t in Codecs.PULL_ORDER) pulled += pullTable(t)
                 store.putMeta(META_LAST_SYNC, now.toString())
+                // Tout le reste est synchronisé ; le refus de droits reste visible.
+                forbidden?.let { throw it }
                 failures = 0
                 _status.value = SyncStatus.Done(clock.nowMs(), pushed, pulled)
                 SyncReport(pushed, pulled, minutes, probes)
@@ -112,9 +116,14 @@ class SyncEngine(
             val list = byTable[table] ?: continue
             for (batch in list.chunked(100)) {
                 try {
-                    sendSkippingRejected(batch) { part -> total += remote.push(table, outboxRows(part)) }
+                    val kept = sendRowByRow(batch) { part -> total += remote.push(table, outboxRows(part)) }.map { it.rowId }.toSet()
                     // Toutes les entrées de cette ligne, y compris les états intermédiaires compactés.
-                    val ids = store.outbox(5_000).filter { o -> o.table == table && batch.any { it.rowId == o.rowId && o.id <= it.id } }.map { it.id }
+                    val ids =
+                        store
+                            .outbox(5_000)
+                            .filter { o ->
+                                o.table == table && batch.any { it.rowId == o.rowId && it.rowId !in kept && o.id <= it.id }
+                            }.map { it.id }
                     store.removeOutbox(ids)
                 } catch (e: BackendException) {
                     store.bumpOutboxAttempts(batch.map { it.id })
@@ -146,20 +155,34 @@ class SyncEngine(
         )
 
     /**
-     * Seul un refus des données (400, 409, 422) écarte une ligne : un lot refusé est renvoyé ligne par
-     * ligne. Toute autre erreur (réseau, session, droits, serveur) remonte et rien n'est perdu.
+     * Renvoie les lignes à garder. Un lot refusé est renvoyé ligne par ligne : données invalides (400,
+     * 409, 422) écartées, droits refusés (403) gardés pour plus tard sans bloquer le reste. Toute autre
+     * erreur (réseau, session, serveur) remonte et rien n'est perdu.
      */
-    private suspend fun <T> sendSkippingRejected(
+    private suspend fun <T> sendRowByRow(
         items: List<T>,
         send: suspend (List<T>) -> Unit,
-    ) {
+    ): List<T> =
         try {
             send(items)
+            emptyList()
         } catch (e: BackendException) {
-            if (e.status !in REJECTED) throw e
-            if (items.size > 1) items.forEach { sendSkippingRejected(listOf(it), send) }
+            if (e.status != FORBIDDEN && e.status !in REJECTED) throw e
+            when {
+                items.size > 1 -> {
+                    items.flatMap { sendRowByRow(listOf(it), send) }
+                }
+
+                e.status == FORBIDDEN -> {
+                    forbidden = e
+                    items
+                }
+
+                else -> {
+                    emptyList()
+                }
+            }
         }
-    }
 
     @Suppress("LoopWithTooManyJumpStatements")
     internal suspend fun pushMinutes(): Int {
@@ -174,14 +197,18 @@ class SyncEngine(
                     .map { it.id }
                     .toSet()
             val sendable = pending.filter { it.deviceId in known }
-            if (sendable.isNotEmpty()) {
-                sendSkippingRejected(sendable) {
-                    remote.upsert(Codecs.MEASUREMENT_MINUTE, JsonArray(it.map(Codecs::encodeMinute)), "tracked_device_id,minute")
+            val kept =
+                if (sendable.isEmpty()) {
+                    emptyList()
+                } else {
+                    sendRowByRow(sendable) {
+                        remote.upsert(Codecs.MEASUREMENT_MINUTE, JsonArray(it.map(Codecs::encodeMinute)), "tracked_device_id,minute")
+                    }
                 }
-            }
-            store.markMinutesUploaded(pending)
-            n += sendable.size
-            if (pending.size < 500) break
+            store.markMinutesUploaded(pending - kept.toSet())
+            n += sendable.size - kept.size
+            // Des lignes gardées reviendraient indéfiniment : on reprendra à la prochaine synchronisation.
+            if (pending.size < 500 || kept.isNotEmpty()) break
         }
         return n
     }
@@ -189,9 +216,9 @@ class SyncEngine(
     internal suspend fun pushProbes(): Int {
         val pending = store.pendingProbes(500)
         if (pending.isEmpty()) return 0
-        sendSkippingRejected(pending) { remote.upsert(Codecs.LINE_PROBE, JsonArray(it.map(Codecs::encodeProbe)), "id") }
-        store.markProbesUploaded(pending.map { it.id })
-        return pending.size
+        val kept = sendRowByRow(pending) { remote.upsert(Codecs.LINE_PROBE, JsonArray(it.map(Codecs::encodeProbe)), "id") }
+        store.markProbesUploaded((pending - kept.toSet()).map { it.id })
+        return pending.size - kept.size
     }
 
     @Suppress("LoopWithTooManyJumpStatements")
@@ -307,6 +334,7 @@ class SyncEngine(
     }
 
     companion object {
+        private const val FORBIDDEN = 403
         private val REJECTED = setOf(400, 409, 422)
         const val PAGE = 500
         const val META_LAST_SYNC = "last_sync_ms"

@@ -129,10 +129,11 @@ class FakeServer(
 
     /** Ligne que le serveur refuse toujours (contrainte) : tout envoi qui la contient échoue. */
     var rejectId: String? = null
+    var rejectStatus = 400
 
     private fun reject(rows: JsonArray) {
         if (rows.any { it.jsonObject.str("id") == rejectId && rejectId != null }) {
-            throw BackendException(400, "check_violation", "contrainte")
+            throw BackendException(rejectStatus, "refused", "refus")
         }
     }
 
