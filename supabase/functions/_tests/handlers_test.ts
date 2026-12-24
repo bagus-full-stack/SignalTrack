@@ -228,7 +228,7 @@ Deno.test("min-version et ping", async () => {
   assertEquals((await h.ping(req("GET", undefined, { "x-forwarded-for": "203.0.113.7" }), t.deps)).status, 204);
 });
 
-Deno.test("suppression de compte : données effacées, utilisateur partagé conservé, sessions fermées", async () => {
+Deno.test("suppression de compte : données effacées et identifiant supprimé", async () => {
   const t = setup();
   t.store.objects.set(`${t.alice.id}/a.pdf`, 1);
   await t.store.saveProviderToken(t.alice.id, "google", await encryptSecret("google-refresh-token", t.deps.config.tokenEncryptionKey!));
@@ -237,12 +237,11 @@ Deno.test("suppression de compte : données effacées, utilisateur partagé cons
   const res = await h.accountDelete(req("POST", { confirmation: "DELETE" }, auth(t.alice.jwt)), t.deps);
   assertEquals(res.status, 202);
   assertEquals(t.store.erasedUsers, [t.alice.id]);
-  assertEquals(t.store.endedSessions, [t.alice.id]);
   assertEquals(t.store.providerTokenRows, []);
-  assert(t.store.users.size > 0 && [...t.store.users.values()].some((u) => u.id === t.alice.id));
+  assert(![...t.store.users.values()].some((u) => u.id === t.alice.id));
   assertEquals(t.store.objects.size, 0);
   assert(t.fetched.some((f) => f.url.startsWith("https://oauth2.googleapis.com/revoke?token=google-refresh-token")));
-  assertEquals(t.email.outbox.at(-1)?.subject, "SignalTrack : compte SignalTrack supprimé");
+  assertEquals(t.email.outbox.at(-1)?.subject, "SignalTrack : compte supprimé");
 });
 
 Deno.test("jeton Google confié par l'application : chiffré, puis révoqué à la suppression", async () => {
@@ -285,4 +284,14 @@ Deno.test("chiffrement des jetons de fournisseur", async () => {
   assert(!sealed.includes("refresh-abc"));
   assertEquals(await decryptSecret(sealed, key), "refresh-abc");
   assertEquals((await sha256Hex("abc")).slice(0, 8), "ba7816bf");
+});
+
+Deno.test("suppression de compte : identifiant gardé si une autre application s'en sert", async () => {
+  const t = setup();
+  t.store.otherApps.add(t.alice.id);
+  const res = await h.accountDelete(req("POST", { confirmation: "DELETE" }, auth(t.alice.jwt)), t.deps);
+  assertEquals(res.status, 202);
+  assertEquals(t.store.erasedUsers, [t.alice.id]);
+  assertEquals(t.store.endedSessions, [t.alice.id]);
+  assert([...t.store.users.values()].some((u) => u.id === t.alice.id));
 });

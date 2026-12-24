@@ -54,7 +54,7 @@ export const terms = () => page("Conditions d'utilisation", `
 export const deletionForm = () => page("Supprimer mon compte", `
 <h1>Supprimer mon compte SignalTrack</h1>
 <p>Vous pouvez supprimer votre compte depuis l'application (Réglages, Compte, Supprimer mon compte) ou avec ce formulaire, sans réinstaller l'application.</p>
-<p>Seront supprimées vos données SignalTrack : vos appareils, règles, mesures synchronisées, événements, rapports partagés et jetons de notification. Les sauvegardes du serveur sont effacées à leur rotation, sous 30 jours. Les données restées sur vos téléphones ne sont pas concernées. Votre identifiant de connexion (e-mail), commun à d'autres applications du même serveur, est conservé.</p>
+<p>Seront supprimées vos données SignalTrack : vos appareils, règles, mesures synchronisées, événements, rapports partagés et jetons de notification. Les sauvegardes du serveur sont effacées à leur rotation, sous 30 jours. Les données restées sur vos téléphones ne sont pas concernées. Votre identifiant de connexion (e-mail) est supprimé aussi, sauf s'il sert à un autre service du même serveur.</p>
 <div class="card"><form id="f"><label for="email">Adresse e-mail du compte</label>
 <input id="email" name="email" type="email" required autocomplete="email">
 <button type="submit">Recevoir le lien de confirmation</button></form><p id="msg" class="muted" role="status"></p></div>
@@ -73,7 +73,7 @@ document.getElementById('f').addEventListener('submit', async (e) => {
 
 export const deletionConfirm = (token: string) => page("Confirmer la suppression", `
 <h1>Confirmer la suppression du compte</h1>
-<p>Cette action est définitive : toutes vos données SignalTrack seront supprimées. Votre identifiant de connexion, commun à d'autres applications, est conservé.</p>
+<p>Cette action est définitive : toutes vos données SignalTrack seront supprimées. Votre identifiant de connexion est supprimé aussi, sauf s'il sert à un autre service du même serveur.</p>
 <div class="card"><button id="b" type="button">Supprimer définitivement mon compte</button><p id="msg" class="muted" role="status"></p></div>
 <script>
 const token = ${JSON.stringify(token).replace(/</g, "\\u003c")};
@@ -81,7 +81,7 @@ document.getElementById('b').addEventListener('click', async () => {
   const msg = document.getElementById('msg');
   msg.textContent = 'Suppression…';
   const r = await fetch('/delete-account', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({token})});
-  msg.textContent = r.ok ? 'Vos données SignalTrack ont été supprimées.' : 'Lien invalide ou expiré : refaites une demande.';
+  msg.textContent = r.ok ? 'Votre compte SignalTrack a été supprimé.' : 'Lien invalide ou expiré : refaites une demande.';
   document.getElementById('b').disabled = true;
 });
 </script>`);

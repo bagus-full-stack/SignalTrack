@@ -1,6 +1,6 @@
 -- Fonctions serveur : sentinelles, perte agrégée, dernière détection, purge, limitation de débit.
 begin;
-select plan(12);
+select plan(15);
 
 select tests.create_supabase_user('erin');
 select tests.authenticate_as('erin');
@@ -38,6 +38,15 @@ select is((select count(*)::int from auth.sessions where user_id = tests.get_sup
 select tests.authenticate_as_service_role();
 select ok(not has_function_privilege('authenticated', 'signaltrack.end_sessions(uuid)', 'execute'), 'end_sessions interdit aux clients');
 select ok(not has_function_privilege('anon', 'signaltrack.end_sessions(uuid)', 'execute'), 'end_sessions interdit aux anonymes');
+
+-- L'identifiant commun n'est supprimé que si aucune autre application ne s'en sert.
+select ok(not signaltrack.used_by_other_apps(tests.get_supabase_uid('erin')), 'aucune autre application');
+reset role;
+create table public.other_app_profile (user_id uuid);
+insert into public.other_app_profile values (tests.get_supabase_uid('erin'));
+select tests.authenticate_as_service_role();
+select ok(signaltrack.used_by_other_apps(tests.get_supabase_uid('erin')), 'données dans une autre application');
+select ok(not has_function_privilege('authenticated', 'signaltrack.used_by_other_apps(uuid)', 'execute'), 'used_by_other_apps interdit aux clients');
 
 -- Purge selon la rétention choisie (7 jours).
 insert into signaltrack.user_setting (user_id, data) values (tests.get_supabase_uid('erin'), '{"retention_days": 7}');

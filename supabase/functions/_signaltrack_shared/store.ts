@@ -88,6 +88,9 @@ export interface Store {
   eraseUserData(userId: string): Promise<void>;
   deleteProviderTokens(userId: string): Promise<void>;
   endSessions(userId: string): Promise<void>;
+  /** Vrai si une autre application du serveur a des données au nom de cet utilisateur. */
+  usedByOtherApps(userId: string): Promise<boolean>;
+  deleteUser(userId: string): Promise<void>;
   userIdByEmail(email: string): Promise<string | null>;
   createDeletionRequest(email: string, tokenHash: string, expiresAt: string): Promise<void>;
   consumeDeletionRequest(tokenHash: string): Promise<string | null>;

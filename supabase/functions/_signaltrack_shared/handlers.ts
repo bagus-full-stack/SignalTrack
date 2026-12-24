@@ -371,11 +371,13 @@ async function revokeProviderTokens(userId: string, d: Deps): Promise<string[]> 
 async function deleteAccount(userId: string, d: Deps) {
   const revokeFailures = await revokeProviderTokens(userId, d);
   await d.store.deleteUserObjects(userId);
-  // L'utilisateur « auth » est commun aux applications du serveur : seules les données SignalTrack sont effacées.
   await d.store.eraseUserData(userId);
   await d.store.deleteProviderTokens(userId);
-  await d.store.endSessions(userId);
-  return revokeFailures;
+  // L'utilisateur « auth » est commun aux applications du serveur : il n'est gardé que si l'une d'elles s'en sert.
+  const loginKept = await d.store.usedByOtherApps(userId);
+  if (loginKept) await d.store.endSessions(userId);
+  else await d.store.deleteUser(userId);
+  return { revokeFailures, loginKept };
 }
 
 export async function dataErase(req: Request, d: Deps): Promise<Response> {
@@ -395,17 +397,17 @@ export async function accountDelete(req: Request, d: Deps): Promise<Response> {
   if (body.confirmation !== "DELETE") throw new HttpError(400, "confirmation_required", "Confirmation requise");
   // Lu avant la suppression : les réglages disparaissent avec le compte.
   const en = isEnglish(await d.store.userSettings(user.id));
-  const failures = await deleteAccount(user.id, d);
+  const { revokeFailures, loginKept } = await deleteAccount(user.id, d);
   if (user.email) {
     await d.email.send({
       to: user.email,
-      subject: en ? "SignalTrack: account deleted" : "SignalTrack : compte SignalTrack supprimé",
+      subject: en ? "SignalTrack: account deleted" : "SignalTrack : compte supprimé",
       text: en
-        ? "Your SignalTrack data has been deleted. Your login (e-mail) is shared with other apps on the same server and is kept. Backups are erased on rotation, within 30 days."
-        : "Vos données SignalTrack ont été supprimées. Votre identifiant de connexion (e-mail), commun à d'autres applications du même serveur, est conservé. Les sauvegardes sont effacées à leur rotation, sous 30 jours.",
+        ? `Your SignalTrack account and data have been deleted.${loginKept ? " Your login (e-mail) is kept because another service on the same server uses it." : ""} Backups are erased on rotation, within 30 days.`
+        : `Votre compte SignalTrack et vos données ont été supprimés.${loginKept ? " Votre identifiant de connexion (e-mail) est conservé car un autre service du même serveur l'utilise." : ""} Les sauvegardes sont effacées à leur rotation, sous 30 jours.`,
     });
   }
-  return json(202, { status: "deleted", manual_revocation: failures });
+  return json(202, { status: "deleted", manual_revocation: revokeFailures });
 }
 
 /** Demande de suppression hors application (page /delete-account exigée par Google Play). */

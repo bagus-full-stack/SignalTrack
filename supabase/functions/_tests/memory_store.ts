@@ -146,6 +146,11 @@ export class MemoryStore implements Store {
     this.providerTokenRows = this.providerTokenRows.filter((r) => r.user_id !== userId);
   }
   endedSessions: string[] = [];
+  otherApps = new Set<string>();
+  async usedByOtherApps(userId: string) { return this.otherApps.has(userId); }
+  async deleteUser(userId: string) {
+    for (const [key, u] of this.users) if (u.id === userId) this.users.delete(key);
+  }
   async endSessions(userId: string) {
     this.endedSessions.push(userId);
   }

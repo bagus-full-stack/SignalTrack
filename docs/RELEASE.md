@@ -32,10 +32,9 @@ Il n'y a qu'un serveur : activer le déploiement automatique sur `main` revient 
   puis le redémarrer, sinon l'API répond « schema must be one of the following ».
   **Seulement après un `DEPLOY OK`** : un schéma absent dans cette liste coupe l'API REST de toutes les
   applications (erreur 503).
-- **Comptes communs** : « supprimer mon compte » efface les données SignalTrack et ferme les sessions (de toutes les
-  applications du serveur), mais garde l'utilisateur `auth`. Apple et Google exigent la suppression du compte :
-  avant une publication sur les stores, donner à SignalTrack son propre Supabase et rétablir
-  `auth.admin.deleteUser`.
+- **Comptes communs** : « supprimer mon compte » efface les données SignalTrack puis supprime l'utilisateur `auth`,
+  sauf si une autre application du serveur a des données à son nom (`signaltrack.used_by_other_apps`) ; dans ce
+  cas seules les sessions sont fermées. Les stores peuvent contester ce cas : un Supabase dédié l'évite.
 - Le service `edge-functions` doit recevoir les variables listées à la fin du journal du déployeur, et ne pas
   exiger de JWT pour `ping`, `min-version`, `notify` et `web`.
 - `app.notify_url` et `app.notify_secret` sont à définir en base.

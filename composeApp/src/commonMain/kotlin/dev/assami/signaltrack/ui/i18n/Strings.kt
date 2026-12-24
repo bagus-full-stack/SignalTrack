@@ -460,10 +460,10 @@ object UiStrings {
             "Toutes vos données seront effacées du serveur et de ce téléphone. C'est définitif.",
             "All your data will be erased from the server and this phone. This cannot be undone.",
         )
-    val loginIsSharedAndKept =
+    val loginDeletedUnlessShared =
         Msg(
-            "Votre identifiant de connexion (e-mail), commun à d'autres applications du même serveur, est conservé.",
-            "Your login (e-mail) is shared with other apps on the same server and is kept.",
+            "Votre identifiant de connexion (e-mail) est supprimé aussi, sauf s'il sert à un autre service du même serveur.",
+            "Your login (e-mail) is also deleted, unless another service on the same server uses it.",
         )
     val googleAccountAlsoRemoveSignaltrack =
         Msg(
