@@ -208,6 +208,7 @@ fun ScanScreen() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (state.radio == RadioState.OFF) item { Banner(tr(UiStrings.bluetoothIsOffTurnIt), BannerTone.WARNING) }
         item {
             OutlinedTextField(
                 value = query,
