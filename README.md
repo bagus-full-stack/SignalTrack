@@ -94,5 +94,5 @@ Détails et résultats : [docs/TESTING.md](docs/TESTING.md).
 ## Publication
 
 Une étiquette `vX.Y.Z` lance la release : AAB signé vers la piste interne Google Play, build TestFlight.
-Le backend ne suit pas les étiquettes : un push sur `main` redéploie migrations et fonctions **en
-production** via Coolify, sans approbation ni serveur de test. Voir [docs/RELEASE.md](docs/RELEASE.md).
+Le backend ne suit pas les étiquettes : Coolify redéploie migrations et fonctions **en production** depuis la
+branche `prod`, que la CI de `main` avance quand tous les contrôles passent. Voir [docs/RELEASE.md](docs/RELEASE.md).

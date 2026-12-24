@@ -64,3 +64,7 @@ expect fun PlatformBackHandler(
     enabled: Boolean,
     onBack: () -> Unit,
 )
+
+/** Icônes de la barre d'état lisibles sur le thème choisi dans l'application. */
+@Composable
+expect fun SystemBarIcons(dark: Boolean)

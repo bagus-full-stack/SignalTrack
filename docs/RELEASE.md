@@ -24,7 +24,9 @@ L'environnement `production` exige une approbation manuelle.
 Le Supabase auto-hébergé est **partagé avec d'autres applications**. L'application Coolify
 `signaltrack-supabase-deployer` (`deploy/supabase/`, variable `POSTGRES_PASSWORD`) lance
 `scripts/apply-supabase.sh` à chaque redéploiement : sauvegarde, migrations en attente, Edge Functions.
-Il n'y a qu'un serveur, et le déploiement automatique est actif : un push sur `main` part en production.
+Il n'y a qu'un serveur, et le déploiement automatique est actif. Coolify doit suivre la branche **`prod`** (réglage de
+l'application, « Git Branch ») : la CI de `main` ne l'avance que si tous les contrôles passent. Tant que Coolify suit `main`,
+un push sur `main` part en production sans contrôle.
 
 À vérifier avant le premier déploiement :
 
@@ -64,6 +66,16 @@ Il n'y a qu'un serveur, et le déploiement automatique est actif : un push sur `
 
 ## Sauvegardes et reprise (NF-18)
 
+Le service `backup` de `deploy/supabase/` écrit chaque jour dans le volume `backups` (29 jours) la base
+(`daily-*.dump`) et les fichiers du Storage (`daily-*-storage.tar.gz`). Vérifier `BACKUP OK` et l'absence de
+`BACKUP WARNING` dans ses Runtime Logs.
+
+Copie hors serveur : définir dans Coolify `BACKUP_REMOTE` (`offsite:<bucket>/signaltrack`), `BACKUP_PASSPHRASE`,
+`BACKUP_S3_ENDPOINT`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`. Les archives partent chiffrées ;
+garder la phrase secrète ailleurs que sur le serveur. Restauration :
+`gpg --decrypt <fichier>.gpg > <fichier>`, puis `pg_restore` (ci-dessous) et
+`tar --xattrs -xzf <archive> -C <volume storage>`
+
 `backup.yml` sauvegarde chaque nuit les schémas `signaltrack`, `signaltrack_private` et `auth`, essaie de le restaurer dans une base jetable,
 puis garde l'archive chiffrée 30 jours. Restauration (objectif : moins de 4 h) :
 
@@ -75,5 +87,5 @@ puis garde l'archive chiffrée 30 jours. Restauration (objectif : moins de 4 h) 
    `schema_migrations` sont sans conséquence.
 3. Vérifier la connexion d'un compte et la synchronisation.
 
-Limite : les fichiers du Storage ne sont pas dans cette archive ; sauvegarder aussi le volume Storage du
-serveur auto-hébergé. Procédure essayée sur une base Supabase locale, jamais sur le serveur réel.
+Limite : les fichiers du Storage ne sont pas dans l'archive de `backup.yml` (ils sont dans celle du service `backup`).
+Procédure essayée sur une base Supabase locale, jamais sur le serveur réel.

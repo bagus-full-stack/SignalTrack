@@ -127,6 +127,16 @@ class FakeServer(
     var failNext: BackendException? = null
     private var tick = 0L
 
+    /** Ligne que le serveur refuse toujours (contrainte) : tout envoi qui la contient échoue. */
+    var rejectId: String? = null
+    var rejectStatus = 400
+
+    private fun reject(rows: JsonArray) {
+        if (rows.any { it.jsonObject.str("id") == rejectId && rejectId != null }) {
+            throw BackendException(rejectStatus, "refused", "refus")
+        }
+    }
+
     fun remote(): RemoteSync =
         object : RemoteSync {
             override suspend fun push(
@@ -137,6 +147,7 @@ class FakeServer(
                     failNext = null
                     throw it
                 }
+                reject(rows)
                 var n = 0
                 val t = tables.getOrPut(table) { mutableMapOf() }
                 for (r in rows) {
@@ -183,6 +194,7 @@ class FakeServer(
                     failNext = null
                     throw it
                 }
+                reject(rows)
                 upserts.getOrPut(table) { mutableListOf() } += rows.map { it.jsonObject }
             }
         }

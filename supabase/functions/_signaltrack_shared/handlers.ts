@@ -243,9 +243,14 @@ async function sendFallbackEmail(eventId: string, userId: string, message: PushM
 export async function sweepRelaunches(d: Deps): Promise<number> {
   let relaunched = 0;
   for (const eventId of await d.store.eventsToRelaunch()) {
-    await d.store.markRelaunched(eventId);
-    await deliver(eventId, d);
-    relaunched++;
+    // Marqué après l'envoi : un échec est retenté au balayage suivant et n'arrête pas les autres.
+    try {
+      await deliver(eventId, d);
+      await d.store.markRelaunched(eventId);
+      relaunched++;
+    } catch (e) {
+      console.error("relaunch_failed", e instanceof Error ? e.name : typeof e);
+    }
   }
   return relaunched;
 }

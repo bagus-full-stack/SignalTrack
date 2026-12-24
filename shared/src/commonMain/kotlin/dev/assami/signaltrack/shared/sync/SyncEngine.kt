@@ -4,6 +4,7 @@ import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.core.sync.Backoff
 import dev.assami.signaltrack.core.sync.ConflictResolver
 import dev.assami.signaltrack.core.sync.Outbox
+import dev.assami.signaltrack.core.sync.OutboxEntry
 import dev.assami.signaltrack.core.sync.OutboxOp
 import dev.assami.signaltrack.core.sync.needsFullResync
 import dev.assami.signaltrack.shared.SharedStrings
@@ -64,6 +65,7 @@ class SyncEngine(
     private val _status = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
     val status: StateFlow<SyncStatus> = _status.asStateFlow()
     private var failures = 0
+    private var forbidden: BackendException? = null
     private val json = Json { ignoreUnknownKeys = true }
 
     /** Délai conseillé avant le prochain essai après une erreur. */
@@ -73,6 +75,7 @@ class SyncEngine(
     suspend fun syncOnce(): SyncReport =
         mutex.withLock {
             _status.value = SyncStatus.Running
+            forbidden = null
             try {
                 val now = clock.nowMs()
                 val last = store.meta(META_LAST_SYNC)?.toLongOrNull()
@@ -85,6 +88,8 @@ class SyncEngine(
                 var pulled = 0
                 for (t in Codecs.PULL_ORDER) pulled += pullTable(t)
                 store.putMeta(META_LAST_SYNC, now.toString())
+                // Tout le reste est synchronisé ; le refus de droits reste visible.
+                forbidden?.let { throw it }
                 failures = 0
                 _status.value = SyncStatus.Done(clock.nowMs(), pushed, pulled)
                 SyncReport(pushed, pulled, minutes, probes)
@@ -110,40 +115,74 @@ class SyncEngine(
         for (table in Codecs.PUSH_ORDER) {
             val list = byTable[table] ?: continue
             for (batch in list.chunked(100)) {
-                val rows =
-                    JsonArray(
-                        batch.map { e ->
-                            val obj = json.parseToJsonElement(e.payload).jsonObject
-                            if (e.op == OutboxOp.DELETE && obj["deleted_at"] == null) {
-                                JsonObject(
-                                    obj + (
-                                        "deleted_at" to
-                                            Codecs.primitive(
-                                                dev.assami.signaltrack.shared.util.IsoTime
-                                                    .format(e.createdMs),
-                                            )
-                                    ),
-                                )
-                            } else {
-                                obj
-                            }
-                        },
-                    )
                 try {
-                    total += remote.push(table, rows)
+                    val kept = sendRowByRow(batch) { part -> total += remote.push(table, outboxRows(part)) }.map { it.rowId }.toSet()
                     // Toutes les entrées de cette ligne, y compris les états intermédiaires compactés.
-                    val ids = store.outbox(5_000).filter { o -> o.table == table && batch.any { it.rowId == o.rowId && o.id <= it.id } }.map { it.id }
+                    val ids =
+                        store
+                            .outbox(5_000)
+                            .filter { o ->
+                                o.table == table && batch.any { it.rowId == o.rowId && it.rowId !in kept && o.id <= it.id }
+                            }.map { it.id }
                     store.removeOutbox(ids)
                 } catch (e: BackendException) {
                     store.bumpOutboxAttempts(batch.map { it.id })
-                    if (e.retryable) throw e
-                    // Ligne refusée définitivement (contrainte) : on l'écarte pour ne pas bloquer la file.
-                    store.removeOutbox(batch.map { it.id })
+                    throw e
                 }
             }
         }
         return total
     }
+
+    private fun outboxRows(part: List<OutboxEntry>): JsonArray =
+        JsonArray(
+            part.map { e ->
+                val obj = json.parseToJsonElement(e.payload).jsonObject
+                if (e.op == OutboxOp.DELETE && obj["deleted_at"] == null) {
+                    JsonObject(
+                        obj + (
+                            "deleted_at" to
+                                Codecs.primitive(
+                                    dev.assami.signaltrack.shared.util.IsoTime
+                                        .format(e.createdMs),
+                                )
+                        ),
+                    )
+                } else {
+                    obj
+                }
+            },
+        )
+
+    /**
+     * Renvoie les lignes à garder. Un lot refusé est renvoyé ligne par ligne : données invalides (400,
+     * 409, 422) écartées, droits refusés (403) gardés pour plus tard sans bloquer le reste. Toute autre
+     * erreur (réseau, session, serveur) remonte et rien n'est perdu.
+     */
+    private suspend fun <T> sendRowByRow(
+        items: List<T>,
+        send: suspend (List<T>) -> Unit,
+    ): List<T> =
+        try {
+            send(items)
+            emptyList()
+        } catch (e: BackendException) {
+            if (e.status != FORBIDDEN && e.status !in REJECTED) throw e
+            when {
+                items.size > 1 -> {
+                    items.flatMap { sendRowByRow(listOf(it), send) }
+                }
+
+                e.status == FORBIDDEN -> {
+                    forbidden = e
+                    items
+                }
+
+                else -> {
+                    emptyList()
+                }
+            }
+        }
 
     @Suppress("LoopWithTooManyJumpStatements")
     internal suspend fun pushMinutes(): Int {
@@ -158,12 +197,18 @@ class SyncEngine(
                     .map { it.id }
                     .toSet()
             val sendable = pending.filter { it.deviceId in known }
-            if (sendable.isNotEmpty()) {
-                remote.upsert(Codecs.MEASUREMENT_MINUTE, JsonArray(sendable.map(Codecs::encodeMinute)), "tracked_device_id,minute")
-            }
-            store.markMinutesUploaded(pending)
-            n += sendable.size
-            if (pending.size < 500) break
+            val kept =
+                if (sendable.isEmpty()) {
+                    emptyList()
+                } else {
+                    sendRowByRow(sendable) {
+                        remote.upsert(Codecs.MEASUREMENT_MINUTE, JsonArray(it.map(Codecs::encodeMinute)), "tracked_device_id,minute")
+                    }
+                }
+            store.markMinutesUploaded(pending - kept.toSet())
+            n += sendable.size - kept.size
+            // Des lignes gardées reviendraient indéfiniment : on reprendra à la prochaine synchronisation.
+            if (pending.size < 500 || kept.isNotEmpty()) break
         }
         return n
     }
@@ -171,9 +216,9 @@ class SyncEngine(
     internal suspend fun pushProbes(): Int {
         val pending = store.pendingProbes(500)
         if (pending.isEmpty()) return 0
-        remote.upsert(Codecs.LINE_PROBE, JsonArray(pending.map(Codecs::encodeProbe)), "id")
-        store.markProbesUploaded(pending.map { it.id })
-        return pending.size
+        val kept = sendRowByRow(pending) { remote.upsert(Codecs.LINE_PROBE, JsonArray(it.map(Codecs::encodeProbe)), "id") }
+        store.markProbesUploaded((pending - kept.toSet()).map { it.id })
+        return pending.size - kept.size
     }
 
     @Suppress("LoopWithTooManyJumpStatements")
@@ -289,6 +334,8 @@ class SyncEngine(
     }
 
     companion object {
+        private const val FORBIDDEN = 403
+        private val REJECTED = setOf(400, 409, 422)
         const val PAGE = 500
         const val META_LAST_SYNC = "last_sync_ms"
     }

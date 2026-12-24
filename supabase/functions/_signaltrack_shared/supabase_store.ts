@@ -168,7 +168,8 @@ export class SupabaseStore implements Store {
   }
 
   async deleteObject(path: string) {
-    await this.db.storage.from("signaltrack-exports").remove([path]);
+    const { error } = await this.db.storage.from("signaltrack-exports").remove([path]);
+    if (error) throw new Error("storage");
   }
 
   async saveProviderToken(userId: string, provider: "apple" | "google", encryptedToken: string) {
@@ -181,8 +182,10 @@ export class SupabaseStore implements Store {
   }
 
   async deleteUserObjects(userId: string) {
-    const { data } = await this.db.storage.from("signaltrack-exports").list(userId, { limit: 1000 });
-    if (data?.length) await this.db.storage.from("signaltrack-exports").remove(data.map((f) => `${userId}/${f.name}`));
+    const bucket = this.db.storage.from("signaltrack-exports");
+    const { data, error } = await bucket.list(userId, { limit: 1000 });
+    if (error) throw new Error("storage");
+    if (data.length && (await bucket.remove(data.map((f) => `${userId}/${f.name}`))).error) throw new Error("storage");
   }
 
   async eraseUserData(userId: string) {
