@@ -403,8 +403,8 @@ export async function accountDelete(req: Request, d: Deps): Promise<Response> {
       to: user.email,
       subject: en ? "SignalTrack: account deleted" : "SignalTrack : compte supprimé",
       text: en
-        ? `Your SignalTrack account and data have been deleted.${loginKept ? " Your login (e-mail) is kept because another service on the same server uses it." : ""} Backups are erased on rotation, within 30 days.`
-        : `Votre compte SignalTrack et vos données ont été supprimés.${loginKept ? " Votre identifiant de connexion (e-mail) est conservé car un autre service du même serveur l'utilise." : ""} Les sauvegardes sont effacées à leur rotation, sous 30 jours.`,
+        ? `Your SignalTrack account and data have been deleted.${loginKept ? " Your login (e-mail) is kept because another service on the same server uses it." : ""} Backup copies are erased at the first server update after 30 days.`
+        : `Votre compte SignalTrack et vos données ont été supprimés.${loginKept ? " Votre identifiant de connexion (e-mail) est conservé car un autre service du même serveur l'utilise." : ""} Les copies de sauvegarde sont effacées à la première mise à jour du serveur qui suit un délai de 30 jours.`,
     });
   }
   return json(202, { status: "deleted", manual_revocation: revokeFailures });

@@ -46,6 +46,8 @@ for f in "$SRC"/migrations/*.sql; do
   echo "apply  $name"
   { cat "$f"; echo; echo "insert into signaltrack_private.migrations (filename, checksum) values ('$name', '$sum');"; } | db -1
 done
+# Durée annoncée par la politique de confidentialité.
+find "$BACKUP_DIR" -name 'before-*.dump' -mtime +29 -delete
 db -c "notify pgrst, 'reload schema'"
 
 # 4. Fonctions.

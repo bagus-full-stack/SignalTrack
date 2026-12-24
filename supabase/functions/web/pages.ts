@@ -1,5 +1,7 @@
 // Pages publiques : /privacy, /terms, /delete-account (lien exigé par Google Play).
-// Les textes juridiques sont des trames à faire valider par un juriste avant publication.
+// Textes juridiques rédigés sans relecture par un juriste.
+
+const CONTACT = `<a href="mailto:bagaassami009@gmail.com">bagaassami009@gmail.com</a>`;
 
 const STYLE = `
 :root{color-scheme:light dark;--bg:#f7f8fa;--fg:#14171c;--muted:#5b6472;--card:#fff;--line:#dfe3ea;--accent:#1f6feb}
@@ -27,34 +29,38 @@ ${body}</main></body></html>`;
 }
 
 export const privacy = () => page("Politique de confidentialité", `
-<h1>Politique de confidentialité</h1><p class="muted">Trame à valider par un juriste. Dernière mise à jour : à compléter.</p>
-<h2>Qui est responsable ?</h2><p>L'éditeur de SignalTrack (identité, adresse et contact à compléter) est responsable des traitements décrits ici.</p>
+<h1>Politique de confidentialité</h1><p class="muted">Dernière mise à jour : 24 décembre 2026.</p>
+<h2>Qui est responsable ?</h2><p>SignalTrack est édité par Assami BAGA, à titre personnel, responsable des traitements décrits ici. Contact : ${CONTACT}.</p>
 <h2>Sans compte, rien ne quitte votre téléphone</h2><p>Les mesures Bluetooth et Wi-Fi, l'historique et les réglages restent sur votre téléphone. L'éditeur n'y a pas accès.</p>
 <h2>Avec un compte</h2><ul>
-<li><strong>Compte</strong> : adresse e-mail, identifiant, méthode de connexion (e-mail, Google ou Apple), nom de profil.</li>
+<li><strong>Compte</strong> : adresse e-mail, identifiant, méthode de connexion (e-mail, Google ou Apple), nom de profil. Cet identifiant de connexion est commun aux services hébergés par l'éditeur sur le même serveur.</li>
 <li><strong>Synchronisation</strong>, après votre accord explicite et retirable : noms de vos appareils, règles d'alerte, réglages, mesures agrégées par minute, notes, journal. Jamais l'adresse Bluetooth de vos appareils ni les mesures brutes.</li>
 <li><strong>Sentinelle</strong>, après un accord dédié : jeton de notification, signal de présence des téléphones, événements de perte et de retour, dernière détection (heure et pièce, jamais de position GPS).</li>
 <li><strong>Diagnostic de la ligne</strong> : agrégats de latence, de perte et de gigue.</li>
-<li><strong>Rapports partagés</strong> : uniquement le contenu que vous choisissez, pour la durée choisie.</li></ul>
-<h2>Destinataires</h2><p>Hébergeur du serveur (Union européenne), fournisseur d'e-mails (Union européenne), Google (Firebase Cloud Messaging, connexion Google), Apple (notifications, connexion Apple). Garanties de transfert hors de l'UE : à préciser par le juriste.</p>
-<h2>Durées de conservation</h2><p>Mesures : 30 jours par défaut, réglable. Événements et statuts de notification : 30 jours. Compte : jusqu'à sa suppression. Sauvegardes : 30 jours glissants.</p>
-<h2>Vos droits</h2><p>Accès, rectification, effacement (dans l'application ou sur <a href="/delete-account">cette page</a>), portabilité (export CSV et JSON), opposition. Réponse sous un mois. Réclamation possible auprès de la CNIL.</p>
+<li><strong>Rapports partagés</strong> : uniquement le contenu que vous choisissez, pour la durée choisie.</li>
+<li><strong>Sécurité</strong> : votre adresse IP est traitée pour limiter les abus du service.</li></ul>
+<h2>Bases légales</h2><p>Exécution du service que vous demandez (compte, rapports) ; votre consentement (synchronisation, sentinelle), retirable à tout moment ; intérêt légitime de l'éditeur à protéger le service (limitation des abus).</p>
+<h2>Destinataires</h2><p>Aucune donnée n'est vendue. Elles sont traitées par : l'hébergeur du serveur, OVHcloud (OVH SAS, 2 rue Kellermann, 59100 Roubaix, France) ; le cas échéant un fournisseur d'e-mails (Brevo ou Scaleway) ; Google (notifications Firebase, connexion Google) et Apple (notifications, connexion Apple). Google et Apple peuvent traiter des données aux États-Unis, sous les garanties prévues par le RGPD (clauses contractuelles types ou cadre de protection des données UE et États-Unis).</p>
+<h2>Durées de conservation</h2><p>Mesures : 30 jours par défaut, réglable. Événements de la sentinelle et statuts de notification : 30 jours. Journal : 400 jours au plus. Compte : jusqu'à sa suppression. Copies de sauvegarde : effacées à la première mise à jour du serveur qui suit un délai de 30 jours.</p>
+<h2>Vos droits</h2><p>Accès, rectification, effacement (dans l'application ou sur <a href="/delete-account">cette page</a>), portabilité (export CSV et JSON), opposition, limitation. Écrivez à ${CONTACT} : réponse sous un mois. Vous pouvez aussi saisir la CNIL (<a href="https://www.cnil.fr">cnil.fr</a>).</p>
 <h2>Âge minimal</h2><p>La création d'un compte est réservée aux personnes de 15 ans ou plus.</p>
 <h2>Aucun traceur publicitaire</h2><p>L'application ne contient ni publicité ni outil de pistage.</p>`);
 
 export const terms = () => page("Conditions d'utilisation", `
-<h1>Conditions d'utilisation</h1><p class="muted">Trame à valider par un juriste.</p>
+<h1>Conditions d'utilisation</h1><p class="muted">Dernière mise à jour : 24 décembre 2026.</p>
+<h2>Éditeur et hébergeur</h2><p>Éditeur : Assami BAGA, ${CONTACT}. Hébergeur : OVH SAS, 2 rue Kellermann, 59100 Roubaix, France, téléphone 09 72 10 10 07.</p>
 <h2>Usage autorisé</h2><p>SignalTrack sert à suivre vos propres appareils, ou ceux dont le propriétaire est d'accord, et à mesurer votre propre réseau.</p>
 <h2>Usages interdits</h2><ul><li>Pister une personne à son insu.</li><li>Scanner des réseaux ou des machines de tiers.</li><li>Contourner les limites techniques du service.</li></ul>
 <h2>Nature des mesures</h2><p>La force du signal (RSSI) est une estimation bruitée. L'application n'est ni un outil de sécurité ni un dispositif de localisation précise.</p>
 <h2>Disponibilité</h2><p>Le service est fourni sans garantie de disponibilité continue ; l'application reste utilisable hors ligne.</p>
-<h2>Compte</h2><p>Réservé aux personnes de 15 ans ou plus. Vous pouvez le supprimer à tout moment.</p>
-<h2>Responsabilité, droit applicable et médiation</h2><p>À rédiger par le juriste selon le statut de l'éditeur.</p>`);
+<h2>Compte</h2><p>Réservé aux personnes de 15 ans ou plus. Vous pouvez le supprimer à tout moment. L'éditeur peut suspendre un compte utilisé à des fins interdites.</p>
+<h2>Responsabilité</h2><p>L'éditeur ne répond pas des pertes ou vols d'objets, ni des alertes manquées ou tardives : ne fondez pas la sécurité d'une personne ou d'un bien sur l'application. Rien ici ne limite les droits que la loi vous garantit en tant que consommateur.</p>
+<h2>Droit applicable et litiges</h2><p>Droit français. En cas de difficulté, écrivez d'abord à ${CONTACT}. À défaut d'accord, les tribunaux compétents sont ceux désignés par la loi.</p>`);
 
 export const deletionForm = () => page("Supprimer mon compte", `
 <h1>Supprimer mon compte SignalTrack</h1>
 <p>Vous pouvez supprimer votre compte depuis l'application (Réglages, Compte, Supprimer mon compte) ou avec ce formulaire, sans réinstaller l'application.</p>
-<p>Seront supprimées vos données SignalTrack : vos appareils, règles, mesures synchronisées, événements, rapports partagés et jetons de notification. Les sauvegardes du serveur sont effacées à leur rotation, sous 30 jours. Les données restées sur vos téléphones ne sont pas concernées. Votre identifiant de connexion (e-mail) est supprimé aussi, sauf s'il sert à un autre service du même serveur.</p>
+<p>Seront supprimées vos données SignalTrack : vos appareils, règles, mesures synchronisées, événements, rapports partagés et jetons de notification. Les copies de sauvegarde sont effacées à la première mise à jour du serveur qui suit un délai de 30 jours. Les données restées sur vos téléphones ne sont pas concernées. Votre identifiant de connexion (e-mail) est supprimé aussi, sauf s'il sert à un autre service du même serveur.</p>
 <div class="card"><form id="f"><label for="email">Adresse e-mail du compte</label>
 <input id="email" name="email" type="email" required autocomplete="email">
 <button type="submit">Recevoir le lien de confirmation</button></form><p id="msg" class="muted" role="status"></p></div>
