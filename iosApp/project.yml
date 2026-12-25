@@ -27,6 +27,8 @@ targets:
       - package: SQLCipher
       - target: SignalWidget
       - target: NotificationService
+    scheme:
+      testTargets: [SignalTrackUITests]
     preBuildScripts:
       - name: Compile Kotlin
         script: |
@@ -61,3 +63,13 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: dev.assami.signaltrack.notifications
         INFOPLIST_FILE: NotificationService/Info.plist
         CODE_SIGN_ENTITLEMENTS: NotificationService/NotificationService.entitlements
+  SignalTrackUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [SignalTrackUITests]
+    dependencies:
+      - target: SignalTrack
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.assami.signaltrack.uitests
+        GENERATE_INFOPLIST_FILE: YES

@@ -239,4 +239,17 @@ class AppGraphTest {
             assertNotNull(g.thisDevice())
             assertTrue(widgets.isNotEmpty())
         }
+
+    @Test
+    fun leavingDemoRemovesDemoDevices() =
+        runTest {
+            val g = graph()
+            g.setDemo(true)
+            g.repo.track("DEMO:00:00:00:00:01", "Clés", null, null)
+            g.repo.track("AA:BB:CC:DD:EE:FF", "Montre", null, null)
+
+            g.setDemo(false)
+
+            assertEquals(listOf("AA:BB:CC:DD:EE:FF"), g.store.trackedDevices().map { it.platformId })
+        }
 }

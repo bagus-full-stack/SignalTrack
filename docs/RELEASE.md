@@ -44,7 +44,20 @@ un push sur `main` part en production sans contrôle.
   Des migrations SignalTrack déjà appliquées s'enregistrent dans `signaltrack_private.migrations` (`filename`,
   `checksum` = SHA-256 du fichier en fins de ligne LF).
 
+## Staging et distribution interne (§ 12.1)
+
+- **Backend de staging** : une seconde application Coolify, sur un Supabase distinct et sans données réelles, qui suit `main`.
+  La production suit `prod` : chaque fusion passe donc d'abord par le staging.
+- **Distribution après fusion** : poser la variable de dépôt `DISTRIBUTE_INTERNAL=true` une fois les secrets de l'environnement
+  `staging` remplis. `ci-main` envoie alors l'AAB signé sur la piste interne Google Play et le build sur TestFlight.
+- **CodeQL** : variable de dépôt `CODEQL=true` si GitHub Advanced Security est activé (dépôt privé).
+- **Inventaire et vulnérabilités** : activer « Dependency graph » dans les réglages du dépôt ; la release joint `sbom.spdx.json`.
+- **Contrôles de nuit** : tests d'interface Android et iOS, démarrage à froid, OSV, CodeQL, restauration d'une sauvegarde
+  dans une base d'essai (`scripts/test-restore.sh`).
+
 ## Étapes
+
+0. Déplacer « Non publié » de `CHANGELOG.md` sous le numéro de la version.
 
 1. Mettre à jour `app_version_policy.latest` si besoin ; `min_supported` seulement pour bloquer une version.
 2. `git tag v1.0.0 && git push origin v1.0.0`.
@@ -55,6 +68,8 @@ un push sur `main` part en production sans contrôle.
    corrige par une nouvelle migration, ou en restaurant le fichier `before-*.dump` du volume `backups`.
 
 ## Contrôle sur appareils réels (avant promotion)
+
+Liste par exigence : [RECETTE.md](RECETTE.md).
 
 - Scan, suivi, mode chaud / froid, calibration à 1 m, lecture batterie (Android et iPhone).
 - Perte d'un appareil écran éteint (Android, service actif) et notification.

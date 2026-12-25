@@ -436,6 +436,8 @@ class AppGraph(
 
     suspend fun setDemo(enabled: Boolean) {
         store.putMeta(META_DEMO, if (enabled) "1" else null)
+        // F-UX-04 : les appareils simulés ne restent pas dans la liste réelle.
+        if (!enabled) store.trackedDevices().filter { it.platformId?.startsWith("DEMO:") == true }.forEach { repo.untrack(it.id) }
         _status.value = _status.value.copy(demo = enabled)
         if (tracking.state.value.scanning || enabled) startScan()
     }

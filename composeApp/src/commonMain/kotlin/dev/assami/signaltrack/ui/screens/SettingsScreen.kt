@@ -354,6 +354,7 @@ fun SettingsScreen() {
                 NavRow(Icons.Outlined.Info, tr(UiStrings.diagnostics)) { nav.go(Route.Diagnostic) }
                 NavRow(Icons.Outlined.Policy, tr(UiStrings.privacyPolicy)) { platform.openUrl("${platform.webBaseUrl}/privacy") }
                 NavRow(Icons.Outlined.Description, tr(UiStrings.termsOfUse)) { platform.openUrl("${platform.webBaseUrl}/terms") }
+                NavRow(Icons.Outlined.Description, tr(UiStrings.openSourceLicences)) { platform.openUrl("${platform.webBaseUrl}/licenses") }
                 NavRow(Icons.Outlined.PersonRemove, tr(UiStrings.deleteMyAccountOnThe)) { platform.openUrl("${platform.webBaseUrl}/delete-account") }
             }
         }

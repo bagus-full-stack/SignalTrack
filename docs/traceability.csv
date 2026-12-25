@@ -1,28 +1,104 @@
-domaine;fonctionnalité;version cahier des charges;code principal;tests
-Scan;Liste des appareils détectés, recherche, filtres, tri;1.0;core/scan/ScanRegistry.kt; ui/screens/DevicesScreen.kt (ScanScreen);core DataTest; shared TrackingEngineTest
-Suivi;Suivi d'un appareil, proximité lissée, hystérésis;1.0;core/signal/*; shared/engine/TrackingEngine.kt;core SignalTest; shared TrackingEngineTest
-Suivi;Mode chaud / froid, écran maintenu allumé;1.0;ui/screens/DeviceDetailScreen.kt;parcours manuel (RELEASE.md)
-Suivi;Calibration à 1 mètre;1.0;core/signal/Proximity.kt (calibrate); store/Repository.calibrate;core SignalTest
-Alertes;Perte (délai 10 s–10 min) et seuil;1.0;core/presence/*; core/alerts/AlertPolicy.kt; shared/engine/TrackingEngine.kt;core PresenceTest; shared TrackingEngineTest
-Alertes;Heures calmes, notifications discrètes;1.0;core/alerts/AlertPolicy.kt;shared TrackingEngineTest.quietHoursSilenceButStillLog
-Historique;Mesures locales, agrégats minute, rétention et purge;1.0;shared/engine/TrackingEngine.kt (MinuteAccumulator); store/*; supabase private.purge_expired;shared TrackingEngineTest; SQL 003
-Historique;Journal des événements;1.1;shared/model/Records.kt (JournalType); ui/screens/ActivityScreen.kt;shared TrackingEngineTest; Codecs
-Historique;Comparaison de deux sessions;1.1;core/stats/SessionStats.kt; ui/screens/ActivityScreen.kt (CompareScreen);core AnalysisTest
-Export;CSV, JSON, PDF;1.0;core/export/Exporters.kt; shared/engine/ExportService.kt; PdfRenderer Android / iOS;core DataTest; shared OtherServicesTest.exportsAndShareLink
-Partage;Lien temporaire signé, révocation;1.1;shared/engine/ExportService.kt; functions share-link;shared OtherServicesTest; Deno handlers_test
-Wi-Fi;Réseau connecté, RSSI (Android), SSID (iOS), voisins, canaux;1.0;shared/platform/android/AndroidPlatform.kt; iosApp/Platform/Services.swift; core/wifi/WifiAnalysis.kt;core WifiTest
-Wi-Fi;Assistant de dépannage, avant / après;1.2;core/wifi/WifiAnalysis.kt (WifiAdvisor); shared/engine/WifiAssistantService.kt;core WifiTest; shared OtherServicesTest.wifiAssistantComparesBeforeAfter
-Ligne;Surveillance planifiée, épisodes, cible témoin, rapport, budget de données;1.2;core/line/LineMonitor.kt; shared/engine/LineMonitorService.kt; AndroidScheduler; BackgroundScheduler.swift;core AnalysisTest; shared LineMonitorServiceTest
-Comptes;E-mail, Google, Apple, réinitialisation, suppression;1.1;shared/remote/supabase/SupabaseBackend.kt; MainActivity (Credential Manager); SignInCoordinator.swift; functions account-delete apple-token web;Deno handlers_test; SQL 001
-Synchronisation;File d'envoi, dernière modification gagnante, curseur;1.1;core/sync/SyncRules.kt; shared/sync/SyncEngine.kt; RPC sync_push / sync_pull;core DataTest; shared SyncEngineTest; SQL 002
-Sentinelle;Rôle sentinelle, événements idempotents, file hors ligne, battement, batterie faible;1.1;shared/engine/SentinelCoordinator.kt; functions sentinel-event heartbeat;shared SentinelCoordinatorTest; Deno handlers_test
-Sentinelle;Push FCM / APNs, confirmation, repli e-mail;1.1;functions notify (push.ts, email.ts); PushService.kt; NotificationService.swift; shared/engine/PushHandler.kt;Deno push_test handlers_test; shared OtherServicesTest.pushIsAcknowledged
-Sentinelle;Sentinelle hors ligne (détection serveur);1.1;supabase private.detect_silent_sentinels + cron;SQL 003
-Pièces;Pièce probable, confiance, calibration « je suis ici »;1.2;core/rooms/RoomEstimator.kt; shared/engine/RoomService.kt; ui SentinelScreen;core AnalysisTest; shared OtherServicesTest.roomEstimateAndLastSeen
-Pièces;Dernière détection tous téléphones confondus;1.2;shared/engine/RoomService.kt; table device_sighting;shared OtherServicesTest
-Sécurité;Alerte d'appareil inconnu qui vous suit;1.2;core/tracking/UnknownDeviceDetector.kt; shared/engine/UnknownDeviceService.kt;core DataTest; shared UnknownDeviceServiceTest
-Batterie;Lecture GATT 0x180F en lecture seule;1.1;core/sentinel/SentinelRules.kt (BleBattery); platform/kable/KableBleScanner.kt;core DataTest
-Widgets;Widget Android (Glance) et iOS (WidgetKit);1.1;android/widget/SignalWidget.kt; iosApp/SignalWidget;parcours manuel
-Démo;Mode démo reproductible;1.0;core/demo/*; shared/demo/DemoPlatform.kt;core DataTest; ParcoursTest (UI)
-Expérience;Accueil en 3 étapes, autorisations expliquées, FR / EN, thème, accessibilité;1.0;ui/screens/OnboardingScreen.kt; ui/i18n/Tr.kt; ui/components/Components.kt;ParcoursTest (UI)
-Exploitation;Version minimale, drapeaux, pages légales, CI/CD;1.0;functions min-version web; AppGraph.checkVersion; .github/workflows/*;Deno handlers_test
+id;priorité;tests automatisés;recette
+F-BLE-01;Must;scanRegistryMarksOutOfRangeAndFilters;F-BLE-01
+F-BLE-02;Must;scanRegistryMarksOutOfRangeAndFilters;F-BLE-02
+F-BLE-03;Must;;F-BLE-03
+F-BLE-04;Must;movingAverageUsesOnlyTheWindow | kalmanConvergesToTheTrueValue | smoothingReducesNoiseOnSimulatedSignal;
+F-BLE-05;Should;;F-BLE-05
+F-BLE-06;Could;;F-BLE-06
+F-DAT-01;Must;samplesAtMostOncePerSecondAndAggregatesMinutes;F-DAT-01
+F-DAT-02;Must;;F-DAT-02
+F-DAT-03;Must;csvExportIsValidAndSafe | jsonExportEscapesText | exportFileNameHasNoSpecialCharacters;
+F-DAT-04;Must;retentionPolicy | leJournalSuitLaRetention;
+F-ALR-01;Must;thresholdAlertFiresOnceAfterWeakDelay | hysteresisIsRequiredToLeaveWeakState;F-ALR-01
+F-ALR-02;Must;lossThenRecovery | lossCreatesJournalAndNotificationOnlyWithRule;F-ALR-02
+F-ALR-03;Should;;F-ALR-03
+F-ALR-04;Should;;F-ALR-04
+F-WIF-01;Must;;F-WIF-01
+F-WIF-02;Should;;F-WIF-02
+F-WIF-03;Should;channelsAndBands | bestChannelAvoidsCrowdedOnes | sixGhzChannelsAreAnalysed;
+F-WIF-04;Could;roundTripAndEscaping;
+F-ANA-01;Should;proximityLevelsFollowCalibratedThresholds | calibrationUsesTheMedian;
+F-ANA-02;Should;radarIsFasterWhenCloser;F-ANA-02
+F-ANA-03;Should;sessionStatsAndPresence;
+F-ANA-04;Could en v1.0, Must en v1.1;exportsAndShareLink;F-ANA-04
+F-ACC-01;Must;;F-ACC-01
+F-ACC-02;Must;;F-ACC-02
+F-ACC-03;Must;;F-ACC-03
+F-ACC-04;Must;;F-ACC-04
+F-ACC-05;Must;lifecycleFromStartToAccountDeletion | suppression de compte : données effacées et identifiant supprimé;F-ACC-05
+F-ACC-06;Could;;F-ACC-06
+F-SYN-01;Must;noServerRequestBeforeConsent | guestModeDoesNotEnqueue;
+F-SYN-02;Must;trackedDeviceNeverCarriesBleAddress | minutesUploadedOnlyForKnownDevices;F-SYN-02
+F-SYN-03;Must;twoPhonesConverge | retryableErrorKeepsOutboxAndBacksOff;
+F-SYN-04;Must;lastModificationWins | clockSkewIsClamped | clockInTheFutureCannotWinForever;
+F-SYN-05;Must;001_rls_isolation_test.sql;F-SYN-05
+F-SYN-06;Should;backoffAndOutbox;
+F-SYN-07;Could;;F-SYN-07
+F-SYN-08;Should;;F-SYN-08
+F-ACC-07;Must;;F-ACC-07
+F-ACC-08;Must;;F-ACC-08
+F-ACC-09;Should;;F-ACC-09
+F-ACC-10;Must;jeton Google confié par l'application : chiffré, puis révoqué à la suppression | chiffrement des jetons de fournisseur;F-ACC-10
+F-ACC-11;Must;;F-ACC-11
+F-ACC-12;Must;;F-ACC-12
+F-SEN-01;Must;;F-SEN-01
+F-SEN-02;Must;lossIsSentWithIdempotencyKey;F-SEN-02
+F-SEN-03;Must;notify : push aux récepteurs, sauf à la sentinelle émettrice, message sans identifiant brut;F-SEN-03
+F-SEN-04;Must;register-push-token : enregistre le jeton du téléphone de l'utilisateur;F-SEN-04
+F-SEN-05;Must;heartbeat : limité à 1 par minute et par téléphone | 003_server_functions_test.sql;F-SEN-05
+F-SEN-06;Must;;F-SEN-06
+F-SEN-07;Must;;F-SEN-07
+F-SEN-08;Should;sentinelHealthAndBattery;
+F-SEN-09;Could;sentinelStaysQuietDuringSuspension | rangeCrossingMidnight;
+F-SEN-10;Could;relance : un échec n'arrête pas les autres et sera retenté;
+F-SEN-11;Must;"notify : échec du push pour tous → e-mail de repli immédiat ; jeton invalide supprimé (F-SEN-11) | repli après 2 min sans confirmation, une seule fois ; pas de repli si confirmé";F-SEN-11
+F-SEN-12;Must;pushIsAcknowledged;F-SEN-12
+F-SEN-13;Must;roomEstimateAndLastSeen;F-SEN-13
+F-SEN-14;Should;;F-SEN-14
+F-JRN-01;Must;wifiChangeWhileClosedIsLogged | lossCreatesJournalAndNotificationOnlyWithRule;F-JRN-01
+F-JRN-02;Should;lineReportAndJournalExport;
+F-JRN-03;Must;comparisonVerdict;
+F-JRN-04;Should;;F-JRN-04
+F-JRN-05;Must;leJournalSuitLaRetention;
+F-NET-01;Must;probeResultComputesLossAndJitter;F-NET-01
+F-NET-02;Must;probeResultComputesLossAndJitter;F-NET-02
+F-NET-03;Should;qualityClassification | reglagesDeQualiteAppliques;
+F-NET-04;Should;;F-NET-04
+F-NET-05;Should;min-version et ping;
+F-NET-06;Must;;F-NET-06
+F-SHR-01;Must;exportsAndShareLink;F-SHR-01
+F-SHR-02;Must;share-link : création, plafond, révocation (F-SHR-02, F-SHR-03, F-SHR-06);F-SHR-02
+F-SHR-03;Must;share-link : création, plafond, révocation (F-SHR-02, F-SHR-03, F-SHR-06);F-SHR-03
+F-SHR-04;Must;;F-SHR-04
+F-SHR-05;Should;;F-SHR-05
+F-SHR-06;Should;share-link : création, plafond, révocation (F-SHR-02, F-SHR-03, F-SHR-06);
+F-WGT-01;Should;;F-WGT-01
+F-WGT-02;Should;;F-WGT-02
+F-WGT-03;Could;;F-WGT-03
+F-TRK-01;Should;unknownDeviceAlertAfterFollowingThroughContexts | alertsWhenADeviceFollowsAcrossPlaces | contextChangesOnWifiOrNeighbourTurnover;F-TRK-01
+F-TRK-02;Should;;F-TRK-02
+F-TRK-03;Should;;F-TRK-03
+F-TRK-04;Must;;F-TRK-04
+F-TRK-05;Must;;F-TRK-05
+F-BAT-01;Should;;F-BAT-01
+F-BAT-02;Should;;F-BAT-02
+F-BAT-03;Must;;F-BAT-03
+F-ROM-01;Should;;F-ROM-01
+F-ROM-02;Should;roomEstimatorIsCautious;
+F-ROM-03;Should;roomEstimatorIsCautious;
+F-ROM-04;Could;roomCalibrationMovesTowardTheConfirmedRoom | precisionAvantEtApresSurLesMemesReleves;
+F-ROM-05;Must;lossIsAggregatedAcrossSentinels | sentinel-event : perte supprimée si une autre sentinelle voit l'appareil (F-ROM-05);F-ROM-05
+F-MON-01;Should;;F-MON-01
+F-MON-02;Must;episodesAreDetectedAndGapsAreNotOutages;
+F-MON-03;Must;episodesAreDetectedAndGapsAreNotOutages;
+F-MON-04;Must;stabilityReport | lineReportAndJournalExport;
+F-MON-05;Should;conclusionCitesWifiChannel;
+F-MON-06;Could;outageThenRestoreNotifiesOnce;F-MON-06
+F-MON-07;Must;dataBudgetMatchesTheSpecification | automaticTestsSkipMobileDataUnlessAllowed;F-MON-07
+F-MON-08;Should;targetDownIsNotCountedAgainstAvailability;
+F-WAS-01;Should;advisorSuggestsAChannelChangeOnAndroid;
+F-WAS-02;Should;advisorPointsToTheLineWhenSignalIsGood | advisorSuggests5GhzAndMovingCloser;
+F-WAS-03;Should;beforeAfterComparison | wifiAssistantComparesBeforeAfter;
+F-WAS-04;Must;;F-WAS-04
+F-WAS-05;Must;advisorNeverUsesUnavailableMeasurementsOnIos;
+F-WAS-06;Must;advisorSuggestsAChannelChangeOnAndroid | advisorPointsToTheLineWhenSignalIsGood | advisorSuggests5GhzAndMovingCloser | advisorNeverUsesUnavailableMeasurementsOnIos;

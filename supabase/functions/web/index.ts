@@ -2,7 +2,7 @@
 import { errorResponse, json } from "../_signaltrack_shared/http.ts";
 import { confirmDeletion, deletionRequest } from "../_signaltrack_shared/handlers.ts";
 import { deps } from "../_signaltrack_shared/env.ts";
-import { deletionConfirm, deletionForm, privacy, terms } from "./pages.ts";
+import { deletionConfirm, deletionForm, licenses, privacy, terms } from "./pages.ts";
 
 Deno.serve(async (req) => {
   const url = new URL(req.url);
@@ -10,6 +10,7 @@ Deno.serve(async (req) => {
   try {
     if (req.method === "GET" && path === "/privacy") return privacy();
     if (req.method === "GET" && path === "/terms") return terms();
+    if (req.method === "GET" && path === "/licenses") return licenses();
     if (path === "/delete-account") {
       if (req.method === "POST") {
         const body = await req.clone().json().catch(() => ({}));
