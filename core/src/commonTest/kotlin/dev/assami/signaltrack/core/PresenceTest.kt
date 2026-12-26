@@ -67,6 +67,18 @@ class PresenceTest {
     }
 
     @Test
+    fun silenceDuringASuspensionIsNotALoss() {
+        val m = machine(loss = 30_000)
+        m.onSample(-60.0, 0)
+        m.resume(100_000)
+        assertTrue(m.onTick(101_000).isEmpty())
+        assertEquals(PresenceState.PRESENT, m.state)
+        // Toujours rien après le délai complet : la perte est alors réelle.
+        val lost = m.onTick(130_000)
+        assertEquals(0L, (lost.single() as PresenceEvent.Lost).lastSeenMs)
+    }
+
+    @Test
     fun snapshotRestoresState() {
         val m = machine()
         m.onSample(-60.0, 0)

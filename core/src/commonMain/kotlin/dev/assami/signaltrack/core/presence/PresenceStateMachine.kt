@@ -77,6 +77,7 @@ class PresenceStateMachine(
     private var lostAtMs: Long? = null
     private var lastThresholdAlertMs: Long? = null
     private var lastLossAlertMs: Long? = null
+    private var resumedAtMs = 0L
 
     fun updateConfig(newConfig: PresenceConfig) {
         config = newConfig
@@ -141,10 +142,15 @@ class PresenceStateMachine(
         return events
     }
 
+    /** L'écoute reprend après une suspension : le silence accumulé pendant ce temps ne prouve rien. */
+    fun resume(nowMs: Long) {
+        resumedAtMs = nowMs
+    }
+
     /** Passage du temps sans mesure : à appeler régulièrement (par exemple chaque seconde). */
     fun onTick(nowMs: Long): List<PresenceEvent> {
         val seen = lastSeenMs ?: return emptyList()
-        val silence = nowMs - seen
+        val silence = nowMs - maxOf(seen, resumedAtMs)
         if ((state == PresenceState.PRESENT || state == PresenceState.WEAK) && silence >= config.absentAfterMs) {
             state = PresenceState.ABSENT
             belowSinceMs = null

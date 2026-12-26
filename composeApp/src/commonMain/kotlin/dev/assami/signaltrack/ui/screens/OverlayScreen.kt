@@ -1,5 +1,6 @@
 package dev.assami.signaltrack.ui.screens
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.assami.signaltrack.ui.LocalGraph
+import dev.assami.signaltrack.ui.components.Muted
 import dev.assami.signaltrack.ui.components.SignalChart
 import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.ui.i18n.tr
@@ -51,7 +53,21 @@ fun OverlayScreen() {
     }
     Screen(tr(UiStrings.compareCurves), back = true) {
         item { Text(tr(UiStrings.last10MinutesUpTo)) }
-        item { SignalChart(emptyList(), others = series.mapIndexed { i, s -> s to COLORS[i] }) }
+        item {
+            if (selected.isEmpty()) {
+                Muted(tr("Cochez un appareil pour afficher sa courbe.", "Tick a device to show its curve."))
+            } else {
+                Column {
+                    SignalChart(emptyList(), others = series.mapIndexed { i, s -> s to COLORS[i] })
+                    Muted(
+                        tr(
+                            "Signal lissé, de -100 (bas) à -30 dBm (haut). Lignes : -90, -70, -50.",
+                            "Smoothed signal, -100 (bottom) to -30 dBm (top). Lines: -90, -70, -50.",
+                        ),
+                    )
+                }
+            }
+        }
         devices.forEach { d ->
             item(key = d.id) {
                 val index = selected.indexOf(d.id)

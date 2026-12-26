@@ -42,6 +42,25 @@ class TrackingEngineTest {
     private val notifier = RecordingNotifier()
     private val engine = TrackingEngine(repo, clock, notifier)
 
+    @Test
+    fun aLossSurvivesARestart() =
+        runTest {
+            val d = repo.track("p1", "Clés", null, null)
+            val first = TrackingEngine(repo, clock, notifier)
+            first.reload()
+            first.onAdvertisement(ad("p1", -60, clock.now))
+            first.onTick(clock.now + 70_000)
+            clock.advance(120_000)
+
+            val second = TrackingEngine(repo, clock, notifier)
+            second.reload()
+            assertEquals(PresenceState.LOST, second.liveDevice(d.id)!!.presence)
+            second.onTick(clock.now)
+            second.onAdvertisement(ad("p1", -60, clock.now))
+
+            assertEquals(listOf(JournalType.LOST, JournalType.RECOVERED), store.journal().sortedBy { it.occurredMs }.map { it.type })
+        }
+
     @Test fun samplesAtMostOncePerSecondAndAggregatesMinutes() =
         runTest {
             val d = repo.track("p1", "Clés", null, null)

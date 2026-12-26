@@ -577,7 +577,7 @@ object UiStrings {
     val theAppNeverChangesYour = Msg("L'application ne modifie jamais votre box.", "The app never changes your router.")
     val s24ghzchannelusage = Msg("Occupation des canaux 2,4 GHz", "2.4 GHz channel usage")
 
-    fun leastCrowdedChannel(it: Any?) = Msg("Canal le moins encombré : $it", "Least crowded channel: $it")
+    fun leastCrowdedChannel(it: Any?) = Msg("Canal proposé : $it", "Suggested channel: $it")
 
     val androidLimitsScanFrequencyShowing =
         Msg("Android limite la fréquence des scans : résultats du dernier scan.", "Android limits scan frequency: showing the last results.")

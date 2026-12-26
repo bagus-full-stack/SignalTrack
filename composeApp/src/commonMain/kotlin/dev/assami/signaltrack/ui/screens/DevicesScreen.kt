@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.assami.signaltrack.core.model.ProximityLevel
+import dev.assami.signaltrack.core.presence.PresenceState
 import dev.assami.signaltrack.core.scan.DeviceFilter
 import dev.assami.signaltrack.core.scan.ScannedDevice
 import dev.assami.signaltrack.core.scan.SortOrder
@@ -266,6 +267,8 @@ fun DevicesScreen() {
     }
 }
 
+private const val JUST_SEEN_MS = 60_000L
+
 @Composable
 private fun TrackedCard(
     d: LiveDevice,
@@ -284,7 +287,9 @@ private fun TrackedCard(
                     color = if (d.inRange) MaterialTheme.colorScheme.onSurface else muted,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Pill(proximityLabel(level), Proximity.color(level, isDark()), Icons.Outlined.SignalCellularAlt)
+                    // Au lancement, un appareil vu à l'instant n'a pas encore été réentendu : on le cherche, il n'est pas perdu.
+                    val searching = d.presence == PresenceState.UNKNOWN && now - (d.lastSeenMs ?: 0L) < JUST_SEEN_MS
+                    Pill(if (searching) tr(UiStrings.searching) else proximityLabel(level), Proximity.color(level, isDark()), Icons.Outlined.SignalCellularAlt)
                     Muted(tr(UiStrings.seen) + rel(d.lastSeenMs, now))
                 }
                 sentinel?.let {

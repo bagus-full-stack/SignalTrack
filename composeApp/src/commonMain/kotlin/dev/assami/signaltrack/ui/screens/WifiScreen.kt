@@ -211,10 +211,17 @@ fun WifiScreen() {
                     best?.let {
                         Text(tr(UiStrings.leastCrowdedChannel(it)), fontWeight = FontWeight.Medium)
                         Muted(
-                            tr(
-                                "Moins encombré sur cette bande, sans garantie d'amélioration.",
-                                "Less crowded on this band, with no guarantee of improvement.",
-                            ),
+                            if (band == WifiBand.GHZ_2_4) {
+                                tr(
+                                    "Le moins encombré des canaux 1, 6 et 11, qui ne se chevauchent pas. Sans garantie d'amélioration.",
+                                    "Least crowded of channels 1, 6 and 11, which do not overlap. No guarantee of improvement.",
+                                )
+                            } else {
+                                tr(
+                                    "Moins encombré sur cette bande, sans garantie d'amélioration.",
+                                    "Less crowded on this band, with no guarantee of improvement.",
+                                )
+                            },
                         )
                     }
                 }
