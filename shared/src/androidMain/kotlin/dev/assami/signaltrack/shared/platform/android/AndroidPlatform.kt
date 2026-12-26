@@ -134,8 +134,9 @@ class AndroidWifiProvider(
         withContext(Dispatchers.IO) {
             val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return@withContext null
             if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return@withContext null
+            // Depuis Android 12, transportInfo lu ainsi masque toujours le SSID et le BSSID : connectionInfo d'abord.
             @Suppress("DEPRECATION")
-            val info = (caps.transportInfo as? WifiInfo) ?: wifi.connectionInfo ?: return@withContext null
+            val info = wifi.connectionInfo ?: (caps.transportInfo as? WifiInfo) ?: return@withContext null
             val ssid = info.ssid?.removeSurrounding("\"")?.takeUnless { it == WifiManager.UNKNOWN_SSID || it == "<unknown ssid>" }
             WifiNetwork(
                 ssid = ssid,
