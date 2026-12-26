@@ -56,6 +56,7 @@ import dev.assami.signaltrack.core.scan.SortOrder
 import dev.assami.signaltrack.shared.engine.DeviceWhereabouts
 import dev.assami.signaltrack.shared.engine.LiveDevice
 import dev.assami.signaltrack.shared.platform.RadioState
+import dev.assami.signaltrack.shared.platform.classicOnly
 import dev.assami.signaltrack.ui.LocalGraph
 import dev.assami.signaltrack.ui.LocalNav
 import dev.assami.signaltrack.ui.LocalPlatformUi
@@ -84,6 +85,7 @@ import dev.assami.signaltrack.ui.rememberAction
 import dev.assami.signaltrack.ui.theme.Proximity
 import dev.assami.signaltrack.ui.theme.isDark
 import dev.assami.signaltrack.ui.theme.tone
+import kotlinx.coroutines.flow.emptyFlow
 
 /** Accueil : les appareils suivis, du plus proche au plus éloigné. */
 @Composable
@@ -324,6 +326,15 @@ fun ScanScreen() {
         graph.startScan()
         onDispose { }
     }
+    val classicFlow =
+        remember(state.demo) {
+            graph.platform.classic
+                ?.takeUnless { state.demo }
+                ?.devices() ?: emptyFlow()
+        }
+    val classic by classicFlow.collectAsState(emptyList())
+    // Même adresse en BLE et en classique : le nom classique complète l'annonce anonyme.
+    val classicNames = classic.associate { it.address to it.name }
 
     Screen(tr(UiStrings.addADevice), back = true, actions = {
         androidx.compose.material3.IconButton(onClick = { showFilters = !showFilters }) { Icon(Icons.Outlined.FilterList, tr(UiStrings.filters)) }
@@ -403,7 +414,7 @@ fun ScanScreen() {
                     ProximityDot(d.proximity)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(d.name ?: tr(UiStrings.unnamedDevice), style = MaterialTheme.typography.titleMedium)
+                        Text(d.name ?: classicNames[d.platformId] ?: tr(UiStrings.unnamedDevice), style = MaterialTheme.typography.titleMedium)
                         Text(
                             "${proximityLabel(d.proximity)} · ${signalText(d.smoothedRssi)}",
                             style = MaterialTheme.typography.bodySmall,
@@ -423,10 +434,30 @@ fun ScanScreen() {
                 }
             }
         }
+        val others = classicOnly(classic, state.nearby.map { it.platformId }.toSet(), query)
+        if (others.isNotEmpty()) {
+            item {
+                Column {
+                    Text(tr("Bluetooth classique", "Classic Bluetooth"), style = MaterialTheme.typography.titleMedium)
+                    Muted(
+                        tr(
+                            "Nom visible, mais pas de suivi : ces appareils ne diffusent pas en continu.",
+                            "Name visible, but no tracking: these devices do not broadcast continuously.",
+                        ),
+                    )
+                }
+            }
+            items(others, key = { "classic-" + it.address }) { c ->
+                Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                    Text(c.name, style = MaterialTheme.typography.titleMedium)
+                    Muted(c.address + if (c.paired) " · " + tr("Appairé", "Paired") else "")
+                }
+            }
+        }
     }
 
     naming?.let { d ->
-        var name by remember(d.platformId) { mutableStateOf(d.name ?: "") }
+        var name by remember(d.platformId) { mutableStateOf(d.name ?: classicNames[d.platformId] ?: "") }
         var owned by remember(d.platformId) { mutableStateOf(false) }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { naming = null },

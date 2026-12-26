@@ -164,3 +164,23 @@ data class WidgetItem(
     val rssi: Int?,
     val lastSeenMs: Long?,
 )
+
+/** Appareil vu par la recherche Bluetooth classique : un nom, mais pas de suivi possible en BLE. */
+data class ClassicDevice(
+    val address: String,
+    val name: String,
+    val paired: Boolean,
+)
+
+/** Android seulement : iOS n'expose pas la recherche classique. */
+fun interface ClassicScanner {
+    /** Liste cumulée ; la recherche s'arrête quand la collecte est annulée. */
+    fun devices(): kotlinx.coroutines.flow.Flow<List<ClassicDevice>>
+}
+
+/** Ceux qui ne sont pas déjà dans la liste BLE, filtrés par le nom recherché. */
+fun classicOnly(
+    classic: List<ClassicDevice>,
+    bleAddresses: Set<String>,
+    query: String,
+): List<ClassicDevice> = classic.filter { it.address !in bleAddresses && it.name.contains(query.trim(), ignoreCase = true) }

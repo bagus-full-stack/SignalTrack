@@ -27,6 +27,7 @@ import dev.assami.signaltrack.shared.engine.WifiAssistantService
 import dev.assami.signaltrack.shared.model.AppDeviceRecord
 import dev.assami.signaltrack.shared.model.JournalType
 import dev.assami.signaltrack.shared.platform.BleScanner
+import dev.assami.signaltrack.shared.platform.ClassicScanner
 import dev.assami.signaltrack.shared.platform.Clock
 import dev.assami.signaltrack.shared.platform.DeviceInfo
 import dev.assami.signaltrack.shared.platform.FileSharer
@@ -103,6 +104,7 @@ class PlatformServices(
     val api: ServerApi?,
     val remote: RemoteSync?,
     val pingUrlHost: String?,
+    val classic: ClassicScanner? = null,
 )
 
 data class AppStatus(

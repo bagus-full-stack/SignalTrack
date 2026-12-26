@@ -6,9 +6,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Paint
@@ -35,6 +38,8 @@ import dev.assami.signaltrack.core.model.Platform
 import dev.assami.signaltrack.core.model.PlatformCapabilities
 import dev.assami.signaltrack.core.model.WifiNetwork
 import dev.assami.signaltrack.shared.SharedStrings
+import dev.assami.signaltrack.shared.platform.ClassicDevice
+import dev.assami.signaltrack.shared.platform.ClassicScanner
 import dev.assami.signaltrack.shared.platform.Clock
 import dev.assami.signaltrack.shared.platform.DeviceInfo
 import dev.assami.signaltrack.shared.platform.FileSharer
@@ -45,6 +50,9 @@ import dev.assami.signaltrack.shared.platform.RadioState
 import dev.assami.signaltrack.shared.platform.SecureStore
 import dev.assami.signaltrack.shared.platform.WifiProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -436,4 +444,45 @@ fun androidRadioState(context: Context): RadioState {
         adapter.state == BluetoothAdapter.STATE_ON -> RadioState.ON
         else -> RadioState.OFF
     }
+}
+
+/** Recherche classique : un seul cycle d'environ 12 s par ouverture de l'écran. */
+class AndroidClassicScanner(
+    private val context: Context,
+) : ClassicScanner {
+    @SuppressLint("MissingPermission")
+    override fun devices(): Flow<List<ClassicDevice>> =
+        callbackFlow {
+            val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
+            val found = LinkedHashMap<String, ClassicDevice>()
+
+            fun add(device: BluetoothDevice) {
+                // Sans permission, le nom lève SecurityException : on ignore alors l'appareil.
+                val name = runCatching { device.name }.getOrNull() ?: return
+                found[device.address] = ClassicDevice(device.address, name, device.bondState == BluetoothDevice.BOND_BONDED)
+                trySend(found.values.toList())
+            }
+            val receiver =
+                object : BroadcastReceiver() {
+                    override fun onReceive(
+                        c: Context,
+                        intent: Intent,
+                    ) {
+                        @Suppress("DEPRECATION")
+                        intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)?.let(::add)
+                    }
+                }
+            val filter =
+                IntentFilter(BluetoothDevice.ACTION_FOUND).apply { addAction(BluetoothDevice.ACTION_NAME_CHANGED) }
+            // Diffusions protégées, émises par le processus Bluetooth : le récepteur doit être exporté.
+            ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+            runCatching {
+                adapter?.bondedDevices?.forEach(::add)
+                adapter?.startDiscovery()
+            }
+            awaitClose {
+                runCatching { adapter?.cancelDiscovery() }
+                context.unregisterReceiver(receiver)
+            }
+        }
 }
