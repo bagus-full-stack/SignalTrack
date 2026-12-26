@@ -8,6 +8,7 @@ import dev.assami.signaltrack.core.model.Measurement
 import dev.assami.signaltrack.core.model.ProximityLevel
 import dev.assami.signaltrack.core.presence.PresenceConfig
 import dev.assami.signaltrack.core.presence.PresenceEvent
+import dev.assami.signaltrack.core.presence.PresenceSnapshot
 import dev.assami.signaltrack.core.presence.PresenceState
 import dev.assami.signaltrack.core.presence.PresenceStateMachine
 import dev.assami.signaltrack.core.scan.DeviceFilter
@@ -152,10 +153,11 @@ class TrackingEngine(
             live.keys.retainAll(trackedById.keys)
             for (d in devices) {
                 val config = presenceConfigFor(repo.rulesFor(d.id), PresenceConfig(lossDelayMs = s.lossDelaySeconds * 1000L))
-                machines.getOrPut(d.id) { PresenceStateMachine(config) }.updateConfig(config)
+                val machine = machines.getOrPut(d.id) { restored(d, config) }
+                machine.updateConfig(config)
                 live[d.id] = live[d.id]?.copy(record = d) ?: LiveDevice(
                     record = d,
-                    presence = PresenceState.UNKNOWN,
+                    presence = machine.state,
                     proximity = ProximityLevel.OUT_OF_RANGE,
                     rssi = d.lastRssi,
                     smoothedRssi = null,
@@ -164,6 +166,23 @@ class TrackingEngine(
             }
             publishLocked()
         }
+
+    /** Un appareil perdu le reste après un redémarrage : son retour est noté, sa perte n'est pas répétée. */
+    private suspend fun restored(
+        device: TrackedDeviceRecord,
+        config: PresenceConfig,
+    ): PresenceStateMachine {
+        val machine = PresenceStateMachine(config)
+        val last =
+            store
+                .journal()
+                .filter { it.deviceId == device.id && (it.type == JournalType.LOST || it.type == JournalType.RECOVERED) }
+                .maxByOrNull { it.occurredMs }
+        if (last?.type == JournalType.LOST) {
+            machine.restore(PresenceSnapshot(PresenceState.LOST, device.lastSeenMs, last.occurredMs, null, last.occurredMs))
+        }
+        return machine
+    }
 
     private fun thresholdsFor(
         platformId: String,
@@ -187,9 +206,16 @@ class TrackingEngine(
             }
         tickJob =
             scope.launch {
+                var last = 0L
                 while (isActive) {
+                    val now = clock.nowMs()
+                    // Démarrage, ou processus gelé par le système : les annonces en attente n'ont pas encore été lues.
+                    if (now - last > SUSPENDED_AFTER_MS) mutex.withLock { machines.values.forEach { it.resume(now) } }
+                    last = now
                     delay(1_000)
-                    onTick(clock.nowMs())
+                    val after = clock.nowMs()
+                    if (after - last > SUSPENDED_AFTER_MS) continue
+                    onTick(after)
                 }
             }
     }
@@ -378,6 +404,7 @@ class TrackingEngine(
     companion object {
         const val PURGE_EVERY_MS = 3_600_000L
         const val ECONOMY_SCAN_MS = 5_000L
+        private const val SUSPENDED_AFTER_MS = 5_000L
     }
 }
 

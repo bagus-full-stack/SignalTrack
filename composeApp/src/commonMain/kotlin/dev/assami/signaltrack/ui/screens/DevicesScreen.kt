@@ -18,9 +18,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.BluetoothSearching
 import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material.icons.outlined.SignalCellularAlt
+import androidx.compose.material.icons.outlined.ViewList
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -49,12 +51,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.assami.signaltrack.core.model.ProximityLevel
+import dev.assami.signaltrack.core.presence.PresenceState
 import dev.assami.signaltrack.core.scan.DeviceFilter
 import dev.assami.signaltrack.core.scan.ScannedDevice
 import dev.assami.signaltrack.core.scan.SortOrder
 import dev.assami.signaltrack.shared.engine.DeviceWhereabouts
 import dev.assami.signaltrack.shared.engine.LiveDevice
 import dev.assami.signaltrack.shared.platform.RadioState
+import dev.assami.signaltrack.shared.platform.classicOnly
 import dev.assami.signaltrack.ui.LocalGraph
 import dev.assami.signaltrack.ui.LocalNav
 import dev.assami.signaltrack.ui.LocalPlatformUi
@@ -70,6 +74,7 @@ import dev.assami.signaltrack.ui.components.Muted
 import dev.assami.signaltrack.ui.components.Pill
 import dev.assami.signaltrack.ui.components.PrimaryAction
 import dev.assami.signaltrack.ui.components.ProximityDot
+import dev.assami.signaltrack.ui.components.Radar
 import dev.assami.signaltrack.ui.components.Segmented
 import dev.assami.signaltrack.ui.components.SliderRow
 import dev.assami.signaltrack.ui.components.SwitchRow
@@ -83,6 +88,7 @@ import dev.assami.signaltrack.ui.rememberAction
 import dev.assami.signaltrack.ui.theme.Proximity
 import dev.assami.signaltrack.ui.theme.isDark
 import dev.assami.signaltrack.ui.theme.tone
+import kotlinx.coroutines.flow.emptyFlow
 
 /** Accueil : les appareils suivis, du plus proche au plus éloigné. */
 @Composable
@@ -266,6 +272,8 @@ fun DevicesScreen() {
     }
 }
 
+private const val JUST_SEEN_MS = 60_000L
+
 @Composable
 private fun TrackedCard(
     d: LiveDevice,
@@ -284,7 +292,9 @@ private fun TrackedCard(
                     color = if (d.inRange) MaterialTheme.colorScheme.onSurface else muted,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Pill(proximityLabel(level), Proximity.color(level, isDark()), Icons.Outlined.SignalCellularAlt)
+                    // Au lancement, un appareil vu à l'instant n'a pas encore été réentendu : on le cherche, il n'est pas perdu.
+                    val searching = d.presence == PresenceState.UNKNOWN && now - (d.lastSeenMs ?: 0L) < JUST_SEEN_MS
+                    Pill(if (searching) tr(UiStrings.searching) else proximityLabel(level), Proximity.color(level, isDark()), Icons.Outlined.SignalCellularAlt)
                     Muted(tr(UiStrings.seen) + rel(d.lastSeenMs, now))
                 }
                 sentinel?.let {
@@ -311,6 +321,8 @@ fun ScanScreen() {
     var query by remember { mutableStateOf(state.filter.nameQuery) }
     var uuid by remember { mutableStateOf(state.filter.serviceUuid?.substring(4, 8) ?: "") }
     var showFilters by remember { mutableStateOf(false) }
+    var radar by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<String?>(null) }
     var naming by remember { mutableStateOf<ScannedDevice?>(null) }
     val now = rememberNow()
     val trackedIds = state.tracked.mapNotNull { it.record.platformId }.toSet()
@@ -319,8 +331,20 @@ fun ScanScreen() {
         graph.startScan()
         onDispose { }
     }
+    val classicFlow =
+        remember(state.demo) {
+            graph.platform.classic
+                ?.takeUnless { state.demo }
+                ?.devices() ?: emptyFlow()
+        }
+    val classic by classicFlow.collectAsState(emptyList())
+    // Même adresse en BLE et en classique : le nom classique complète l'annonce anonyme.
+    val classicNames = classic.associate { it.address to it.name }
 
     Screen(tr(UiStrings.addADevice), back = true, actions = {
+        androidx.compose.material3.IconButton(onClick = { radar = !radar }) {
+            Icon(if (radar) Icons.Outlined.ViewList else Icons.Outlined.Radar, tr(if (radar) "Liste" else "Radar", if (radar) "List" else "Radar"))
+        }
         androidx.compose.material3.IconButton(onClick = { showFilters = !showFilters }) { Icon(Icons.Outlined.FilterList, tr(UiStrings.filters)) }
     }) {
         item {
@@ -391,14 +415,28 @@ fun ScanScreen() {
                 )
             }
         }
-        items(state.nearby, key = { it.platformId }) { d ->
+        if (radar) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Radar(state.nearby, selected, { it.name ?: classicNames[it.platformId] ?: it.platformId }) { selected = it }
+                    Muted(
+                        tr(
+                            "Plus un point est près du centre, plus le signal est fort. Sa position autour ne donne pas la direction.",
+                            "The closer a dot is to the center, the stronger the signal. Its position around it is not a direction.",
+                        ),
+                    )
+                }
+            }
+        }
+        // En radar, seul l'appareil touché est détaillé sous le dessin.
+        items(state.nearby.filter { !radar || it.platformId == selected }, key = { it.platformId }) { d ->
             val already = d.platformId in trackedIds
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     ProximityDot(d.proximity)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(d.name ?: tr(UiStrings.unnamedDevice), style = MaterialTheme.typography.titleMedium)
+                        Text(d.name ?: classicNames[d.platformId] ?: tr(UiStrings.unnamedDevice), style = MaterialTheme.typography.titleMedium)
                         Text(
                             "${proximityLabel(d.proximity)} · ${signalText(d.smoothedRssi)}",
                             style = MaterialTheme.typography.bodySmall,
@@ -418,10 +456,30 @@ fun ScanScreen() {
                 }
             }
         }
+        val others = classicOnly(classic, state.nearby.map { it.platformId }.toSet(), query)
+        if (others.isNotEmpty()) {
+            item {
+                Column {
+                    Text(tr("Bluetooth classique", "Classic Bluetooth"), style = MaterialTheme.typography.titleMedium)
+                    Muted(
+                        tr(
+                            "Nom visible, mais pas de suivi : ces appareils ne diffusent pas en continu.",
+                            "Name visible, but no tracking: these devices do not broadcast continuously.",
+                        ),
+                    )
+                }
+            }
+            items(others, key = { "classic-" + it.address }) { c ->
+                Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                    Text(c.name, style = MaterialTheme.typography.titleMedium)
+                    Muted(c.address + if (c.paired) " · " + tr("Appairé", "Paired") else "")
+                }
+            }
+        }
     }
 
     naming?.let { d ->
-        var name by remember(d.platformId) { mutableStateOf(d.name ?: "") }
+        var name by remember(d.platformId) { mutableStateOf(d.name ?: classicNames[d.platformId] ?: "") }
         var owned by remember(d.platformId) { mutableStateOf(false) }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { naming = null },

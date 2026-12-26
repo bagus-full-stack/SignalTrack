@@ -232,7 +232,7 @@ private fun JournalRow(
     }
 }
 
-private fun describe(
+internal fun describe(
     e: JournalRecord,
     name: String?,
     lang: dev.assami.signaltrack.ui.i18n.Lang,

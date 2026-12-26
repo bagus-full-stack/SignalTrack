@@ -264,7 +264,8 @@ fun InternetCheckScreen() {
         item {
             MockCard {
                 Heading(tr("Étapes de connectivité", "Connectivity steps"))
-                Step(tr("Passerelle locale", "Local gateway"), tr("Non disponible", "Unavailable"), null)
+                Step(tr("Passerelle locale", "Local gateway"), tr("Non mesurée", "Not measured"), null)
+                Muted(tr("Cette version ne teste pas la passerelle.", "This version does not test the gateway."))
                 Step(tr("Résolution DNS", "DNS resolution"), stateText(report.dns), report.dns)
                 Step(tr("Négociation TLS", "TLS handshake"), stateText(report.tls), report.tls)
                 Step(tr("Sortie sans portail captif", "No captive portal"), stateText(report.portal), report.portal)

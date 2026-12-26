@@ -7,6 +7,7 @@ import dev.assami.signaltrack.android.widget.GlanceWidgetBridge
 import dev.assami.signaltrack.shared.AppGraph
 import dev.assami.signaltrack.shared.PlatformServices
 import dev.assami.signaltrack.shared.platform.RandomIds
+import dev.assami.signaltrack.shared.platform.android.AndroidClassicScanner
 import dev.assami.signaltrack.shared.platform.android.AndroidClock
 import dev.assami.signaltrack.shared.platform.android.AndroidDeviceInfo
 import dev.assami.signaltrack.shared.platform.android.AndroidFileSharer
@@ -51,6 +52,7 @@ class SignalTrackApp : Application() {
                     clock = clock,
                     ble = KableBleScanner(clock, scope) { androidRadioState(this) },
                     wifi = AndroidWifiProvider(this),
+                    classic = AndroidClassicScanner(this),
                     prober = KtorProber(KtorProber.client(HttpClient(OkHttp)), AndroidNetworkStatus(this)),
                     notifier = AndroidNotifier(this) { Intent(this, MainActivity::class.java) },
                     info = AndroidDeviceInfo(this, BuildConfig.VERSION_NAME),

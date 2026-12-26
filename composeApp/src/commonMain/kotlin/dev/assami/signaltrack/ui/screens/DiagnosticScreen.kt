@@ -11,6 +11,9 @@ import dev.assami.signaltrack.ui.LocalGraph
 import dev.assami.signaltrack.ui.LocalPlatformUi
 import dev.assami.signaltrack.ui.components.KeyValue
 import dev.assami.signaltrack.ui.components.SectionCard
+import dev.assami.signaltrack.ui.components.clock
+import dev.assami.signaltrack.ui.components.rel
+import dev.assami.signaltrack.ui.i18n.LocalLang
 import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.ui.i18n.tr
 import dev.assami.signaltrack.ui.rememberShareWarning
@@ -25,6 +28,8 @@ fun DiagnosticScreen() {
     val journal by graph.store.observeJournal(JOURNAL_ENTRIES).collectAsState(emptyList())
     val wifiConnected by produceState(false) { value = runCatching { graph.platform.wifi.connected() }.getOrNull() != null }
     val warnThenShare = rememberShareWarning()
+    val lang = LocalLang.current
+    val now = rememberNow(30_000)
 
     fun state(granted: Boolean) = if (granted) UiStrings.allowed else UiStrings.refused
     val info = graph.platform.info
@@ -48,7 +53,10 @@ fun DiagnosticScreen() {
                 warnThenShare { platform.shareText((rows.map { "${it.first}: ${it.second}" } + log).joinToString("\n")) }
             }) { Text(export) }
         }
-        items(journal.size) { i -> KeyValue(journal[i].type.api, IsoTime.format(journal[i].occurredMs)) }
+        items(journal.size) { i ->
+            val e = journal[i]
+            KeyValue(describe(e, null, lang).second, rel(e.occurredMs, now) + " · " + clock(e.occurredMs, platform.utcOffsetMinutes()))
+        }
     }
 }
 
