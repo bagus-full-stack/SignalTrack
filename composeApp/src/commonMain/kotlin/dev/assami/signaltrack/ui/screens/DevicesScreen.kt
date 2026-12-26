@@ -157,7 +157,12 @@ fun DevicesScreen() {
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                     )
-                    Muted(tr("$detected appareil(s) détecté(s)", "$detected device(s) detected"))
+                    Muted(
+                        tr(
+                            if (detected > 1) "$detected appareils détectés" else "$detected appareil détecté",
+                            if (detected == 1) "$detected device detected" else "$detected devices detected",
+                        ),
+                    )
                 }
             }
             if (status.demo) item { Banner(tr(UiStrings.demoModeSimulatedSignals), actionLabel = tr(UiStrings.exit)) { act { graph.setDemo(false) } } }

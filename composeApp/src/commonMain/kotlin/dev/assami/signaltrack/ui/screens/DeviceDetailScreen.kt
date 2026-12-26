@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.items
@@ -237,7 +237,7 @@ fun DeviceDetailScreen(
                         )
                         Pill("BLE", MaterialTheme.colorScheme.primary)
                     }
-                    Muted(tr("identité non garantie", "identity not guaranteed"))
+                    Muted(tr("son adresse peut changer", "its address may change"))
                 }
                 IconButton(onClick = { renaming = true }) { Icon(Icons.Outlined.Edit, tr(UiStrings.rename)) }
             }
@@ -296,7 +296,7 @@ fun DeviceDetailScreen(
             }
         }
         item {
-            FilledTonalButton(onClick = { nav.go(Route.Overlay) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            FilledTonalButton(onClick = { nav.go(Route.Overlay) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                 Icon(Icons.Outlined.CompareArrows, null)
                 Text(tr("Comparer (jusqu'à 5 appareils)", "Compare (up to 5 devices)"), Modifier.padding(start = 8.dp))
             }

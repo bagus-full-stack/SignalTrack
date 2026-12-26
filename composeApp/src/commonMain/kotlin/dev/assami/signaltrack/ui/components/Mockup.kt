@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.assami.signaltrack.ui.i18n.tr
 import dev.assami.signaltrack.ui.theme.isDark
 import dev.assami.signaltrack.ui.theme.tone
 
@@ -238,7 +239,26 @@ fun ChannelBars(
                 )
             }
         }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Legend(good, tr("Proposé", "Suggested"))
+            Legend(busy, tr("Chargé", "Busy"))
+            Legend(idle, tr("Plus calme", "Quieter"))
+        }
+        Text(
+            tr("Hauteur : encombrement relatif des canaux.", "Height: relative channel congestion."),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
+}
+
+@Composable
+private fun Legend(
+    color: Color,
+    label: String,
+) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Box(Modifier.size(10.dp).background(color))
+    Text(label, style = MaterialTheme.typography.labelSmall)
 }
 
 /** Titre de section dans une carte ou entre deux cartes. */

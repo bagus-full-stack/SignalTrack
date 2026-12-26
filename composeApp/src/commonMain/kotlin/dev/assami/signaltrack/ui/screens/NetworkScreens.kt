@@ -31,6 +31,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.shared.pro.AccessPointPin
 import dev.assami.signaltrack.shared.pro.CheckState
 import dev.assami.signaltrack.shared.pro.Floor
@@ -65,7 +66,6 @@ import dev.assami.signaltrack.ui.theme.tone
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /** BSSID partiellement masqué : le milieu de l'adresse n'est jamais affiché. */
 private fun mask(bssid: String) = if (bssid.length == 17) bssid.take(8) + ":··:··:" + bssid.takeLast(2) else bssid
@@ -193,7 +193,7 @@ private fun stateText(s: CheckState?) =
         null -> "—"
     }
 
-private fun mbps(v: Double?) = v?.let { "${(it * 10).roundToInt() / 10.0} Mbit/s" } ?: "—"
+private fun mbps(v: Double?) = v?.let { "${L10n.decimal(it)} Mbit/s" } ?: "—"
 
 /** Écran 25 : débit et étapes de connectivité, seulement à la demande. */
 @Composable

@@ -149,8 +149,8 @@ object UiStrings {
     val verySteady = Msg("très stable", "very steady")
     val variable = Msg("variable", "variable")
     val unsteady = Msg("instable", "unsteady")
-    val rawStdDev = Msg("Écart type brut", "Raw std dev")
-    val smoothedStdDev = Msg("Écart type lissé", "Smoothed std dev")
+    val rawStdDev = Msg("Écart-type brut", "Raw std dev")
+    val smoothedStdDev = Msg("Écart-type lissé", "Smoothed std dev")
     val alerts = Msg("Alertes", "Alerts")
     val warnMeIfILeave = Msg("Prévenir si je l'oublie", "Warn me if I leave it")
     val notificationWhenTheDeviceIs = Msg("Notification quand l'appareil n'est plus détecté.", "Notification when the device is no longer detected.")
@@ -255,7 +255,7 @@ object UiStrings {
     val makeSureTheDeviceIs =
         Msg("Vérifiez que l'appareil est allumé et en mode visible (appairage).", "Make sure the device is on and discoverable (pairing mode).")
     val unnamedDevice = Msg("Appareil sans nom", "Unnamed device")
-    val tracked = Msg("Suivi", "Tracked")
+    val tracked = Msg("Déjà suivi", "Tracked")
     val track = Msg("Suivre", "Track")
     val nameTheDevice = Msg("Nommer l'appareil", "Name the device")
     val nameEGHouseKeys = Msg("Nom (ex. Clés de la maison)", "Name (e.g. House keys)")
@@ -343,7 +343,8 @@ object UiStrings {
     val discreetNotifications = Msg("Notifications discrètes", "Discreet notifications")
     val hidesDeviceNamesOnThe = Msg("Masque le nom des appareils sur l'écran verrouillé.", "Hides device names on the lock screen.")
     val quietHours = Msg("Heures calmes", "Quiet hours")
-    val silentAlertsAtNightStill = Msg("Alertes silencieuses la nuit, toujours notées dans l'activité.", "Silent alerts at night, still logged in Activity.")
+    val silentAlertsAtNightStill =
+        Msg("Alertes silencieuses la nuit, toujours notées dans l'onglet Suivi.", "Silent alerts at night, still logged in Tracking.")
     val start2 = Msg("Début", "Start")
     val end = Msg("Fin", "End")
     val backupEMail = Msg("E-mail de secours", "Backup e-mail")
@@ -355,7 +356,7 @@ object UiStrings {
     val balanced = Msg("équilibrée", "balanced")
     val steady = Msg("stable", "steady")
     val outOfRangeAfter = Msg("Hors de portée après", "Out of range after")
-    val veryCloseThreshold = Msg("Seuil « très proche »", "“Very close” threshold")
+    val veryCloseThreshold = Msg("Seuil « tout près »", "“Very close” threshold")
     val closeThreshold = Msg("Seuil « proche »", "“Close” threshold")
     val signalAsAPercentage = Msg("Signal en pourcentage", "Signal as a percentage")
     val insteadOfDbm = Msg("Au lieu des dBm.", "Instead of dBm.")
@@ -421,7 +422,7 @@ object UiStrings {
             "Sent to your server if you turn it on: names and fingerprints of tracked devices (never their Bluetooth address), alert rules, activity log, notes, per-minute signal summaries, line measurements, settings, your phone list.",
         )
     val syncMyData = Msg("Synchroniser mes données", "Sync my data")
-    val youCanTurnItOff = Msg("Retirable à tout moment.", "You can turn it off at any time.")
+    val youCanTurnItOff = Msg("Vous pouvez la désactiver à tout moment.", "You can turn it off at any time.")
     val signOut = Msg("Se déconnecter", "Sign out")
     val deleteMyAccount = Msg("Supprimer mon compte", "Delete my account")
     val anAccountSyncsYourDevices =

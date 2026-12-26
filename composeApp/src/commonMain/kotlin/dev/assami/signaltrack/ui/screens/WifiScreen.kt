@@ -271,7 +271,17 @@ fun WifiScreen() {
                     KeyValue(tr(UiStrings.nameSsid), c.ssid ?: why)
                     KeyValue("BSSID", c.bssid ?: why)
                     KeyValue(tr(UiStrings.frequency), c.frequencyMhz?.let { "$it MHz" } ?: why)
-                    if (wifi.history.size >= 2 && caps.wifiConnectedRssi) SignalChart(wifi.history.map { it.second.toDouble() })
+                    if (wifi.history.size >= 2 && caps.wifiConnectedRssi) {
+                        val rssi = wifi.history.map { it.second }
+                        Text(tr("Signal récent (dBm)", "Recent signal (dBm)"), style = MaterialTheme.typography.labelLarge)
+                        SignalChart(rssi.map { it.toDouble() })
+                        Muted(
+                            tr(
+                                "De gauche (ancien) à droite (récent). Min ${rssi.min()}, max ${rssi.max()} dBm.",
+                                "Left (older) to right (newer). Min ${rssi.min()}, max ${rssi.max()} dBm.",
+                            ),
+                        )
+                    }
                 }
             }
         }

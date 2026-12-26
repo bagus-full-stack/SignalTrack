@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.core.export.CsvExporter
 import dev.assami.signaltrack.core.lab.adStats
 import dev.assami.signaltrack.core.model.Advertisement
@@ -367,6 +368,12 @@ fun LabScreen() {
         if (run.startedMs == null) {
             item {
                 SectionCard(tr("Appareils autorisés (3 au plus)", "Allowed devices (3 at most)")) {
+                    Muted(
+                        tr(
+                            "La campagne mesure les annonces des appareils cochés : intervalle, paquets reçus, stabilité.",
+                            "The campaign measures the ticked devices' advertisements: interval, packets received, stability.",
+                        ),
+                    )
                     devices.forEach { d ->
                         val id = d.platformId.orEmpty()
                         val allowed = id in chosen || chosen.size < 3
@@ -398,7 +405,13 @@ fun LabScreen() {
                             Color(0xFF0E7A4A),
                         )
                     }
-                    Muted(tr("${run.devices.size} appareil(s) autorisé(s) uniquement", "${run.devices.size} allowed device(s) only"))
+                    val n = run.devices.size
+                    Muted(
+                        tr(
+                            if (n > 1) "$n appareils autorisés uniquement" else "$n appareil autorisé uniquement",
+                            if (n == 1) "$n allowed device only" else "$n allowed devices only",
+                        ),
+                    )
                     Text("${elapsed / 60} min ${elapsed % 60} s", style = MaterialTheme.typography.headlineSmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { graph.lab.togglePause() }) {
@@ -444,7 +457,7 @@ fun LabScreen() {
                             StatTile(tr("Intervalle d'annonce", "Advertising interval"), s.intervalMs?.let { "$it ms" } ?: "—", Modifier.weight(1f))
                         }
                         TileRow {
-                            StatTile(tr("Écart-type", "Std dev"), "±${(s.deviation * 10).roundToInt() / 10.0} dB", Modifier.weight(1f))
+                            StatTile(tr("Écart-type", "Std dev"), "±${L10n.decimal(s.deviation)} dB", Modifier.weight(1f))
                             StatTile(tr("Paquets reçus", "Packets received"), "${s.receivedPct.roundToInt()} %", Modifier.weight(1f))
                         }
                     }
@@ -465,7 +478,7 @@ fun LabScreen() {
                                 Column(Modifier.weight(1f)) {
                                     Text(n)
                                     Muted(
-                                        tr("Stabilité ", "Stability ") + "±${(r.deviation * 10).roundToInt() / 10.0} dB · " +
+                                        tr("Stabilité ", "Stability ") + "±${L10n.decimal(r.deviation)} dB · " +
                                             tr("Paquets ", "Packets ") + "${r.receivedPct.roundToInt()} %",
                                     )
                                 }

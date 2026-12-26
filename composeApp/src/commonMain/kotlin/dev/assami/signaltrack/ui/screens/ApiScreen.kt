@@ -61,8 +61,8 @@ fun ApiScreen() {
                 SwitchRow(
                     tr("API locale (port ${LocalApi.PORT})", "Local API (port ${LocalApi.PORT})"),
                     tr(
-                        "Appareils et événements en lecture seule : GET /devices et /events. Arrêtée à la fermeture de l'application.",
-                        "Devices and events, read only: GET /devices and /events. Stops when the app closes.",
+                        "Appareils et événements en lecture seule : GET\u00A0/\u2060devices et /\u2060events. Arrêtée à la fermeture de l'application.",
+                        "Devices and events, read only: GET\u00A0/\u2060devices and /\u2060events. Stops when the app closes.",
                     ),
                     checked = state.running,
                     onChange = { on -> act { if (on) graph.api.start(lan) else graph.api.stop() } },

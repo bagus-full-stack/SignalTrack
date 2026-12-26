@@ -355,7 +355,9 @@ fun DashboardScreen() {
         item {
             SectionCard(tr("Campagnes récentes", "Recent campaigns")) {
                 campaigns.takeLast(5).reversed().forEach {
-                    KeyValue(it.name, "${rel(it.startedMs, now)} · ${it.durationMs / 60_000} min · ${it.devices.size}")
+                    val n = it.devices.size
+                    val count = tr(if (n > 1) "$n appareils" else "$n appareil", if (n == 1) "$n device" else "$n devices")
+                    KeyValue(it.name, "${rel(it.startedMs, now)} · ${it.durationMs / 60_000} min · $count")
                 }
                 if (campaigns.isEmpty()) Text(tr("Aucune campagne.", "No campaign."))
             }

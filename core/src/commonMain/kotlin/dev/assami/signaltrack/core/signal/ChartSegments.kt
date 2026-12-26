@@ -17,3 +17,15 @@ fun chartSegments(
     out += start until times.size
     return out
 }
+
+/** Indice de l'instant le plus proche de [t] dans une liste triée et non vide. */
+fun nearestIndex(
+    times: List<Long>,
+    t: Long,
+): Int {
+    val found = times.binarySearch(t)
+    if (found >= 0) return found
+    val after = (-found - 1).coerceAtMost(times.lastIndex)
+    val before = (after - 1).coerceAtLeast(0)
+    return if (t - times[before] <= times[after] - t) before else after
+}
