@@ -2,31 +2,18 @@ package dev.assami.signaltrack.ui.screens
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.SignalCellularAlt
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.ui.text.style.TextOverflow
-import dev.assami.signaltrack.ui.components.BigValue
-import dev.assami.signaltrack.ui.components.MockCard
-import dev.assami.signaltrack.ui.components.Muted
-import dev.assami.signaltrack.ui.components.Pill
-import dev.assami.signaltrack.ui.components.RssiChart
-import dev.assami.signaltrack.ui.components.StatTile
-import dev.assami.signaltrack.ui.i18n.trIn
-import dev.assami.signaltrack.ui.theme.Proximity
-import dev.assami.signaltrack.ui.theme.isDark
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.BatteryStd
 import androidx.compose.material.icons.outlined.CompareArrows
 import androidx.compose.material.icons.outlined.Delete
@@ -35,8 +22,11 @@ import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -58,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.core.model.ProximityLevel
@@ -82,14 +73,20 @@ import dev.assami.signaltrack.ui.LocalPlatformUi
 import dev.assami.signaltrack.ui.LocalSnackbar
 import dev.assami.signaltrack.ui.Route
 import dev.assami.signaltrack.ui.components.Banner
+import dev.assami.signaltrack.ui.components.BigValue
 import dev.assami.signaltrack.ui.components.ChoiceChips
 import dev.assami.signaltrack.ui.components.KeyValue
+import dev.assami.signaltrack.ui.components.MockCard
+import dev.assami.signaltrack.ui.components.Muted
 import dev.assami.signaltrack.ui.components.NavRow
+import dev.assami.signaltrack.ui.components.Pill
 import dev.assami.signaltrack.ui.components.PrimaryAction
+import dev.assami.signaltrack.ui.components.RssiChart
 import dev.assami.signaltrack.ui.components.SectionCard
 import dev.assami.signaltrack.ui.components.SignalBar
 import dev.assami.signaltrack.ui.components.SignalChart
 import dev.assami.signaltrack.ui.components.SliderRow
+import dev.assami.signaltrack.ui.components.StatTile
 import dev.assami.signaltrack.ui.components.SwitchRow
 import dev.assami.signaltrack.ui.components.clock
 import dev.assami.signaltrack.ui.components.duration
@@ -99,8 +96,11 @@ import dev.assami.signaltrack.ui.components.signalText
 import dev.assami.signaltrack.ui.i18n.LocalLang
 import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.ui.i18n.tr
+import dev.assami.signaltrack.ui.i18n.trIn
 import dev.assami.signaltrack.ui.rememberAction
 import dev.assami.signaltrack.ui.rememberShareWarning
+import dev.assami.signaltrack.ui.theme.Proximity
+import dev.assami.signaltrack.ui.theme.isDark
 import kotlinx.coroutines.delay
 import kotlin.math.sqrt
 
@@ -208,7 +208,14 @@ fun DeviceDetailScreen(
     val level = if (live.inRange) live.proximity else ProximityLevel.OUT_OF_RANGE
     val windows = listOf(1, 5, 15, 60, 360, 1440, 10_080)
 
-    fun windowLabel(m: Int) = if (m < 60) "$m min" else if (m < 10_080) "${m / 60} h" else trIn(lang, UiStrings.s7d)
+    fun windowLabel(m: Int) =
+        if (m < 60) {
+            "$m min"
+        } else if (m < 10_080) {
+            "${m / 60} h"
+        } else {
+            trIn(lang, UiStrings.s7d)
+        }
     val stats = remember(measurements) { SessionStats.of(measurements) }
 
     Screen(device.displayName, back = true, header = {

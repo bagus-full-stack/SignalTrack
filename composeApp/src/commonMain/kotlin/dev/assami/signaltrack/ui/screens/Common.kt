@@ -1,12 +1,12 @@
 package dev.assami.signaltrack.ui.screens
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
@@ -23,9 +23,11 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.assami.signaltrack.ui.LocalGraph
 import dev.assami.signaltrack.ui.LocalNav
+import dev.assami.signaltrack.ui.components.Muted
 import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.ui.i18n.tr
 import kotlinx.coroutines.delay
@@ -51,6 +53,7 @@ fun Screen(
     back: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
     header: (@Composable () -> Unit)? = null,
+    subtitle: String? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val nav = LocalNav.current
@@ -59,7 +62,12 @@ fun Screen(
             Box(Modifier.padding(horizontal = 16.dp)) { header() }
         } else {
             TopAppBar(
-                title = { Text(title) },
+                title = {
+                    Column {
+                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        subtitle?.let { Muted(it, maxLines = 1) }
+                    }
+                },
                 navigationIcon = {
                     if (back) IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr(UiStrings.back)) }
                 },

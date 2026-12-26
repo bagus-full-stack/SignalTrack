@@ -17,8 +17,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import dev.assami.signaltrack.core.signal.chartSegments
 import dev.assami.signaltrack.core.model.Measurement
+import dev.assami.signaltrack.core.signal.chartSegments
 
 /** Signal lissé (plein) et brut (pointillé) sur un axe du temps ; les trous de mesure sont grisés. */
 @Composable

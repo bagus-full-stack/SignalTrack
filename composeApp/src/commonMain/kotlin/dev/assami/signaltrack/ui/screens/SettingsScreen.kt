@@ -60,6 +60,7 @@ import dev.assami.signaltrack.ui.Route
 import dev.assami.signaltrack.ui.components.Banner
 import dev.assami.signaltrack.ui.components.BannerTone
 import dev.assami.signaltrack.ui.components.ChoiceChips
+import dev.assami.signaltrack.ui.components.Heading
 import dev.assami.signaltrack.ui.components.KeyValue
 import dev.assami.signaltrack.ui.components.NavRow
 import dev.assami.signaltrack.ui.components.PrimaryAction
@@ -112,6 +113,110 @@ fun SettingsScreen() {
 
     Screen(tr(UiStrings.settings)) {
         // --- Compte ---------------------------------------------------------------------------
+        item { Heading(tr("Apparence & Mesure", "Appearance & Measurement")) }
+        item {
+            SectionCard(tr(UiStrings.display)) {
+                ChoiceChips(
+                    listOf(
+                        ThemeMode.SYSTEM.name to tr(UiStrings.auto),
+                        ThemeMode.LIGHT.name to tr(UiStrings.light),
+                        ThemeMode.DARK.name to tr(UiStrings.dark),
+                    ),
+                    s.theme.name,
+                ) { t ->
+                    save { it.copy(theme = ThemeMode.valueOf(t)) }
+                }
+                ChoiceChips(listOf("auto" to tr(UiStrings.phoneLanguage), "fr" to "Français", "en" to "English"), s.language ?: "auto") { l ->
+                    save { it.copy(language = l.takeIf { v -> v != "auto" }) }
+                }
+                SwitchRow(tr(UiStrings.demoMode), tr(UiStrings.simulatedSignalsToExploreThe), status.demo) { v -> act { graph.setDemo(v) } }
+            }
+        }
+
+        // --- À propos --------------------------------------------------------------------------------
+        item {
+            SectionCard(tr(UiStrings.signalMeasurement)) {
+                Text(tr(UiStrings.smoothing), style = MaterialTheme.typography.labelLarge)
+                ChoiceChips(listOf(FilterKind.MOVING_AVERAGE.name to tr(UiStrings.average), FilterKind.KALMAN.name to "Kalman"), s.filterKind.name) { k ->
+                    save { it.copy(filterKind = FilterKind.valueOf(k)) }
+                }
+                var window by remember(s.filterWindow) { mutableFloatStateOf(s.filterWindow.toFloat()) }
+                SliderRow(
+                    tr(UiStrings.responsiveness),
+                    if (window <= 5) {
+                        tr(UiStrings.fast)
+                    } else if (window <= 12) {
+                        tr(UiStrings.balanced)
+                    } else {
+                        tr(UiStrings.steady)
+                    },
+                    window,
+                    3f..20f,
+                    16,
+                    { window = it },
+                ) { save { it.copy(filterWindow = window.toInt()) } }
+                var gone by remember(s.outOfRangeSeconds) { mutableFloatStateOf(s.outOfRangeSeconds.toFloat()) }
+                SliderRow(tr(UiStrings.outOfRangeAfter), "${gone.toInt()} s", gone, 10f..300f, 0, { gone = (it / 5).toInt() * 5f }) {
+                    save { it.copy(outOfRangeSeconds = gone.toInt()) }
+                }
+                var near by remember(s.veryCloseOffset) { mutableFloatStateOf(s.veryCloseOffset.toFloat()) }
+                SliderRow(tr(UiStrings.veryCloseThreshold), "+${near.toInt()} dB", near, 0f..20f, 0, { near = it.toInt().toFloat() }) {
+                    save { it.copy(veryCloseOffset = near.toInt()) }
+                }
+                var close by remember(s.closeOffset) { mutableFloatStateOf(s.closeOffset.toFloat()) }
+                SliderRow(tr(UiStrings.closeThreshold), "−${close.toInt()} dB", close, 3f..30f, 0, { close = it.toInt().toFloat() }) {
+                    save { it.copy(closeOffset = close.toInt()) }
+                }
+                SwitchRow(tr(UiStrings.signalAsAPercentage), tr(UiStrings.insteadOfDbm), checked = s.signalInPercent) { v ->
+                    save { it.copy(signalInPercent = v) }
+                }
+                var thr by remember(s.defaultThresholdDbm) { mutableFloatStateOf(s.defaultThresholdDbm.toFloat()) }
+                SliderRow(tr(UiStrings.defaultAlertThreshold), "${thr.toInt()} dBm", thr, -100f..-40f, 0, { thr = it.toInt().toFloat() }) {
+                    save { it.copy(defaultThresholdDbm = thr.toInt()) }
+                }
+                var low by remember(s.lowBatteryPercent) { mutableFloatStateOf(s.lowBatteryPercent.toFloat()) }
+                SliderRow(tr(UiStrings.lowBatteryThreshold), "${low.toInt()} %", low, 5f..50f, 0, { low = it.toInt().toFloat() }) {
+                    save { it.copy(lowBatteryPercent = low.toInt()) }
+                }
+                SwitchRow(tr(UiStrings.economyScan), tr(UiStrings.economyScanHelp), checked = s.economyScan) { v ->
+                    save { it.copy(economyScan = v) }
+                }
+                var loss by remember(s.lossDelaySeconds) { mutableFloatStateOf(s.lossDelaySeconds.toFloat()) }
+                SliderRow(tr(UiStrings.defaultLossDelay), "${loss.toInt()} s", loss, 10f..600f, 0, { loss = (it / 10).toInt() * 10f }) {
+                    save { it.copy(lossDelaySeconds = loss.toInt()) }
+                }
+            }
+        }
+
+        // --- Qualité de connexion (F-NET-03) ---------------------------------------------------------
+        item {
+            SectionCard(tr(UiStrings.connectionQuality)) {
+                Text(tr(UiStrings.goodEveryValueMeetsThe), style = MaterialTheme.typography.bodySmall)
+
+                @Composable
+                fun row(
+                    label: String,
+                    value: Int,
+                    unit: String,
+                    range: ClosedFloatingPointRange<Float>,
+                    apply: (UserSettings, Int) -> UserSettings,
+                ) {
+                    var v by remember(value) { mutableFloatStateOf(value.toFloat()) }
+                    SliderRow(label, "${v.toInt()} $unit", v, range, 0, { v = it.toInt().toFloat() }) { save { apply(it, v.toInt()) } }
+                }
+                row(tr(UiStrings.goodLatencyUpTo), s.qualityGoodLatencyMs, "ms", 10f..150f) { a, v -> a.copy(qualityGoodLatencyMs = v) }
+                row(tr(UiStrings.poorLatencyAbove), s.qualityPoorLatencyMs, "ms", 160f..1000f) { a, v -> a.copy(qualityPoorLatencyMs = v) }
+                row(tr(UiStrings.goodLossUpTo), s.qualityGoodLossPct, "%", 0f..4f) { a, v -> a.copy(qualityGoodLossPct = v) }
+                row(tr(UiStrings.poorLossAbove), s.qualityPoorLossPct, "%", 5f..50f) { a, v -> a.copy(qualityPoorLossPct = v) }
+                if (!platform.isIos) {
+                    row(tr(UiStrings.goodSignalFrom), s.qualityGoodRssi, "dBm", -70f..-40f) { a, v -> a.copy(qualityGoodRssi = v) }
+                    row(tr(UiStrings.poorSignalBelow), s.qualityPoorRssi, "dBm", -95f..-71f) { a, v -> a.copy(qualityPoorRssi = v) }
+                }
+            }
+        }
+
+        // --- Confidentialité -------------------------------------------------------------------------
+        item { Heading(tr("Fonctionnalités & Intégrations", "Features & Integrations")) }
         item {
             SectionCard(tr(UiStrings.account)) {
                 when (val a = auth?.value) {
@@ -223,87 +328,13 @@ fun SettingsScreen() {
 
         // --- Signal ----------------------------------------------------------------------------
         item {
-            SectionCard(tr(UiStrings.signalMeasurement)) {
-                Text(tr(UiStrings.smoothing), style = MaterialTheme.typography.labelLarge)
-                ChoiceChips(listOf(FilterKind.MOVING_AVERAGE.name to tr(UiStrings.average), FilterKind.KALMAN.name to "Kalman"), s.filterKind.name) { k ->
-                    save { it.copy(filterKind = FilterKind.valueOf(k)) }
-                }
-                var window by remember(s.filterWindow) { mutableFloatStateOf(s.filterWindow.toFloat()) }
-                SliderRow(
-                    tr(UiStrings.responsiveness),
-                    if (window <= 5) {
-                        tr(UiStrings.fast)
-                    } else if (window <= 12) {
-                        tr(UiStrings.balanced)
-                    } else {
-                        tr(UiStrings.steady)
-                    },
-                    window,
-                    3f..20f,
-                    16,
-                    { window = it },
-                ) { save { it.copy(filterWindow = window.toInt()) } }
-                var gone by remember(s.outOfRangeSeconds) { mutableFloatStateOf(s.outOfRangeSeconds.toFloat()) }
-                SliderRow(tr(UiStrings.outOfRangeAfter), "${gone.toInt()} s", gone, 10f..300f, 0, { gone = (it / 5).toInt() * 5f }) {
-                    save { it.copy(outOfRangeSeconds = gone.toInt()) }
-                }
-                var near by remember(s.veryCloseOffset) { mutableFloatStateOf(s.veryCloseOffset.toFloat()) }
-                SliderRow(tr(UiStrings.veryCloseThreshold), "+${near.toInt()} dB", near, 0f..20f, 0, { near = it.toInt().toFloat() }) {
-                    save { it.copy(veryCloseOffset = near.toInt()) }
-                }
-                var close by remember(s.closeOffset) { mutableFloatStateOf(s.closeOffset.toFloat()) }
-                SliderRow(tr(UiStrings.closeThreshold), "−${close.toInt()} dB", close, 3f..30f, 0, { close = it.toInt().toFloat() }) {
-                    save { it.copy(closeOffset = close.toInt()) }
-                }
-                SwitchRow(tr(UiStrings.signalAsAPercentage), tr(UiStrings.insteadOfDbm), checked = s.signalInPercent) { v ->
-                    save { it.copy(signalInPercent = v) }
-                }
-                var thr by remember(s.defaultThresholdDbm) { mutableFloatStateOf(s.defaultThresholdDbm.toFloat()) }
-                SliderRow(tr(UiStrings.defaultAlertThreshold), "${thr.toInt()} dBm", thr, -100f..-40f, 0, { thr = it.toInt().toFloat() }) {
-                    save { it.copy(defaultThresholdDbm = thr.toInt()) }
-                }
-                var low by remember(s.lowBatteryPercent) { mutableFloatStateOf(s.lowBatteryPercent.toFloat()) }
-                SliderRow(tr(UiStrings.lowBatteryThreshold), "${low.toInt()} %", low, 5f..50f, 0, { low = it.toInt().toFloat() }) {
-                    save { it.copy(lowBatteryPercent = low.toInt()) }
-                }
-                SwitchRow(tr(UiStrings.economyScan), tr(UiStrings.economyScanHelp), checked = s.economyScan) { v ->
-                    save { it.copy(economyScan = v) }
-                }
-                var loss by remember(s.lossDelaySeconds) { mutableFloatStateOf(s.lossDelaySeconds.toFloat()) }
-                SliderRow(tr(UiStrings.defaultLossDelay), "${loss.toInt()} s", loss, 10f..600f, 0, { loss = (it / 10).toInt() * 10f }) {
-                    save { it.copy(lossDelaySeconds = loss.toInt()) }
-                }
+            SectionCard(tr("Espaces professionnels", "Professional tools")) {
+                NavRow(Icons.Outlined.Folder, tr("Projets et campagnes", "Projects and campaigns")) { nav.go(Route.Projects) }
+                NavRow(Icons.Outlined.Dashboard, tr("Tableau de bord professionnel", "Professional dashboard")) { nav.go(Route.Dashboard) }
+                NavRow(Icons.Outlined.Api, tr("API locale", "Local API")) { nav.go(Route.Api) }
             }
         }
-
-        // --- Qualité de connexion (F-NET-03) ---------------------------------------------------------
-        item {
-            SectionCard(tr(UiStrings.connectionQuality)) {
-                Text(tr(UiStrings.goodEveryValueMeetsThe), style = MaterialTheme.typography.bodySmall)
-
-                @Composable
-                fun row(
-                    label: String,
-                    value: Int,
-                    unit: String,
-                    range: ClosedFloatingPointRange<Float>,
-                    apply: (UserSettings, Int) -> UserSettings,
-                ) {
-                    var v by remember(value) { mutableFloatStateOf(value.toFloat()) }
-                    SliderRow(label, "${v.toInt()} $unit", v, range, 0, { v = it.toInt().toFloat() }) { save { apply(it, v.toInt()) } }
-                }
-                row(tr(UiStrings.goodLatencyUpTo), s.qualityGoodLatencyMs, "ms", 10f..150f) { a, v -> a.copy(qualityGoodLatencyMs = v) }
-                row(tr(UiStrings.poorLatencyAbove), s.qualityPoorLatencyMs, "ms", 160f..1000f) { a, v -> a.copy(qualityPoorLatencyMs = v) }
-                row(tr(UiStrings.goodLossUpTo), s.qualityGoodLossPct, "%", 0f..4f) { a, v -> a.copy(qualityGoodLossPct = v) }
-                row(tr(UiStrings.poorLossAbove), s.qualityPoorLossPct, "%", 5f..50f) { a, v -> a.copy(qualityPoorLossPct = v) }
-                if (!platform.isIos) {
-                    row(tr(UiStrings.goodSignalFrom), s.qualityGoodRssi, "dBm", -70f..-40f) { a, v -> a.copy(qualityGoodRssi = v) }
-                    row(tr(UiStrings.poorSignalBelow), s.qualityPoorRssi, "dBm", -95f..-71f) { a, v -> a.copy(qualityPoorRssi = v) }
-                }
-            }
-        }
-
-        // --- Confidentialité -------------------------------------------------------------------------
+        item { Heading(tr("Système & Données", "System & Data")) }
         item {
             SectionCard(tr(UiStrings.privacy)) {
                 SwitchRow(
@@ -332,32 +363,9 @@ fun SettingsScreen() {
 
         // --- Affichage -------------------------------------------------------------------------------
         item {
-            SectionCard(tr(UiStrings.display)) {
-                ChoiceChips(
-                    listOf(
-                        ThemeMode.SYSTEM.name to tr(UiStrings.auto),
-                        ThemeMode.LIGHT.name to tr(UiStrings.light),
-                        ThemeMode.DARK.name to tr(UiStrings.dark),
-                    ),
-                    s.theme.name,
-                ) { t ->
-                    save { it.copy(theme = ThemeMode.valueOf(t)) }
-                }
-                ChoiceChips(listOf("auto" to tr(UiStrings.phoneLanguage), "fr" to "Français", "en" to "English"), s.language ?: "auto") { l ->
-                    save { it.copy(language = l.takeIf { v -> v != "auto" }) }
-                }
-                SwitchRow(tr(UiStrings.demoMode), tr(UiStrings.simulatedSignalsToExploreThe), status.demo) { v -> act { graph.setDemo(v) } }
-            }
-        }
-
-        // --- À propos --------------------------------------------------------------------------------
-        item {
             SectionCard(tr(UiStrings.about)) {
                 KeyValue(tr(UiStrings.version), graph.platform.info.appVersion)
                 NavRow(Icons.Outlined.Info, tr(UiStrings.diagnostics)) { nav.go(Route.Diagnostic) }
-                NavRow(Icons.Outlined.Folder, tr("Projets et campagnes", "Projects and campaigns")) { nav.go(Route.Projects) }
-                NavRow(Icons.Outlined.Dashboard, tr("Tableau de bord professionnel", "Professional dashboard")) { nav.go(Route.Dashboard) }
-                NavRow(Icons.Outlined.Api, tr("API locale", "Local API")) { nav.go(Route.Api) }
                 NavRow(Icons.Outlined.Policy, tr(UiStrings.privacyPolicy)) { platform.openUrl("${platform.webBaseUrl}/privacy") }
                 NavRow(Icons.Outlined.Description, tr(UiStrings.termsOfUse)) { platform.openUrl("${platform.webBaseUrl}/terms") }
                 NavRow(Icons.Outlined.Description, tr(UiStrings.openSourceLicences)) { platform.openUrl("${platform.webBaseUrl}/licenses") }

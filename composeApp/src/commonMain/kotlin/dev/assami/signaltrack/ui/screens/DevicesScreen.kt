@@ -1,17 +1,5 @@
 package dev.assami.signaltrack.ui.screens
 
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.SignalCellularAlt
-import androidx.compose.ui.graphics.Color
-import dev.assami.signaltrack.core.model.ProximityLevel
-import dev.assami.signaltrack.ui.components.BrandHeader
-import dev.assami.signaltrack.ui.components.MockCard
-import dev.assami.signaltrack.ui.components.Muted
-import dev.assami.signaltrack.ui.components.Pill
-import dev.assami.signaltrack.ui.components.Segmented
-import dev.assami.signaltrack.ui.theme.Proximity
-import dev.assami.signaltrack.ui.theme.isDark
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,11 +12,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.BluetoothSearching
 import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Sensors
+import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -48,9 +39,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.assami.signaltrack.core.model.ProximityLevel
 import dev.assami.signaltrack.core.scan.DeviceFilter
 import dev.assami.signaltrack.core.scan.ScannedDevice
 import dev.assami.signaltrack.core.scan.SortOrder
@@ -64,10 +57,15 @@ import dev.assami.signaltrack.ui.PermissionKind
 import dev.assami.signaltrack.ui.Route
 import dev.assami.signaltrack.ui.components.Banner
 import dev.assami.signaltrack.ui.components.BannerTone
+import dev.assami.signaltrack.ui.components.BrandHeader
 import dev.assami.signaltrack.ui.components.ChoiceChips
 import dev.assami.signaltrack.ui.components.EmptyState
+import dev.assami.signaltrack.ui.components.MockCard
+import dev.assami.signaltrack.ui.components.Muted
+import dev.assami.signaltrack.ui.components.Pill
 import dev.assami.signaltrack.ui.components.PrimaryAction
 import dev.assami.signaltrack.ui.components.ProximityDot
+import dev.assami.signaltrack.ui.components.Segmented
 import dev.assami.signaltrack.ui.components.SliderRow
 import dev.assami.signaltrack.ui.components.SwitchRow
 import dev.assami.signaltrack.ui.components.proximityLabel
@@ -76,6 +74,8 @@ import dev.assami.signaltrack.ui.components.signalText
 import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.ui.i18n.tr
 import dev.assami.signaltrack.ui.rememberAction
+import dev.assami.signaltrack.ui.theme.Proximity
+import dev.assami.signaltrack.ui.theme.isDark
 
 /** Accueil : les appareils suivis, du plus proche au plus éloigné. */
 @Composable

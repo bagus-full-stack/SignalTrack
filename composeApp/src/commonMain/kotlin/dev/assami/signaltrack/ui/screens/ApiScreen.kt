@@ -2,9 +2,14 @@ package dev.assami.signaltrack.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -13,16 +18,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import dev.assami.signaltrack.shared.pro.LocalApi
 import dev.assami.signaltrack.ui.LocalGraph
 import dev.assami.signaltrack.ui.components.Banner
 import dev.assami.signaltrack.ui.components.BannerTone
-import dev.assami.signaltrack.ui.components.ChoiceChips
+import dev.assami.signaltrack.ui.components.Muted
 import dev.assami.signaltrack.ui.components.SecondaryAction
 import dev.assami.signaltrack.ui.components.SectionCard
 import dev.assami.signaltrack.ui.components.SwitchRow
@@ -48,7 +55,7 @@ fun ApiScreen() {
     val host = if (lan) ip.orEmpty() else "127.0.0.1"
     val url = "http://$host:${LocalApi.PORT}"
 
-    Screen(tr("API locale", "Local API"), back = true) {
+    Screen(tr("API locale", "Local API"), back = true, subtitle = tr("Lecture seule", "Read only")) {
         item {
             SectionCard {
                 SwitchRow(
@@ -64,13 +71,25 @@ fun ApiScreen() {
         }
         item {
             SectionCard(tr("Mode d'écoute", "Listening mode")) {
-                ChoiceChips(
-                    listOfNotNull("loop" to tr("Ce téléphone", "This phone"), ip?.let { "lan" to tr("Réseau local", "Local network") }),
-                    if (lan) "lan" else "loop",
-                ) {
-                    lan = it == "lan"
-                    if (state.running) act { graph.api.start(lan) }
+                listOfNotNull(
+                    Triple(false, tr("Loopback (127.0.0.1)", "Loopback (127.0.0.1)"), tr("Accès local uniquement · par défaut", "This phone only · default")),
+                    ip?.let { Triple(true, tr("Réseau local (LAN)", "Local network (LAN)"), "$it:${LocalApi.PORT}") },
+                ).forEach { (value, title, detail) ->
+                    Row(
+                        Modifier.fillMaxWidth().selectable(lan == value, role = Role.RadioButton) {
+                            lan = value
+                            if (state.running) act { graph.api.start(value) }
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(lan == value, null)
+                        Column(Modifier.padding(start = 12.dp)) {
+                            Text(title)
+                            Muted(detail)
+                        }
+                    }
                 }
+                Muted(tr("Aucune écriture ni modification de configuration possible via l'API.", "The API cannot write or change any setting."))
                 Text(url, style = MaterialTheme.typography.bodySmall)
                 if (lan) {
                     Banner(
@@ -83,7 +102,11 @@ fun ApiScreen() {
                 }
             }
         }
-        val token = state.token ?: return@Screen
+        val token = state.token
+        if (token == null) {
+            item { Banner(tr("Activez l'API pour obtenir un jeton et un QR code d'appairage.", "Turn the API on to get a token and a pairing QR code.")) }
+            return@Screen
+        }
         item {
             SectionCard(tr("Jeton d'accès", "Access token")) {
                 Text(if (shown) token else "•".repeat(24))

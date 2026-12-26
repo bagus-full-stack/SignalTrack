@@ -1,36 +1,27 @@
 package dev.assami.signaltrack.ui.screens
 
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Wifi
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.ui.graphics.Color
-import dev.assami.signaltrack.ui.components.BigValue
-import dev.assami.signaltrack.ui.components.BrandHeader
-import dev.assami.signaltrack.ui.components.ChannelBars
-import dev.assami.signaltrack.ui.components.MockCard
-import dev.assami.signaltrack.ui.components.Muted
-import dev.assami.signaltrack.ui.components.Pill
-import dev.assami.signaltrack.ui.components.Segmented
-import dev.assami.signaltrack.ui.i18n.trIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apartment
 import androidx.compose.material.icons.outlined.Assessment
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Router
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.WifiFind
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.assami.signaltrack.core.L10n
@@ -65,13 +57,20 @@ import dev.assami.signaltrack.ui.LocalPlatformUi
 import dev.assami.signaltrack.ui.PermissionKind
 import dev.assami.signaltrack.ui.Route
 import dev.assami.signaltrack.ui.components.Banner
+import dev.assami.signaltrack.ui.components.BigValue
+import dev.assami.signaltrack.ui.components.BrandHeader
+import dev.assami.signaltrack.ui.components.ChannelBars
 import dev.assami.signaltrack.ui.components.ChoiceChips
 import dev.assami.signaltrack.ui.components.ComparisonTable
 import dev.assami.signaltrack.ui.components.KeyValue
+import dev.assami.signaltrack.ui.components.MockCard
+import dev.assami.signaltrack.ui.components.Muted
 import dev.assami.signaltrack.ui.components.NavRow
+import dev.assami.signaltrack.ui.components.Pill
 import dev.assami.signaltrack.ui.components.PrimaryAction
 import dev.assami.signaltrack.ui.components.SecondaryAction
 import dev.assami.signaltrack.ui.components.SectionCard
+import dev.assami.signaltrack.ui.components.Segmented
 import dev.assami.signaltrack.ui.components.SignalChart
 import dev.assami.signaltrack.ui.components.SignalLatencyChart
 import dev.assami.signaltrack.ui.components.SwitchRow
@@ -82,6 +81,7 @@ import dev.assami.signaltrack.ui.components.signalText
 import dev.assami.signaltrack.ui.i18n.LocalLang
 import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.ui.i18n.tr
+import dev.assami.signaltrack.ui.i18n.trIn
 import dev.assami.signaltrack.ui.rememberAction
 import kotlinx.coroutines.delay
 
@@ -121,7 +121,12 @@ fun WifiScreen() {
         }
     }
     // Un diagnostic fait son propre scan : on reprend ses réseaux.
-    LaunchedEffect(wifi.diagnosis) { wifi.diagnosis?.nearby?.takeIf { it.isNotEmpty() }?.let { nearby = it; scannedAt = graph.clock.nowMs() } }
+    LaunchedEffect(wifi.diagnosis) {
+        wifi.diagnosis?.nearby?.takeIf { it.isNotEmpty() }?.let {
+            nearby = it
+            scannedAt = graph.clock.nowMs()
+        }
+    }
     LaunchedEffect(caps.wifiScan, perms.wifiDetails) { if (caps.wifiScan) scan() }
 
     Screen(tr(UiStrings.wiFiConnection), header = {
@@ -214,7 +219,11 @@ fun WifiScreen() {
                     }
                 }
             }
-            if (graph.wifi.state.value.diagnosis?.scanThrottled == true) item { Banner(tr(UiStrings.androidLimitsScanFrequencyShowing)) }
+            if (graph.wifi.state.value.diagnosis
+                    ?.scanThrottled == true
+            ) {
+                item { Banner(tr(UiStrings.androidLimitsScanFrequencyShowing)) }
+            }
             item {
                 MockCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -342,7 +351,6 @@ fun WifiScreen() {
                 }
             }
         }
-
 
         // --- Surveillance de la connexion ------------------------------------------------------
         item {

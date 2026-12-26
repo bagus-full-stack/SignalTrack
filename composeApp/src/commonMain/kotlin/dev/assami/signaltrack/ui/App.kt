@@ -316,7 +316,15 @@ private fun androidx.compose.foundation.layout.RowScope.TabItem(
     label: String,
     onSelect: (Tab) -> Unit,
 ) {
-    NavigationBarItem(selected = tab == selected, onClick = { onSelect(tab) }, icon = { Icon(icon, null) }, label = { Text(label) })
+    NavigationBarItem(
+        selected = tab == selected,
+        onClick = { onSelect(tab) },
+        icon = { Icon(icon, null) },
+        label = { Text(label) },
+        colors =
+            androidx.compose.material3.NavigationBarItemDefaults
+                .colors(selectedTextColor = androidx.compose.material3.MaterialTheme.colorScheme.primary),
+    )
 }
 
 @Composable

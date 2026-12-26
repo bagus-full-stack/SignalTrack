@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -70,7 +71,15 @@ fun BrandHeader(
 fun Muted(
     text: String,
     modifier: Modifier = Modifier,
-) = Text(text, modifier, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    maxLines: Int = Int.MAX_VALUE,
+) = Text(
+    text,
+    modifier,
+    style = MaterialTheme.typography.bodySmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = maxLines,
+    overflow = TextOverflow.Ellipsis,
+)
 
 @Composable
 fun MockCard(
@@ -182,7 +191,13 @@ fun ChannelBars(
             values.forEachIndexed { i, (k, v) ->
                 val h = (size.height * (v / max)).coerceAtLeast(6.dp.toPx())
                 drawRoundRect(
-                    if (k == best) good else if (v >= max * 0.6f) busy else idle,
+                    if (k == best) {
+                        good
+                    } else if (v >= max * 0.6f) {
+                        busy
+                    } else {
+                        idle
+                    },
                     topLeft = Offset(i * w + w * 0.18f, size.height - h),
                     size = Size(w * 0.64f, h),
                     cornerRadius = CornerRadius(6.dp.toPx()),
@@ -203,3 +218,10 @@ fun ChannelBars(
         }
     }
 }
+
+/** Titre de section dans une carte ou entre deux cartes. */
+@Composable
+fun Heading(
+    text: String,
+    modifier: Modifier = Modifier,
+) = Text(text, modifier, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
