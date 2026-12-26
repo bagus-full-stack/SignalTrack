@@ -1,8 +1,6 @@
 package dev.assami.signaltrack.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -47,6 +45,7 @@ import dev.assami.signaltrack.ui.components.Pill
 import dev.assami.signaltrack.ui.components.SecondaryAction
 import dev.assami.signaltrack.ui.components.SectionCard
 import dev.assami.signaltrack.ui.components.StatTile
+import dev.assami.signaltrack.ui.components.TileRow
 import dev.assami.signaltrack.ui.components.clock
 import dev.assami.signaltrack.ui.components.rel
 import dev.assami.signaltrack.ui.components.signalText
@@ -213,7 +212,7 @@ fun ProjectsScreen() {
             MockCard {
                 Pill(tr("Actif", "Active"), Color(0xFF0E7A4A))
                 Heading(tr("Projet actif : ", "Active project: ") + active.name)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TileRow {
                     StatTile("Sites", "${sites.size}", Modifier.weight(1f))
                     StatTile(
                         tr("Appareils", "Devices"),
@@ -341,7 +340,7 @@ fun DashboardScreen() {
                 val floors = w.floors.filter { it.siteId == site.id }
                 MockCard {
                     Heading(site.name)
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TileRow {
                         StatTile(
                             tr("Couverture", "Coverage"),
                             tr("${floors.sumOf { it.points.size }} points", "${floors.sumOf { it.points.size }} points"),

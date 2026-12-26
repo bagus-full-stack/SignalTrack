@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -21,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import dev.assami.signaltrack.core.export.CsvExporter
@@ -46,6 +48,7 @@ import dev.assami.signaltrack.ui.components.SecondaryAction
 import dev.assami.signaltrack.ui.components.SectionCard
 import dev.assami.signaltrack.ui.components.StatTile
 import dev.assami.signaltrack.ui.components.SwitchRow
+import dev.assami.signaltrack.ui.components.TileRow
 import dev.assami.signaltrack.ui.components.clock
 import dev.assami.signaltrack.ui.components.signalText
 import dev.assami.signaltrack.ui.i18n.tr
@@ -366,8 +369,12 @@ fun LabScreen() {
                 SectionCard(tr("Appareils autorisés (3 au plus)", "Allowed devices (3 at most)")) {
                     devices.forEach { d ->
                         val id = d.platformId.orEmpty()
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(id in chosen, { chosen = if (it) chosen + id else chosen - id }, enabled = id in chosen || chosen.size < 3)
+                        val allowed = id in chosen || chosen.size < 3
+                        Row(
+                            Modifier.fillMaxWidth().toggleable(id in chosen, allowed, Role.Checkbox) { chosen = if (it) chosen + id else chosen - id },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(id in chosen, null, Modifier.padding(12.dp), enabled = allowed)
                             Text(d.displayName)
                         }
                     }
@@ -432,11 +439,11 @@ fun LabScreen() {
                 item { Heading(tr("Paramètres observés & stabilité", "Observed parameters & stability") + " · " + name) }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TileRow {
                             StatTile(tr("RSSI moyen", "Average RSSI"), signalText(s.average), Modifier.weight(1f))
                             StatTile(tr("Intervalle d'annonce", "Advertising interval"), s.intervalMs?.let { "$it ms" } ?: "—", Modifier.weight(1f))
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TileRow {
                             StatTile(tr("Écart-type", "Std dev"), "±${(s.deviation * 10).roundToInt() / 10.0} dB", Modifier.weight(1f))
                             StatTile(tr("Paquets reçus", "Packets received"), "${s.receivedPct.roundToInt()} %", Modifier.weight(1f))
                         }

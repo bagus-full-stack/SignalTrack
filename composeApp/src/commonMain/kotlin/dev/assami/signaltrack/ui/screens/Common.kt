@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.assami.signaltrack.ui.LocalGraph
 import dev.assami.signaltrack.ui.LocalNav
+import dev.assami.signaltrack.ui.components.CappedFont
 import dev.assami.signaltrack.ui.components.Muted
 import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.ui.i18n.tr
@@ -61,18 +62,20 @@ fun Screen(
         if (header != null) {
             Box(Modifier.padding(horizontal = 16.dp)) { header() }
         } else {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        subtitle?.let { Muted(it, maxLines = 1) }
-                    }
-                },
-                navigationIcon = {
-                    if (back) IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr(UiStrings.back)) }
-                },
-                actions = actions,
-            )
+            CappedFont {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            subtitle?.let { Muted(it, maxLines = 1) }
+                        }
+                    },
+                    navigationIcon = {
+                        if (back) IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr(UiStrings.back)) }
+                    },
+                    actions = actions,
+                )
+            }
         }
         LazyColumn(
             Modifier.fillMaxSize(),

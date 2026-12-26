@@ -3,7 +3,6 @@ package dev.assami.signaltrack.ui.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -56,10 +55,13 @@ import dev.assami.signaltrack.ui.components.SecondaryAction
 import dev.assami.signaltrack.ui.components.SectionCard
 import dev.assami.signaltrack.ui.components.StatTile
 import dev.assami.signaltrack.ui.components.SwitchRow
+import dev.assami.signaltrack.ui.components.TileRow
 import dev.assami.signaltrack.ui.components.rel
 import dev.assami.signaltrack.ui.components.signalText
 import dev.assami.signaltrack.ui.i18n.tr
 import dev.assami.signaltrack.ui.rememberAction
+import dev.assami.signaltrack.ui.theme.isDark
+import dev.assami.signaltrack.ui.theme.tone
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -219,7 +221,7 @@ fun InternetCheckScreen() {
         }
         if (status.demo) item { Banner(tr("Mode démo : résultats d'exemple, aucun test lancé.", "Demo mode: sample results, no test is run.")) }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            TileRow {
                 StatTile(tr("Débit descendant", "Download"), mbps(report.down), Modifier.weight(1f))
                 StatTile(tr("Débit montant", "Upload"), mbps(report.up), Modifier.weight(1f))
             }
@@ -333,6 +335,7 @@ fun BuildingScreen() {
     val measurer = rememberTextMeasurer()
     val labels = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurface)
     val blank = MaterialTheme.colorScheme.surfaceVariant
+    val dark = isDark()
     val canMeasure = !demo && graph.platform.wifi.capabilities.wifiConnectedRssi
 
     fun update(change: (Floor) -> Floor) {
@@ -399,13 +402,13 @@ fun BuildingScreen() {
                     for (i in 0 until n) {
                         for (j in 0 until n) {
                             val v = interpolate(floor.points, (i + 0.5f) / n, (j + 0.5f) / n)
-                            drawRect(v?.let { colorOf(it).copy(alpha = 0.25f) } ?: blank, Offset(i * cell.width, j * cell.height), cell)
+                            drawRect(v?.let { colorOf(it).tone(dark).copy(alpha = 0.25f) } ?: blank, Offset(i * cell.width, j * cell.height), cell)
                         }
                     }
                 }
                 floor.points.forEach { p ->
                     val at = Offset(p.x * size.width, p.y * size.height)
-                    drawCircle(colorOf(p.rssi.toDouble()), 6.dp.toPx(), at)
+                    drawCircle(colorOf(p.rssi.toDouble()).tone(dark), 6.dp.toPx(), at)
                     drawText(measurer, "${p.rssi} dBm", at + Offset(8.dp.toPx(), -6.dp.toPx()), labels)
                 }
                 floor.accessPoints.forEach { a ->
@@ -418,10 +421,10 @@ fun BuildingScreen() {
         item { SwitchRow(tr("Zones interpolées (estimation)", "Interpolated areas (estimate)"), checked = interpolated, onChange = { interpolated = it }) }
         item {
             SectionCard(tr("Légende", "Legend")) {
-                Text("● ≥ -55 dBm " + tr("excellent", "excellent"), color = SCALE[0].second)
-                Text("● -56 à -70 dBm " + tr("bon", "good"), color = SCALE[1].second)
-                Text("● -71 à -82 dBm " + tr("faible", "weak"), color = SCALE[2].second)
-                Text("● ≤ -83 dBm " + tr("très faible", "very weak"), color = WORST)
+                Text("● ≥ -55 dBm " + tr("excellent", "excellent"), color = SCALE[0].second.tone(dark))
+                Text("● -56 à -70 dBm " + tr("bon", "good"), color = SCALE[1].second.tone(dark))
+                Text("● -71 à -82 dBm " + tr("faible", "weak"), color = SCALE[2].second.tone(dark))
+                Text("● ≤ -83 dBm " + tr("très faible", "very weak"), color = WORST.tone(dark))
                 Text(tr("Carré : point d'accès. Zone blanche : non mesurée.", "Square: access point. Blank area: not measured."))
             }
         }

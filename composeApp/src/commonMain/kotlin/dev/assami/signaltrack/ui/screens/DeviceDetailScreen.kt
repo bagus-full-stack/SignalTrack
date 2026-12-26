@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -74,6 +75,7 @@ import dev.assami.signaltrack.ui.LocalSnackbar
 import dev.assami.signaltrack.ui.Route
 import dev.assami.signaltrack.ui.components.Banner
 import dev.assami.signaltrack.ui.components.BigValue
+import dev.assami.signaltrack.ui.components.CappedFont
 import dev.assami.signaltrack.ui.components.ChoiceChips
 import dev.assami.signaltrack.ui.components.KeyValue
 import dev.assami.signaltrack.ui.components.MockCard
@@ -88,6 +90,7 @@ import dev.assami.signaltrack.ui.components.SignalChart
 import dev.assami.signaltrack.ui.components.SliderRow
 import dev.assami.signaltrack.ui.components.StatTile
 import dev.assami.signaltrack.ui.components.SwitchRow
+import dev.assami.signaltrack.ui.components.TileRow
 import dev.assami.signaltrack.ui.components.clock
 import dev.assami.signaltrack.ui.components.duration
 import dev.assami.signaltrack.ui.components.proximityLabel
@@ -219,23 +222,25 @@ fun DeviceDetailScreen(
     val stats = remember(measurements) { SessionStats.of(measurements) }
 
     Screen(device.displayName, back = true, header = {
-        Row(Modifier.fillMaxWidth().statusBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr(UiStrings.back)) }
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        device.displayName,
-                        Modifier.weight(1f, fill = false),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Pill("BLE", MaterialTheme.colorScheme.primary)
+        CappedFont {
+            Row(Modifier.fillMaxWidth().statusBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr(UiStrings.back)) }
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            device.displayName,
+                            Modifier.weight(1f, fill = false),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Pill("BLE", MaterialTheme.colorScheme.primary)
+                    }
+                    Muted(tr("identité non garantie", "identity not guaranteed"))
                 }
-                Muted(tr("identité non garantie", "identity not guaranteed"))
+                IconButton(onClick = { renaming = true }) { Icon(Icons.Outlined.Edit, tr(UiStrings.rename)) }
             }
-            IconButton(onClick = { renaming = true }) { Icon(Icons.Outlined.Edit, tr(UiStrings.rename)) }
         }
     }) {
         // --- Signal reçu ----------------------------------------------------------------------
@@ -260,10 +265,9 @@ fun DeviceDetailScreen(
         // --- Courbe ---------------------------------------------------------------------------
         item {
             MockCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
                     Text(
                         tr("Courbe RSSI", "RSSI curve"),
-                        Modifier.weight(1f),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
@@ -305,11 +309,11 @@ fun DeviceDetailScreen(
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TileRow {
                         StatTile(tr(UiStrings.average), signalText(st.mean), Modifier.weight(1f))
                         StatTile(tr("Écart-type", "Std dev"), "±${oneDecimal(st.stdDev)} dB", Modifier.weight(1f))
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TileRow {
                         StatTile("Min", signalText(st.min), Modifier.weight(1f))
                         StatTile("Max", signalText(st.max), Modifier.weight(1f))
                     }

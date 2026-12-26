@@ -76,7 +76,7 @@ object Proximity {
             ProximityLevel.VERY_CLOSE -> if (dark) Color(0xFF4ADE80) else Color(0xFF0E7A4A)
             ProximityLevel.CLOSE -> if (dark) Color(0xFF93C5FD) else Color(0xFF1668B3)
             ProximityLevel.FAR -> if (dark) Color(0xFFFBBF24) else Color(0xFF9A5B00)
-            ProximityLevel.OUT_OF_RANGE -> if (dark) Color(0xFF6B7280) else Color(0xFF5F6673)
+            ProximityLevel.OUT_OF_RANGE -> if (dark) Color(0xFF9CA3AF) else Color(0xFF5F6673)
         }
 }
 
@@ -139,3 +139,14 @@ private fun interTypography(): Typography {
 
 @Composable
 fun isDark() = MaterialTheme.colorScheme.background.let { it.red + it.green + it.blue < 1.0f }
+
+private val DARK_TONES =
+    mapOf(
+        Color(0xFF0E7A4A) to Color(0xFF4ADE80),
+        Color(0xFF1668B3) to Color(0xFF93C5FD),
+        Color(0xFF9A5B00) to Color(0xFFFBBF24),
+        Color(0xFFB3261E) to Color(0xFFF87171),
+    )
+
+/** Teinte de statut lisible sur le fond courant (4,5:1 au moins, clair comme sombre). */
+fun Color.tone(dark: Boolean): Color = if (dark) DARK_TONES[this] ?: this else this

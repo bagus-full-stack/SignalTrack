@@ -1,6 +1,9 @@
 package dev.assami.signaltrack.ui.screens
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -12,7 +15,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import dev.assami.signaltrack.ui.LocalGraph
 import dev.assami.signaltrack.ui.components.SignalChart
 import dev.assami.signaltrack.ui.i18n.UiStrings
@@ -49,8 +55,16 @@ fun OverlayScreen() {
         devices.forEach { d ->
             item(key = d.id) {
                 val index = selected.indexOf(d.id)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(index >= 0, { on -> selected = if (on) selected + d.id else selected - d.id }, enabled = index >= 0 || selected.size < 5)
+                val allowed = index >= 0 || selected.size < 5
+
+                fun toggle(on: Boolean) {
+                    selected = if (on) selected + d.id else selected - d.id
+                }
+                Row(
+                    Modifier.fillMaxWidth().toggleable(index >= 0, allowed, Role.Checkbox, onValueChange = ::toggle),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(index >= 0, null, Modifier.padding(12.dp), enabled = allowed)
                     Text(d.displayName, color = if (index >= 0) COLORS[index] else MaterialTheme.colorScheme.onSurface)
                 }
             }

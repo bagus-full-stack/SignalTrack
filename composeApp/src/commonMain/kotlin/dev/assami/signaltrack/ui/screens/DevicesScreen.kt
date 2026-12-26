@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,7 +41,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.assami.signaltrack.core.model.ProximityLevel
@@ -68,6 +73,7 @@ import dev.assami.signaltrack.ui.components.ProximityDot
 import dev.assami.signaltrack.ui.components.Segmented
 import dev.assami.signaltrack.ui.components.SliderRow
 import dev.assami.signaltrack.ui.components.SwitchRow
+import dev.assami.signaltrack.ui.components.bigFont
 import dev.assami.signaltrack.ui.components.proximityLabel
 import dev.assami.signaltrack.ui.components.rel
 import dev.assami.signaltrack.ui.components.signalText
@@ -76,6 +82,7 @@ import dev.assami.signaltrack.ui.i18n.tr
 import dev.assami.signaltrack.ui.rememberAction
 import dev.assami.signaltrack.ui.theme.Proximity
 import dev.assami.signaltrack.ui.theme.isDark
+import dev.assami.signaltrack.ui.theme.tone
 
 /** Accueil : les appareils suivis, du plus proche au plus éloigné. */
 @Composable
@@ -124,21 +131,29 @@ fun DevicesScreen() {
     val detected = state.tracked.count { it.inRange }
     val active = state.scanning || status.demo
 
+    // Écran bas ou grande police : les filtres sont repliés pour laisser voir les appareils.
+    val compact =
+        bigFont() || with(LocalDensity.current) {
+            LocalWindowInfo.current.containerSize.height
+                .toDp()
+        } < 600.dp
+    var filtersOpen by remember { mutableStateOf(false) }
+    val addLabel = tr(UiStrings.add)
+
     Box(Modifier.fillMaxSize()) {
         Screen(
             tr(UiStrings.myDevices),
             header = {
                 BrandHeader(
                     if (active) tr("Scan BLE actif", "BLE scan active") else tr("Scan BLE arrêté", "BLE scan stopped"),
-                    dot = if (active) Color(0xFF0E7A4A) else MaterialTheme.colorScheme.outline,
+                    dot = if (active) Color(0xFF0E7A4A).tone(isDark()) else MaterialTheme.colorScheme.outline,
                 )
             },
         ) {
             item {
-                Row(verticalAlignment = Alignment.Bottom) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
                     Text(
                         tr(UiStrings.devices),
-                        Modifier.weight(1f),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                     )
@@ -173,51 +188,56 @@ fun DevicesScreen() {
                     }
                 }
             } else {
-                item {
-                    MockCard {
-                        OutlinedTextField(
-                            query,
-                            { query = it },
-                            Modifier.fillMaxWidth(),
-                            placeholder = { Text(tr("Filtrer par nom…", "Filter by name…")) },
-                            leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                            singleLine = true,
-                            shape = CircleShape,
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Muted(tr("Trier par", "Sort by"), Modifier.padding(end = 12.dp))
-                            Segmented(
-                                listOf(
-                                    SortOrder.SIGNAL.name to tr(UiStrings.signal),
-                                    SortOrder.NAME.name to tr(UiStrings.name),
-                                    SortOrder.RECENT.name to tr("Récence", "Recency"),
-                                ),
-                                order.name,
-                                Modifier.weight(1f),
-                            ) { order = SortOrder.valueOf(it) }
-                        }
-                        SliderRow(
-                            tr("RSSI minimal", "Minimum RSSI"),
-                            if (minRssi <= -100f) tr(UiStrings.none) else "${minRssi.toInt()} dBm",
-                            minRssi,
-                            -100f..-40f,
-                            onChange = { minRssi = it.toInt().toFloat() },
-                        )
-                        Muted(tr("UUID de service", "Service UUID"))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                if (compact) {
+                    item { TextButton(onClick = { filtersOpen = !filtersOpen }) { Text(tr("Filtres et tri", "Filters and sort")) } }
+                }
+                if (!compact || filtersOpen) {
+                    item {
+                        MockCard {
                             OutlinedTextField(
-                                uuid,
-                                { v -> uuid = v.removePrefix("0x").filter { it.isLetterOrDigit() }.take(4) },
-                                Modifier.weight(1f),
-                                placeholder = { Text("180D / 180F") },
+                                query,
+                                { query = it },
+                                Modifier.fillMaxWidth(),
+                                placeholder = { Text(tr("Filtrer par nom…", "Filter by name…")) },
+                                leadingIcon = { Icon(Icons.Outlined.Search, null) },
                                 singleLine = true,
+                                shape = CircleShape,
                             )
-                            TextButton(onClick = {
-                                query = ""
-                                uuid = ""
-                                minRssi = -100f
-                                order = SortOrder.SIGNAL
-                            }) { Text(tr(UiStrings.reset)) }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Muted(tr("Trier par", "Sort by"), Modifier.padding(end = 12.dp))
+                                Segmented(
+                                    listOf(
+                                        SortOrder.SIGNAL.name to tr(UiStrings.signal),
+                                        SortOrder.NAME.name to tr(UiStrings.name),
+                                        SortOrder.RECENT.name to tr("Récence", "Recency"),
+                                    ),
+                                    order.name,
+                                    Modifier.weight(1f),
+                                ) { order = SortOrder.valueOf(it) }
+                            }
+                            SliderRow(
+                                tr("RSSI minimal", "Minimum RSSI"),
+                                if (minRssi <= -100f) tr(UiStrings.none) else "${minRssi.toInt()} dBm",
+                                minRssi,
+                                -100f..-40f,
+                                onChange = { minRssi = it.toInt().toFloat() },
+                            )
+                            Muted(tr("UUID de service", "Service UUID"))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(
+                                    uuid,
+                                    { v -> uuid = v.removePrefix("0x").filter { it.isLetterOrDigit() }.take(4) },
+                                    Modifier.weight(1f),
+                                    placeholder = { Text("180D / 180F") },
+                                    singleLine = true,
+                                )
+                                TextButton(onClick = {
+                                    query = ""
+                                    uuid = ""
+                                    minRssi = -100f
+                                    order = SortOrder.SIGNAL
+                                }) { Text(tr(UiStrings.reset)) }
+                            }
                         }
                     }
                 }
@@ -234,8 +254,8 @@ fun DevicesScreen() {
             ExtendedFloatingActionButton(
                 onClick = { nav.go(Route.Scan) },
                 icon = { Icon(Icons.Filled.Add, null) },
-                text = { Text(tr(UiStrings.add)) },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                text = { Text(addLabel) },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).semantics { contentDescription = addLabel },
             )
         }
     }

@@ -27,6 +27,14 @@ fun RssiChart(
     fromMs: Long,
     toMs: Long,
     threshold: Int?,
+) = CappedFont { Plot(samples, fromMs, toMs, threshold) }
+
+@Composable
+private fun Plot(
+    samples: List<Measurement>,
+    fromMs: Long,
+    toMs: Long,
+    threshold: Int?,
 ) {
     val line = MaterialTheme.colorScheme.primary
     val rawColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)

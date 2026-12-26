@@ -4,10 +4,13 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Settings
@@ -16,8 +19,12 @@ import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -35,9 +42,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
 import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.shared.AppGraph
 import dev.assami.signaltrack.shared.model.UserSettings
+import dev.assami.signaltrack.ui.components.CappedFont
 import dev.assami.signaltrack.ui.i18n.Lang
 import dev.assami.signaltrack.ui.i18n.LocalLang
 import dev.assami.signaltrack.ui.i18n.UiStrings
@@ -202,105 +213,136 @@ private fun MainScaffold(
     val current = nav.current
     PlatformBackHandler(enabled = nav.stack.size > 1) { nav.back() }
     val tab = (current as? Route.Tabs)?.tab
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = {
-            if (tab != null) {
-                NavigationBar {
-                    TabItem(Tab.DEVICES, tab, Icons.Outlined.Bluetooth, tr(UiStrings.devices)) { nav.tab(it) }
-                    TabItem(Tab.ACTIVITY, tab, Icons.Outlined.ShowChart, tr(UiStrings.activity)) { nav.tab(it) }
-                    TabItem(Tab.WIFI, tab, Icons.Outlined.Wifi, tr(UiStrings.wiFi)) { nav.tab(it) }
-                    TabItem(Tab.SETTINGS, tab, Icons.Outlined.Settings, tr(UiStrings.settings)) { nav.tab(it) }
+    val wide =
+        with(LocalDensity.current) {
+            LocalWindowInfo.current.containerSize.width
+                .toDp()
+        } >= 600.dp
+    val tabs =
+        listOf(
+            Triple(Tab.DEVICES, Icons.Outlined.Bluetooth, tr(UiStrings.devices)),
+            Triple(Tab.ACTIVITY, Icons.Outlined.ShowChart, tr(UiStrings.activity)),
+            Triple(Tab.WIFI, Icons.Outlined.Wifi, tr(UiStrings.wiFi)),
+            Triple(Tab.SETTINGS, Icons.Outlined.Settings, tr(UiStrings.settings)),
+        )
+    Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if (wide && tab != null) {
+            CappedFont {
+                NavigationRail {
+                    tabs.forEach { (t, icon, label) ->
+                        NavigationRailItem(
+                            selected = t == tab,
+                            onClick = { nav.tab(t) },
+                            icon = { Icon(icon, null) },
+                            label = { Text(label) },
+                            colors = NavigationRailItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.primary),
+                        )
+                    }
                 }
             }
-        },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-            AnimatedContent(current, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "route") { route ->
-                when (route) {
-                    is Route.Tabs -> {
-                        when (route.tab) {
-                            Tab.DEVICES -> DevicesScreen()
-                            Tab.WIFI -> WifiScreen()
-                            Tab.ACTIVITY -> ActivityScreen()
-                            Tab.SETTINGS -> SettingsScreen()
+        }
+        Scaffold(
+            modifier = Modifier.weight(1f),
+            snackbarHost = { SnackbarHost(snackbar) },
+            bottomBar = {
+                if (!wide && tab != null) {
+                    CappedFont {
+                        NavigationBar {
+                            tabs.forEach { (t, icon, label) -> TabItem(t, tab, icon, label) { nav.tab(it) } }
                         }
                     }
+                }
+            },
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.widthIn(max = 640.dp)) {
+                    AnimatedContent(current, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "route") { route ->
+                        when (route) {
+                            is Route.Tabs -> {
+                                when (route.tab) {
+                                    Tab.DEVICES -> DevicesScreen()
+                                    Tab.WIFI -> WifiScreen()
+                                    Tab.ACTIVITY -> ActivityScreen()
+                                    Tab.SETTINGS -> SettingsScreen()
+                                }
+                            }
 
-                    Route.Scan -> {
-                        ScanScreen()
-                    }
+                            Route.Scan -> {
+                                ScanScreen()
+                            }
 
-                    is Route.Device -> {
-                        DeviceDetailScreen(route.id, route.radar)
-                    }
+                            is Route.Device -> {
+                                DeviceDetailScreen(route.id, route.radar)
+                            }
 
-                    is Route.Compare -> {
-                        CompareScreen(route.deviceId)
-                    }
+                            is Route.Compare -> {
+                                CompareScreen(route.deviceId)
+                            }
 
-                    Route.Account -> {
-                        AccountScreen()
-                    }
+                            Route.Account -> {
+                                AccountScreen()
+                            }
 
-                    Route.Sentinels -> {
-                        SentinelScreen()
-                    }
+                            Route.Sentinels -> {
+                                SentinelScreen()
+                            }
 
-                    Route.LineReport -> {
-                        LineReportScreen()
-                    }
+                            Route.LineReport -> {
+                                LineReportScreen()
+                            }
 
-                    Route.Overlay -> {
-                        OverlayScreen()
-                    }
+                            Route.Overlay -> {
+                                OverlayScreen()
+                            }
 
-                    Route.Heatmap -> {
-                        HeatmapScreen()
-                    }
+                            Route.Heatmap -> {
+                                HeatmapScreen()
+                            }
 
-                    Route.Diagnostic -> {
-                        DiagnosticScreen()
-                    }
+                            Route.Diagnostic -> {
+                                DiagnosticScreen()
+                            }
 
-                    is Route.Analyzer -> {
-                        AnalyzerScreen(route.deviceId)
-                    }
+                            is Route.Analyzer -> {
+                                AnalyzerScreen(route.deviceId)
+                            }
 
-                    is Route.Gatt -> {
-                        GattScreen(route.deviceId)
-                    }
+                            is Route.Gatt -> {
+                                GattScreen(route.deviceId)
+                            }
 
-                    Route.Lab -> {
-                        LabScreen()
-                    }
+                            Route.Lab -> {
+                                LabScreen()
+                            }
 
-                    Route.Inventory -> {
-                        InventoryScreen()
-                    }
+                            Route.Inventory -> {
+                                InventoryScreen()
+                            }
 
-                    Route.InternetCheck -> {
-                        InternetCheckScreen()
-                    }
+                            Route.InternetCheck -> {
+                                InternetCheckScreen()
+                            }
 
-                    Route.Building -> {
-                        BuildingScreen()
-                    }
+                            Route.Building -> {
+                                BuildingScreen()
+                            }
 
-                    Route.AnomalyList -> {
-                        AnomaliesScreen()
-                    }
+                            Route.AnomalyList -> {
+                                AnomaliesScreen()
+                            }
 
-                    Route.Projects -> {
-                        ProjectsScreen()
-                    }
+                            Route.Projects -> {
+                                ProjectsScreen()
+                            }
 
-                    Route.Dashboard -> {
-                        DashboardScreen()
-                    }
+                            Route.Dashboard -> {
+                                DashboardScreen()
+                            }
 
-                    Route.Api -> {
-                        ApiScreen()
+                            Route.Api -> {
+                                ApiScreen()
+                            }
+                        }
                     }
                 }
             }
