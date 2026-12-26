@@ -49,6 +49,6 @@ jobs:
       - name: Chiffrement
         if: env.DATABASE_URL != '' && env.BACKUP_PASSPHRASE != ''
         run: gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$BACKUP_PASSPHRASE" --output backup.dump.gpg backup.dump
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: env.DATABASE_URL != '' && env.BACKUP_PASSPHRASE != ''
         with: { name: "daily-backup-${{ github.run_number }}", path: backup.dump.gpg, retention-days: 30 }
