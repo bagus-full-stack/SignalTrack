@@ -33,7 +33,9 @@ private val Light =
         primaryContainer = Color(0xFFDBEAFE),
         onPrimaryContainer = Color(0xFF1E3A8A),
         secondary = Color(0xFF0D9488),
-        secondaryContainer = Color(0xFFCCFBF1),
+        secondaryContainer = Color(0xFFDBEAFE),
+        onSecondaryContainer = Blue,
+        surfaceContainer = Color.White,
         background = Color(0xFFF8F9FC),
         surface = Color.White,
         onSurface = Ink,
@@ -51,7 +53,9 @@ private val Dark =
         primaryContainer = Color(0xFF1E3A8A),
         onPrimaryContainer = Color(0xFFDBEAFE),
         secondary = Color(0xFF5EEAD4),
-        secondaryContainer = Color(0xFF134E4A),
+        secondaryContainer = Color(0xFF1E3A8A),
+        onSecondaryContainer = Color(0xFFDBEAFE),
+        surfaceContainer = Color(0xFF111827),
         background = Color(0xFF0B1120),
         surface = Color(0xFF111827),
         onSurface = Color(0xFFE5E7EB),
@@ -72,7 +76,7 @@ object Proximity {
             ProximityLevel.VERY_CLOSE -> if (dark) Color(0xFF4ADE80) else Color(0xFF0E7A4A)
             ProximityLevel.CLOSE -> if (dark) Color(0xFF93C5FD) else Color(0xFF1668B3)
             ProximityLevel.FAR -> if (dark) Color(0xFFFBBF24) else Color(0xFF9A5B00)
-            ProximityLevel.OUT_OF_RANGE -> if (dark) Color(0xFF6B7280) else Color(0xFF5F6673)
+            ProximityLevel.OUT_OF_RANGE -> if (dark) Color(0xFF9CA3AF) else Color(0xFF5F6673)
         }
 }
 
@@ -135,3 +139,14 @@ private fun interTypography(): Typography {
 
 @Composable
 fun isDark() = MaterialTheme.colorScheme.background.let { it.red + it.green + it.blue < 1.0f }
+
+private val DARK_TONES =
+    mapOf(
+        Color(0xFF0E7A4A) to Color(0xFF4ADE80),
+        Color(0xFF1668B3) to Color(0xFF93C5FD),
+        Color(0xFF9A5B00) to Color(0xFFFBBF24),
+        Color(0xFFB3261E) to Color(0xFFF87171),
+    )
+
+/** Teinte de statut lisible sur le fond courant (4,5:1 au moins, clair comme sombre). */
+fun Color.tone(dark: Boolean): Color = if (dark) DARK_TONES[this] ?: this else this

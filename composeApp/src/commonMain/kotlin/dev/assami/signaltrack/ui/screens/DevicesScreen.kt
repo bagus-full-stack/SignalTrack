@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,11 +13,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.BluetoothSearching
 import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Sensors
+import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -36,9 +40,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.assami.signaltrack.core.model.ProximityLevel
 import dev.assami.signaltrack.core.scan.DeviceFilter
 import dev.assami.signaltrack.core.scan.ScannedDevice
 import dev.assami.signaltrack.core.scan.SortOrder
@@ -52,18 +62,27 @@ import dev.assami.signaltrack.ui.PermissionKind
 import dev.assami.signaltrack.ui.Route
 import dev.assami.signaltrack.ui.components.Banner
 import dev.assami.signaltrack.ui.components.BannerTone
+import dev.assami.signaltrack.ui.components.BrandHeader
 import dev.assami.signaltrack.ui.components.ChoiceChips
 import dev.assami.signaltrack.ui.components.EmptyState
+import dev.assami.signaltrack.ui.components.MockCard
+import dev.assami.signaltrack.ui.components.Muted
+import dev.assami.signaltrack.ui.components.Pill
 import dev.assami.signaltrack.ui.components.PrimaryAction
 import dev.assami.signaltrack.ui.components.ProximityDot
+import dev.assami.signaltrack.ui.components.Segmented
 import dev.assami.signaltrack.ui.components.SliderRow
 import dev.assami.signaltrack.ui.components.SwitchRow
+import dev.assami.signaltrack.ui.components.bigFont
 import dev.assami.signaltrack.ui.components.proximityLabel
 import dev.assami.signaltrack.ui.components.rel
 import dev.assami.signaltrack.ui.components.signalText
 import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.ui.i18n.tr
 import dev.assami.signaltrack.ui.rememberAction
+import dev.assami.signaltrack.ui.theme.Proximity
+import dev.assami.signaltrack.ui.theme.isDark
+import dev.assami.signaltrack.ui.theme.tone
 
 /** Accueil : les appareils suivis, du plus proche au plus éloigné. */
 @Composable
@@ -90,8 +109,62 @@ fun DevicesScreen() {
         onDispose { }
     }
 
+    var query by remember { mutableStateOf("") }
+    var order by remember { mutableStateOf(SortOrder.SIGNAL) }
+    var minRssi by remember { mutableFloatStateOf(-100f) }
+    var uuid by remember { mutableStateOf("") }
+    // Les appareils suivis n'exposent pas leurs services : on les lit dans les dernières annonces reçues.
+    val services = state.nearby.associate { it.platformId to it.serviceUuids }
+    val shown =
+        state.tracked
+            .filter { d ->
+                d.record.displayName.contains(query.trim(), ignoreCase = true) &&
+                    (minRssi <= -100f || (d.inRange && (d.smoothedRssi ?: -200.0) >= minRssi)) &&
+                    (uuid.length < 4 || services[d.record.platformId].orEmpty().any { it.substring(4, 8).equals(uuid, ignoreCase = true) })
+            }.sortedWith(
+                when (order) {
+                    SortOrder.NAME -> compareBy { it.record.displayName.lowercase() }
+                    SortOrder.RECENT -> compareByDescending { it.lastSeenMs ?: 0L }
+                    SortOrder.SIGNAL -> compareByDescending { if (it.inRange) it.smoothedRssi ?: -200.0 else -300.0 }
+                },
+            )
+    val detected = state.tracked.count { it.inRange }
+    val active = state.scanning || status.demo
+
+    // Écran bas ou grande police : les filtres sont repliés pour laisser voir les appareils.
+    val compact =
+        bigFont() || with(LocalDensity.current) {
+            LocalWindowInfo.current.containerSize.height
+                .toDp()
+        } < 600.dp
+    var filtersOpen by remember { mutableStateOf(false) }
+    val addLabel = tr(UiStrings.add)
+
     Box(Modifier.fillMaxSize()) {
-        Screen(tr(UiStrings.myDevices)) {
+        Screen(
+            tr(UiStrings.myDevices),
+            header = {
+                BrandHeader(
+                    if (active) tr("Scan BLE actif", "BLE scan active") else tr("Scan BLE arrêté", "BLE scan stopped"),
+                    dot = if (active) Color(0xFF0E7A4A).tone(isDark()) else MaterialTheme.colorScheme.outline,
+                )
+            },
+        ) {
+            item {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        tr(UiStrings.devices),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Muted(
+                        tr(
+                            if (detected > 1) "$detected appareils détectés" else "$detected appareil détecté",
+                            if (detected == 1) "$detected device detected" else "$detected devices detected",
+                        ),
+                    )
+                }
+            }
             if (status.demo) item { Banner(tr(UiStrings.demoModeSimulatedSignals), actionLabel = tr(UiStrings.exit)) { act { graph.setDemo(false) } } }
             if (!perms.bluetooth && !status.demo) {
                 item {
@@ -120,8 +193,60 @@ fun DevicesScreen() {
                     }
                 }
             } else {
-                if (state.tracked.size > 1) item { TextButton(onClick = { nav.go(Route.Overlay) }) { Text(tr(UiStrings.compareCurves)) } }
-                items(state.tracked, key = { it.record.id }) { d ->
+                if (compact) {
+                    item { TextButton(onClick = { filtersOpen = !filtersOpen }) { Text(tr("Filtres et tri", "Filters and sort")) } }
+                }
+                if (!compact || filtersOpen) {
+                    item {
+                        MockCard {
+                            OutlinedTextField(
+                                query,
+                                { query = it },
+                                Modifier.fillMaxWidth(),
+                                placeholder = { Text(tr("Filtrer par nom…", "Filter by name…")) },
+                                leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                                singleLine = true,
+                                shape = CircleShape,
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Muted(tr("Trier par", "Sort by"), Modifier.padding(end = 12.dp))
+                                Segmented(
+                                    listOf(
+                                        SortOrder.SIGNAL.name to tr(UiStrings.signal),
+                                        SortOrder.NAME.name to tr(UiStrings.name),
+                                        SortOrder.RECENT.name to tr("Récence", "Recency"),
+                                    ),
+                                    order.name,
+                                    Modifier.weight(1f),
+                                ) { order = SortOrder.valueOf(it) }
+                            }
+                            SliderRow(
+                                tr("RSSI minimal", "Minimum RSSI"),
+                                if (minRssi <= -100f) tr(UiStrings.none) else "${minRssi.toInt()} dBm",
+                                minRssi,
+                                -100f..-40f,
+                                onChange = { minRssi = it.toInt().toFloat() },
+                            )
+                            Muted(tr("UUID de service", "Service UUID"))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(
+                                    uuid,
+                                    { v -> uuid = v.removePrefix("0x").filter { it.isLetterOrDigit() }.take(4) },
+                                    Modifier.weight(1f),
+                                    placeholder = { Text("180D / 180F") },
+                                    singleLine = true,
+                                )
+                                TextButton(onClick = {
+                                    query = ""
+                                    uuid = ""
+                                    minRssi = -100f
+                                    order = SortOrder.SIGNAL
+                                }) { Text(tr(UiStrings.reset)) }
+                            }
+                        }
+                    }
+                }
+                items(shown, key = { it.record.id }) { d ->
                     TrackedCard(
                         d,
                         seenBy[d.record.id]?.takeIf { w -> w.lastSeenRoom != null },
@@ -134,8 +259,8 @@ fun DevicesScreen() {
             ExtendedFloatingActionButton(
                 onClick = { nav.go(Route.Scan) },
                 icon = { Icon(Icons.Filled.Add, null) },
-                text = { Text(tr(UiStrings.add)) },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                text = { Text(addLabel) },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).semantics { contentDescription = addLabel },
             )
         }
     }
@@ -148,34 +273,30 @@ private fun TrackedCard(
     now: Long,
     onClick: () -> Unit,
 ) {
-    Card(
-        Modifier.fillMaxWidth().clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(1.dp),
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            ProximityDot(d.proximity)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(d.record.displayName, style = MaterialTheme.typography.titleMedium)
+    val level = if (d.inRange) d.proximity else ProximityLevel.OUT_OF_RANGE
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    MockCard(Modifier.clickable(onClick = onClick)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    if (d.inRange) {
-                        proximityLabel(d.proximity) + (d.smoothedRssi?.let { " · " + signalText(it) } ?: "")
-                    } else {
-                        tr(UiStrings.seen) + rel(d.lastSeenMs, now)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    d.record.displayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (d.inRange) MaterialTheme.colorScheme.onSurface else muted,
                 )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Pill(proximityLabel(level), Proximity.color(level, isDark()), Icons.Outlined.SignalCellularAlt)
+                    Muted(tr(UiStrings.seen) + rel(d.lastSeenMs, now))
+                }
                 sentinel?.let {
-                    Text(
-                        tr(UiStrings.lastSeenBySentinel(rel(it.lastSeenMs, now), "${it.lastSeenBy} (${it.lastSeenRoom})")),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Muted(tr(UiStrings.lastSeenBySentinel(rel(it.lastSeenMs, now), "${it.lastSeenBy} (${it.lastSeenRoom})")))
                 }
             }
-            Text(proximityLabel(d.proximity), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Column(horizontalAlignment = Alignment.End) {
+                val rssi = d.smoothedRssi.takeIf { d.inRange }
+                val text = rssi?.let { signalText(it) }
+                Text(text?.substringBefore(' ') ?: "—", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Muted(text?.substringAfter(' ') ?: "dBm")
+            }
         }
     }
 }

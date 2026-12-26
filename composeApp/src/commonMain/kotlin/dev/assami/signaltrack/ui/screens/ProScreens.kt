@@ -8,10 +8,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import dev.assami.signaltrack.core.lab.Anomalies
 import dev.assami.signaltrack.core.lab.Anomaly
 import dev.assami.signaltrack.core.lab.Sample
@@ -22,6 +26,8 @@ import dev.assami.signaltrack.shared.pro.Note
 import dev.assami.signaltrack.shared.pro.Project
 import dev.assami.signaltrack.shared.pro.Site
 import dev.assami.signaltrack.shared.pro.Workspace
+import dev.assami.signaltrack.shared.pro.demoAnomalies
+import dev.assami.signaltrack.shared.pro.demoWorkspace
 import dev.assami.signaltrack.shared.pro.mismatches
 import dev.assami.signaltrack.shared.pro.newId
 import dev.assami.signaltrack.shared.pro.updateWorkspace
@@ -31,9 +37,15 @@ import dev.assami.signaltrack.ui.LocalPlatformUi
 import dev.assami.signaltrack.ui.components.Banner
 import dev.assami.signaltrack.ui.components.ChoiceChips
 import dev.assami.signaltrack.ui.components.ComparisonTable
+import dev.assami.signaltrack.ui.components.Heading
 import dev.assami.signaltrack.ui.components.KeyValue
+import dev.assami.signaltrack.ui.components.MockCard
+import dev.assami.signaltrack.ui.components.Muted
+import dev.assami.signaltrack.ui.components.Pill
 import dev.assami.signaltrack.ui.components.SecondaryAction
 import dev.assami.signaltrack.ui.components.SectionCard
+import dev.assami.signaltrack.ui.components.StatTile
+import dev.assami.signaltrack.ui.components.TileRow
 import dev.assami.signaltrack.ui.components.clock
 import dev.assami.signaltrack.ui.components.rel
 import dev.assami.signaltrack.ui.components.signalText
@@ -67,7 +79,13 @@ fun AnomaliesScreen() {
     var found by remember { mutableStateOf<List<Anomaly>?>(null) }
     var filter by remember { mutableStateOf("all") }
     val lineName = tr("Connexion Internet", "Internet connection")
-    LaunchedEffect(Unit) { found = runCatching { findAnomalies(graph, lineName) }.getOrDefault(emptyList()) }
+    val demo =
+        graph.status
+            .collectAsState()
+            .value.demo
+    LaunchedEffect(demo) {
+        found = if (demo) demoAnomalies(graph.clock.nowMs(), lineName) else runCatching { findAnomalies(graph, lineName) }.getOrDefault(emptyList())
+    }
     val all = found.orEmpty()
     val shown =
         all.filter {
@@ -78,7 +96,8 @@ fun AnomaliesScreen() {
             }
         }
 
-    Screen(tr("Anomalies", "Anomalies"), back = true) {
+    Screen(tr("Anomalies", "Anomalies"), back = true, subtitle = tr("Détection d'écarts", "Deviation detection")) {
+        if (demo) item { Banner(tr("Mode démo : données simulées.", "Demo mode: simulated data.")) }
         item {
             ChoiceChips(
                 listOf("all" to tr("Toutes", "All"), "active" to tr("Actives (24 h)", "Active (24 h)"), "abstained" to tr("Abstentions", "Abstentions")),
@@ -88,8 +107,10 @@ fun AnomaliesScreen() {
         if (found != null && shown.isEmpty()) item { Banner(tr("Aucune anomalie à signaler.", "No anomaly to report.")) }
         shown.forEach { a ->
             item {
-                SectionCard(a.subject) {
+                MockCard {
+                    Heading(a.subject)
                     if (a.abstained) {
+                        Pill(tr("Abstention motivée", "Abstention"), MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
                             tr(
                                 "Données insuffisantes : ${a.samples} relevés, ${Anomalies.MIN_SAMPLES} requis. Aucune conclusion.",
@@ -97,6 +118,10 @@ fun AnomaliesScreen() {
                             ),
                         )
                     } else {
+                        Pill(
+                            if (a.latency) tr("Latence anormale", "Abnormal latency") else tr("Écart significatif", "Significant gap"),
+                            Color(0xFF9A5B00),
+                        )
                         val unit = if (a.latency) "ms" else "dBm"
                         KeyValue(tr("Référence (médiane)", "Baseline (median)"), "${a.baseline.roundToInt()} $unit")
                         KeyValue(tr("Mesuré", "Measured"), "${a.measured.roundToInt()} $unit")
@@ -161,35 +186,53 @@ fun ProjectsScreen() {
     var dialog by remember { mutableStateOf<String?>(null) }
     var first by remember { mutableStateOf<String?>(null) }
     var second by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { act { w = graph.workspace() } }
+    val demo =
+        graph.status
+            .collectAsState()
+            .value.demo
+    LaunchedEffect(demo) { act { w = if (demo) demoWorkspace(graph.clock.nowMs()) else graph.workspace() } }
 
     fun update(change: (Workspace) -> Workspace) {
         dialog = null
-        act { w = graph.updateWorkspace(change) }
+        // L'exemple de démo se modifie à l'écran, sans rien enregistrer.
+        if (demo) w = change(w) else act { w = graph.updateWorkspace(change) }
     }
     val active = w.projects.firstOrNull { it.id == w.activeProjectId }
     val sites = w.sites.filter { it.projectId == active?.id }
     val campaigns = w.campaigns.filter { it.projectId == active?.id }
 
-    Screen(tr("Projets et campagnes", "Projects and campaigns"), back = true) {
+    Screen(tr("Projets et campagnes", "Projects and campaigns"), back = true, subtitle = tr("Espaces et diagnostics", "Spaces and diagnostics")) {
+        if (demo) item { Banner(tr("Mode démo : données simulées.", "Demo mode: simulated data.")) }
         item { SecondaryAction(tr("Nouveau projet", "New project")) { dialog = "project" } }
         if (w.projects.isNotEmpty()) {
             item { ChoiceChips(w.projects.takeLast(4).map { it.id to it.name }, active?.id.orEmpty()) { id -> update { it.copy(activeProjectId = id) } } }
         }
         if (active == null) return@Screen
         item {
-            SectionCard(active.name) {
-                KeyValue("Sites", "${sites.size}")
-                KeyValue(tr("Équipements mesurés", "Measured devices"), "${campaigns.flatMap { c -> c.devices.map { it.deviceId } }.distinct().size}")
-                KeyValue(tr("Campagnes", "Campaigns"), "${campaigns.size}")
+            MockCard {
+                Pill(tr("Actif", "Active"), Color(0xFF0E7A4A))
+                Heading(tr("Projet actif : ", "Active project: ") + active.name)
+                TileRow {
+                    StatTile("Sites", "${sites.size}", Modifier.weight(1f))
+                    StatTile(
+                        tr("Appareils", "Devices"),
+                        "${campaigns.flatMap { c -> c.devices.map { it.deviceId } }.distinct().size}",
+                        Modifier.weight(1f),
+                    )
+                    StatTile(tr("Campagnes", "Campaigns"), "${campaigns.size}", Modifier.weight(1f))
+                }
             }
         }
-        item {
-            SectionCard("Sites") {
-                sites.forEach { KeyValue(it.name, it.profile) }
-                SecondaryAction(tr("Ajouter un site", "Add a site")) { dialog = "site" }
+        item { Heading(tr("Sites & équipements", "Sites & devices")) }
+        sites.forEach { site ->
+            item {
+                MockCard {
+                    Heading(site.name)
+                    Muted(tr("Profil : ", "Profile: ") + site.profile)
+                }
             }
         }
+        item { SecondaryAction(tr("Ajouter un site", "Add a site")) { dialog = "site" } }
         item {
             SectionCard(tr("Annotations de terrain", "Field notes")) {
                 w.notes.filter { it.projectId == active.id }.takeLast(10).forEach { n ->
@@ -263,14 +306,20 @@ fun DashboardScreen() {
     val now = rememberNow(60_000)
     var w by remember { mutableStateOf(Workspace()) }
     var anomalies by remember { mutableStateOf<List<Anomaly>>(emptyList()) }
-    LaunchedEffect(Unit) {
-        w = runCatching { graph.workspace() }.getOrDefault(Workspace())
-        anomalies = runCatching { findAnomalies(graph, "Internet") }.getOrDefault(emptyList())
+    val demo =
+        graph.status
+            .collectAsState()
+            .value.demo
+    LaunchedEffect(demo) {
+        w = if (demo) demoWorkspace(graph.clock.nowMs()) else runCatching { graph.workspace() }.getOrDefault(Workspace())
+        anomalies =
+            if (demo) demoAnomalies(graph.clock.nowMs(), "Internet") else runCatching { findAnomalies(graph, "Internet") }.getOrDefault(emptyList())
     }
     val active = w.projects.firstOrNull { it.id == w.activeProjectId }
     val campaigns = w.campaigns.filter { it.projectId == active?.id }
 
-    Screen(tr("Tableau de bord", "Dashboard"), back = true) {
+    Screen(tr("Tableau de bord pro", "Pro dashboard"), back = true, subtitle = tr("Synthèse par projet et site", "Summary by project and site")) {
+        if (demo) item { Banner(tr("Mode démo : données simulées.", "Demo mode: simulated data.")) }
         if (active == null) {
             item { Banner(tr("Créez d'abord un projet.", "Create a project first.")) }
             return@Screen
@@ -289,9 +338,16 @@ fun DashboardScreen() {
         w.sites.filter { it.projectId == active.id }.forEach { site ->
             item {
                 val floors = w.floors.filter { it.siteId == site.id }
-                SectionCard(site.name) {
-                    KeyValue(tr("Étages cartographiés", "Mapped floors"), "${floors.size}")
-                    KeyValue(tr("Points mesurés", "Measured points"), "${floors.sumOf { it.points.size }}")
+                MockCard {
+                    Heading(site.name)
+                    TileRow {
+                        StatTile(
+                            tr("Couverture", "Coverage"),
+                            tr("${floors.sumOf { it.points.size }} points", "${floors.sumOf { it.points.size }} points"),
+                            Modifier.weight(1f),
+                        )
+                        StatTile(tr("Étages", "Floors"), "${floors.size}", Modifier.weight(1f))
+                    }
                     KeyValue(tr("Points d'accès placés", "Placed access points"), "${floors.sumOf { it.accessPoints.size }}")
                 }
             }
@@ -299,7 +355,9 @@ fun DashboardScreen() {
         item {
             SectionCard(tr("Campagnes récentes", "Recent campaigns")) {
                 campaigns.takeLast(5).reversed().forEach {
-                    KeyValue(it.name, "${rel(it.startedMs, now)} · ${it.durationMs / 60_000} min · ${it.devices.size}")
+                    val n = it.devices.size
+                    val count = tr(if (n > 1) "$n appareils" else "$n appareil", if (n == 1) "$n device" else "$n devices")
+                    KeyValue(it.name, "${rel(it.startedMs, now)} · ${it.durationMs / 60_000} min · $count")
                 }
                 if (campaigns.isEmpty()) Text(tr("Aucune campagne.", "No campaign."))
             }
