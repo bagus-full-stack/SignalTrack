@@ -81,6 +81,9 @@ final class DeviceInfoService: NSObject, DeviceInfo {
     var appVersion: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0" }
     var defaultDeviceName: String { UIDevice.current.model }
 
+    // Kotlin n'exporte pas les corps par défaut vers Swift. Adresse inconnue : le mode « Réseau local » reste masqué.
+    func localIp() -> String? { nil }
+
     func batteryPercent() -> KotlinInt? {
         let level = UIDevice.current.batteryLevel
         return level < 0 ? nil : KotlinInt(int: Int32(level * 100))
