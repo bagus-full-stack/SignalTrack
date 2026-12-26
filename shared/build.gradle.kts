@@ -39,7 +39,6 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.turbine)
-            implementation(libs.ktor.client.mock)
         }
         // Parité de la base SQL avec la base en mémoire, sur SQLite JVM.
         getByName("androidUnitTest").dependencies { implementation(libs.sqldelight.jvm) }

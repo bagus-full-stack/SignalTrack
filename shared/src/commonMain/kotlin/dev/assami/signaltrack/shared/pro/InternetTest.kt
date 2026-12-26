@@ -17,10 +17,12 @@ enum class CheckState { OK, FAILED, UNKNOWN }
  */
 class InternetTest(
     private val client: HttpClient = HttpClient(),
+    private val host: String = HOST,
+    private val portalUrl: String = PORTAL,
 ) {
-    suspend fun tls(): CheckState = check { client.get("$HOST/__down?bytes=0").status.isSuccess() }
+    suspend fun tls(): CheckState = check { client.get("$host/__down?bytes=0").status.isSuccess() }
 
-    suspend fun captivePortal(): CheckState = check { client.get("https://connectivitycheck.gstatic.com/generate_204").status.value == 204 }
+    suspend fun captivePortal(): CheckState = check { client.get(portalUrl).status.value == 204 }
 
     private suspend fun check(block: suspend () -> Boolean): CheckState =
         try {
@@ -37,7 +39,7 @@ class InternetTest(
     suspend fun download(): Double =
         measure {
             client
-                .get("$HOST/__down?bytes=$DOWN_BYTES")
+                .get("$host/__down?bytes=$DOWN_BYTES")
                 .also { check(it.status.isSuccess()) }
                 .readRawBytes()
                 .size
@@ -46,7 +48,7 @@ class InternetTest(
     suspend fun upload(): Double =
         measure {
             val body = ByteArray(UP_BYTES)
-            check(client.post("$HOST/__up") { setBody(body) }.status.isSuccess())
+            check(client.post("$host/__up") { setBody(body) }.status.isSuccess())
             body.size
         }
 
@@ -58,6 +60,7 @@ class InternetTest(
 
     companion object {
         private const val HOST = "https://speed.cloudflare.com"
+        private const val PORTAL = "https://connectivitycheck.gstatic.com/generate_204"
         const val DOWN_BYTES = 10_000_000
         const val UP_BYTES = 5_000_000
     }
