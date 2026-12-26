@@ -22,6 +22,9 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      # L'image API 36 réclame 7,4 Go pour l'AVD, le runner n'en laisse que 7,1.
+      - name: Libérer de la place
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
@@ -30,7 +33,9 @@ jobs:
           # NF-01 : démarrage à froid relevé après les tests.
           # shortcut: seuil large de 5 s car l'émulateur de CI est lent ; 2 s se vérifie sur appareil (RECETTE.md).
           script: |
-            ./gradlew :composeApp:connectedDebugAndroidTest :composeApp:installDebug
+            ./gradlew :composeApp:connectedDebugAndroidTest
+            # Séparé : les tests désinstallent l'application en finissant.
+            ./gradlew :composeApp:installDebug
             adb shell am force-stop dev.assami.signaltrack.debug
             adb shell am start -W -n dev.assami.signaltrack.debug/dev.assami.signaltrack.android.MainActivity | tee start.txt
             test "$(awk '/TotalTime/ { print $2 }' start.txt | tr -d '\r')" -lt 5000
@@ -44,7 +49,11 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: "17" }
+      # Seul ce qui est livré dans l'application est déclaré : les outils de build (AGP, ktlint…)
+      # tirent des versions anciennes qu'on ne choisit pas et qui ne sont pas dans l'APK.
       - uses: gradle/actions/dependency-submission@v5
+        env:
+          DEPENDENCY_GRAPH_INCLUDE_CONFIGURATIONS: releaseRuntimeClasspath
 
   ios-ui:
     name: Tests d'interface iOS (simulateur)
