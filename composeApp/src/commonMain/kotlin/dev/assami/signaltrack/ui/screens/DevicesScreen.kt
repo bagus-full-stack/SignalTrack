@@ -18,9 +18,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.BluetoothSearching
 import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material.icons.outlined.SignalCellularAlt
+import androidx.compose.material.icons.outlined.ViewList
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -72,6 +74,7 @@ import dev.assami.signaltrack.ui.components.Muted
 import dev.assami.signaltrack.ui.components.Pill
 import dev.assami.signaltrack.ui.components.PrimaryAction
 import dev.assami.signaltrack.ui.components.ProximityDot
+import dev.assami.signaltrack.ui.components.Radar
 import dev.assami.signaltrack.ui.components.Segmented
 import dev.assami.signaltrack.ui.components.SliderRow
 import dev.assami.signaltrack.ui.components.SwitchRow
@@ -318,6 +321,8 @@ fun ScanScreen() {
     var query by remember { mutableStateOf(state.filter.nameQuery) }
     var uuid by remember { mutableStateOf(state.filter.serviceUuid?.substring(4, 8) ?: "") }
     var showFilters by remember { mutableStateOf(false) }
+    var radar by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<String?>(null) }
     var naming by remember { mutableStateOf<ScannedDevice?>(null) }
     val now = rememberNow()
     val trackedIds = state.tracked.mapNotNull { it.record.platformId }.toSet()
@@ -337,6 +342,9 @@ fun ScanScreen() {
     val classicNames = classic.associate { it.address to it.name }
 
     Screen(tr(UiStrings.addADevice), back = true, actions = {
+        androidx.compose.material3.IconButton(onClick = { radar = !radar }) {
+            Icon(if (radar) Icons.Outlined.ViewList else Icons.Outlined.Radar, tr(if (radar) "Liste" else "Radar", if (radar) "List" else "Radar"))
+        }
         androidx.compose.material3.IconButton(onClick = { showFilters = !showFilters }) { Icon(Icons.Outlined.FilterList, tr(UiStrings.filters)) }
     }) {
         item {
@@ -407,7 +415,21 @@ fun ScanScreen() {
                 )
             }
         }
-        items(state.nearby, key = { it.platformId }) { d ->
+        if (radar) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Radar(state.nearby, selected, { it.name ?: classicNames[it.platformId] ?: it.platformId }) { selected = it }
+                    Muted(
+                        tr(
+                            "Plus un point est près du centre, plus le signal est fort. Sa position autour ne donne pas la direction.",
+                            "The closer a dot is to the center, the stronger the signal. Its position around it is not a direction.",
+                        ),
+                    )
+                }
+            }
+        }
+        // En radar, seul l'appareil touché est détaillé sous le dessin.
+        items(state.nearby.filter { !radar || it.platformId == selected }, key = { it.platformId }) { d ->
             val already = d.platformId in trackedIds
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
