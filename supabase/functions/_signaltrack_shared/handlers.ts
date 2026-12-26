@@ -180,7 +180,11 @@ export async function notify(req: Request, d: Deps): Promise<Response> {
     throw new HttpError(401, "unauthorized", "Secret invalide");
   }
   const body = await readJson(req);
-  if (body.sweep === true) return json(200, { emailed: await sweepFallbacks(d), relaunched: await sweepRelaunches(d) });
+  if (body.sweep === true) return json(200, {
+      emailed: await sweepFallbacks(d),
+      relaunched: await sweepRelaunches(d),
+      shares_removed: await sweepExpiredShares(d),
+    });
   const eventId = v.uuid(body, "event_id")!;
   return json(200, await deliver(eventId, d));
 }
@@ -189,6 +193,8 @@ export async function deliver(eventId: string, d: Deps) {
   const built = await buildMessage(eventId, d);
   if (!built) throw new HttpError(404, "event_not_found", "Événement inconnu");
   const receivers = await d.store.receivers(built.userId, built.sentinelId);
+  // Une relance réécrit les états : la marque « e-mail envoyé » doit survivre, sinon l'e-mail repart.
+  const emailed_to = (await d.store.statuses(eventId)).find((s) => s.state === "email_sent")?.target_device_id;
   let sent = 0;
   for (const r of receivers) {
     const statusId = await d.store.setStatus(eventId, r.device_id, "queued");
@@ -202,6 +208,7 @@ export async function deliver(eventId: string, d: Deps) {
       if (result.invalidToken) await d.store.deletePushToken(r.device_id);
     }
   }
+  if (emailed_to) await d.store.setStatus(eventId, emailed_to, "email_sent");
   let emailed = false;
   // Échec pour tous les récepteurs (ou aucun récepteur) : e-mail de repli immédiat.
   if (sent === 0) emailed = await sendFallbackEmail(eventId, built.userId, built.message, d);
@@ -259,14 +266,36 @@ export async function sweepRelaunches(d: Deps): Promise<number> {
 export async function sweepFallbacks(d: Deps): Promise<number> {
   let emailed = 0;
   for (const eventId of await d.store.unconfirmedEvents(d.config.fallbackAfterSeconds)) {
-    const built = await buildMessage(eventId, d);
-    if (built && await sendFallbackEmail(eventId, built.userId, built.message, d)) emailed++;
+    try {
+      const built = await buildMessage(eventId, d);
+      if (built && await sendFallbackEmail(eventId, built.userId, built.message, d)) emailed++;
+    } catch (e) {
+      console.error("fallback_failed", e instanceof Error ? e.name : typeof e);
+    }
   }
   return emailed;
 }
 
 // --- share-link ---------------------------------------------------------------------------
 const TTL: Record<string, number> = { "1h": 3600, "24h": 86_400, "7d": 7 * 86_400, "30d": 30 * 86_400 };
+
+/** Efface les fichiers des liens expirés : la purge SQL ne supprime que les lignes, 7 jours plus tard. */
+export async function sweepExpiredShares(d: Deps): Promise<number> {
+  let removed = 0;
+  for (const link of await d.store.expiredShareLinks()) {
+    try {
+      // Un même fichier peut avoir un autre lien encore valable.
+      if (!(await d.store.hasActiveLink(link.storage_path))) {
+        await d.store.deleteObject(link.storage_path);
+        removed++;
+      }
+      await d.store.revokeShareLink(link.id);
+    } catch (e) {
+      console.error("share_cleanup_failed", e instanceof Error ? e.name : typeof e);
+    }
+  }
+  return removed;
+}
 
 export async function createShareLink(req: Request, d: Deps): Promise<Response> {
   const user = await requireUser(req, d.store);
@@ -306,9 +335,12 @@ export async function minVersion(req: Request, d: Deps): Promise<Response> {
   return json(200, policy, { "Cache-Control": "public, max-age=300" });
 }
 
+function clientIp(req: Request): string {
+  return (req.headers.get("x-forwarded-for") ?? "unknown").split(",")[0].trim();
+}
+
 export async function ping(req: Request, d: Deps): Promise<Response> {
-  const ip = (req.headers.get("x-forwarded-for") ?? "unknown").split(",")[0].trim();
-  await limit(d.store, `ping:${await sha256Hex(ip)}`, 60, 60);
+  await limit(d.store, `ping:${await sha256Hex(clientIp(req))}`, 60, 60);
   return noContent();
 }
 
@@ -420,6 +452,8 @@ export async function deletionRequest(req: Request, d: Deps): Promise<Response> 
   const body = await readJson(req);
   const email = v.string(body, "email", { min: 5, max: 254 })!.trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HttpError(400, "invalid_payload", "Adresse invalide");
+  // Par adresse IP avant tout : des e-mails au hasard parcourraient sinon la liste des comptes à volonté.
+  await limit(d.store, `delreqip:${await sha256Hex(clientIp(req))}`, 10, 3600);
   await limit(d.store, `delreq:${await sha256Hex(email)}`, 3, 86_400);
   // Réponse identique que le compte existe ou non (pas d'énumération des comptes).
   const userId = await d.store.userIdByEmail(email);

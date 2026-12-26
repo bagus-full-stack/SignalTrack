@@ -79,6 +79,9 @@ export interface Store {
   insertShareLink(userId: string, path: string, expiresAt: string): Promise<ShareLink>;
   signedUrl(path: string, ttlSeconds: number): Promise<string>;
   shareLink(id: string): Promise<ShareLink | null>;
+  /** Liens expirés non révoqués, dont le fichier reste à effacer. */
+  expiredShareLinks(): Promise<ShareLink[]>;
+  hasActiveLink(path: string): Promise<boolean>;
   revokeShareLink(id: string): Promise<void>;
   deleteObject(path: string): Promise<void>;
 

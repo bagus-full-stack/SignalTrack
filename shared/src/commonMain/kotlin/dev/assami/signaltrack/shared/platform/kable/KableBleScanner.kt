@@ -4,10 +4,13 @@ import com.juul.kable.Peripheral
 import com.juul.kable.PlatformAdvertisement
 import com.juul.kable.Scanner
 import com.juul.kable.characteristicOf
+import com.juul.kable.read
 import dev.assami.signaltrack.core.model.Advertisement
 import dev.assami.signaltrack.core.sentinel.BleBattery
 import dev.assami.signaltrack.shared.platform.BleScanner
 import dev.assami.signaltrack.shared.platform.Clock
+import dev.assami.signaltrack.shared.platform.GattCharacteristic
+import dev.assami.signaltrack.shared.platform.GattService
 import dev.assami.signaltrack.shared.platform.RadioState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -20,6 +23,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -61,6 +65,8 @@ class KableBleScanner(
                     txPower = a.txPower,
                     serviceUuids = a.uuids.map { it.toString() },
                     manufacturerId = a.manufacturerData?.code,
+                    manufacturerData = a.manufacturerData?.data?.toHexString(),
+                    serviceData = a.uuids.mapNotNull { u -> a.serviceData(u)?.let { u.toString() to it.toHexString() } }.toMap(),
                 )
             }
 
@@ -73,6 +79,43 @@ class KableBleScanner(
                 val bytes = peripheral.read(characteristicOf(Uuid.parse(BATTERY_SERVICE), Uuid.parse(BATTERY_LEVEL)))
                 BleBattery.parse(bytes)
             }
+        } catch (_: Exception) {
+            null
+        } finally {
+            runCatching { peripheral.disconnect() }
+        }
+    }
+
+    override suspend fun gattServices(platformId: String): List<GattService> =
+        connected(platformId) { peripheral ->
+            peripheral.services.value.orEmpty().map { s ->
+                GattService(
+                    s.serviceUuid.toString(),
+                    s.characteristics.map { GattCharacteristic(it.characteristicUuid.toString(), it.properties.read) },
+                )
+            }
+        }.orEmpty()
+
+    override suspend fun gattRead(
+        platformId: String,
+        serviceUuid: String,
+        characteristicUuid: String,
+    ): ByteArray? = connected(platformId) { it.read(characteristicOf(Uuid.parse(serviceUuid), Uuid.parse(characteristicUuid))) }
+
+    /** F-BAT-03 : connexion brève, déconnexion immédiate, aucune écriture. */
+    private suspend fun <T> connected(
+        platformId: String,
+        block: suspend (Peripheral) -> T,
+    ): T? {
+        val ad = seen[platformId] ?: return null
+        val peripheral = Peripheral(ad)
+        return try {
+            withTimeoutOrNull(10_000) {
+                peripheral.connect()
+                block(peripheral)
+            }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             null
         } finally {

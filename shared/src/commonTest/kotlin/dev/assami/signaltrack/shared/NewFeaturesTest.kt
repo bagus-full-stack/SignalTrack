@@ -110,6 +110,19 @@ class NewFeaturesTest {
             assertTrue(export.activeLinks().isEmpty())
         }
 
+    @Test fun sentinelDoesNotWaitForTheNetwork() =
+        runTest {
+            val api = FakeApi()
+            val later = mutableListOf<suspend () -> Unit>()
+            val sentinel = SentinelCoordinator(repo, api, FakeServer(clock).remote(), clock, FakeInfo(), { true }, inBackground = { later += it })
+            sentinel.bind(repo.setRole(repo.thisDevice(Platform.ANDROID, "Tablette", "1.0.0"), DeviceRole.SENTINEL, "Salon"))
+            val device = repo.track("p1", "Clés", null, null)
+            sentinel.onPresenceEvent(device, PresenceEvent.Lost(T0, T0))
+            assertEquals(0, api.events.size)
+            later.forEach { it() }
+            assertEquals(1, api.events.size)
+        }
+
     @Test fun sentinelStaysQuietDuringSuspension() =
         runTest {
             val api = FakeApi()

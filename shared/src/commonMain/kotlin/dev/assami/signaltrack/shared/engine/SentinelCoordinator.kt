@@ -36,6 +36,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Instant
 
 /** Événement en attente d'envoi (le téléphone peut être hors ligne au moment de la perte). */
@@ -68,7 +69,11 @@ class SentinelCoordinator(
     private val info: DeviceInfo,
     private val signedIn: () -> Boolean,
     private val healthConfig: SentinelHealthConfig = SentinelHealthConfig(),
+    /** Envoi hors du traitement des annonces Bluetooth : un réseau lent ne doit pas le retarder. */
+    private val inBackground: suspend (suspend () -> Unit) -> Unit = { it() },
 ) : PresenceListener {
+    /** Un seul envoi à la fois ; [mutex] reste libre pendant les requêtes. */
+    private val sending = Mutex()
     private val mutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
     private val _state = MutableStateFlow(SentinelState())
@@ -102,7 +107,7 @@ class SentinelCoordinator(
                 is PresenceEvent.ThresholdCrossed -> "threshold_crossed"
             }
         enqueue(PendingEvent("${me.id}:${device.id}:$type:${event.timestampMs}", device.id, type, event.timestampMs))
-        flushEvents()
+        inBackground(::flushEvents)
     }
 
     override suspend fun onSeen(
@@ -158,28 +163,31 @@ class SentinelCoordinator(
         if (!signedIn()) return
         val type = if (outage) "line_outage" else "line_restored"
         enqueue(PendingEvent("${me.id}:line:$type:${atMs / 1000}", null, type, atMs))
-        flushEvents()
+        inBackground(::flushEvents)
     }
 
     @Suppress("TooGenericExceptionCaught")
     suspend fun flushEvents() {
         val me = device ?: return
         if (!signedIn()) return
-        mutex.withLock {
-            val remaining = mutableListOf<PendingEvent>()
-            for (e in pending()) {
+        sending.withLock {
+            val done = mutableSetOf<String>()
+            for (e in mutex.withLock { pending() }) {
                 try {
                     api.sentinelEvent(e.key, me.id, e.trackedId, e.type, IsoTime.format(e.occurredMs))
+                    done += e.key
                 } catch (ex: BackendException) {
                     // Erreur définitive (appareil supprimé, plus sentinelle) : l'événement est abandonné.
-                    if (ex.retryable) remaining += e
+                    if (!ex.retryable) done += e.key
                     _state.value = _state.value.copy(lastError = ex.message)
+                } catch (ex: CancellationException) {
+                    throw ex
                 } catch (ex: Exception) {
-                    remaining += e
                     _state.value = _state.value.copy(lastError = ex.message)
                 }
             }
-            save(remaining)
+            // Les événements ajoutés pendant l'envoi restent dans la file.
+            mutex.withLock { save(pending().filterNot { it.key in done }) }
         }
     }
 

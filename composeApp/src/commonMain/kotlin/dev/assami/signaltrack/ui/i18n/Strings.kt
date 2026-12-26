@@ -18,7 +18,7 @@ object UiStrings {
 
     val devices = Msg("Appareils", "Devices")
     val wiFi = Msg("Wi-Fi", "Wi-Fi")
-    val activity = Msg("Activité", "Activity")
+    val activity = Msg("Suivi", "Tracking")
     val settings = Msg("Réglages", "Settings")
     val updateRequired = Msg("Mise à jour nécessaire", "Update required")
     val thisVersionIsNoLonger =

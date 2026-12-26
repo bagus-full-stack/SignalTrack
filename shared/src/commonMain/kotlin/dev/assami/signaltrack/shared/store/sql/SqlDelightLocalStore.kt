@@ -254,6 +254,8 @@ class SqlDelightLocalStore(
 
     override suspend fun journal() = io { q.selectJournal(100_000).executeAsList().mapNotNull { it.toRecord() } }
 
+    override suspend fun journalById(id: String) = io { q.selectJournalById(id).executeAsOneOrNull()?.toRecord() }
+
     override suspend fun upsertJournal(record: JournalRecord): Unit = io { q.upsertJournal(record.toRow()) }
 
     override fun observeSessionNotes(deviceId: String) =

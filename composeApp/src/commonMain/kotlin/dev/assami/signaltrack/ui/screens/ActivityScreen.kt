@@ -16,8 +16,10 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.LocationOff
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.PersonSearch
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.SensorsOff
 import androidx.compose.material.icons.outlined.SignalCellularAlt
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +56,7 @@ import dev.assami.signaltrack.ui.components.ChoiceChips
 import dev.assami.signaltrack.ui.components.ComparisonTable
 import dev.assami.signaltrack.ui.components.EmptyState
 import dev.assami.signaltrack.ui.components.KeyValue
+import dev.assami.signaltrack.ui.components.NavRow
 import dev.assami.signaltrack.ui.components.SectionCard
 import dev.assami.signaltrack.ui.components.SignalChart
 import dev.assami.signaltrack.ui.components.clock
@@ -111,6 +114,12 @@ fun ActivityScreen() {
         }
 
     Screen(tr(UiStrings.activity)) {
+        item {
+            SectionCard {
+                NavRow(Icons.Outlined.Warning, tr("Anomalies", "Anomalies")) { nav.go(Route.AnomalyList) }
+                NavRow(Icons.Outlined.Science, tr("Laboratoire BLE", "BLE lab")) { nav.go(Route.Lab) }
+            }
+        }
         items(suspicious, key = { it.observation.fingerprint }) { s ->
             SectionCard(tr(UiStrings.unknownDeviceNearby)) {
                 Text(

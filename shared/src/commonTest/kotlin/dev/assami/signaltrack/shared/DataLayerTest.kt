@@ -3,6 +3,7 @@ package dev.assami.signaltrack.shared
 import dev.assami.signaltrack.core.alerts.QuietHours
 import dev.assami.signaltrack.core.signal.FilterKind
 import dev.assami.signaltrack.shared.model.AlertType
+import dev.assami.signaltrack.shared.model.JournalRecord
 import dev.assami.signaltrack.shared.model.JournalType
 import dev.assami.signaltrack.shared.model.LineProbeRecord
 import dev.assami.signaltrack.shared.model.UserSettings
@@ -15,6 +16,8 @@ import dev.assami.signaltrack.shared.sync.SyncEngine
 import dev.assami.signaltrack.shared.util.IsoTime
 import dev.assami.signaltrack.shared.util.SemVer
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -138,6 +141,34 @@ class SyncEngineTest {
         val repo = Repository(store, clock, SeqIds(prefix)) { true }
         val sync = SyncEngine(store, server.remote(), clock)
     }
+
+    @Test fun deletedJournalLineStaysFindable() =
+        runTest {
+            val store = InMemoryLocalStore()
+            val line = JournalRecord("j1", null, JournalType.LOST, 1, emptyMap(), 1, deletedMs = 2)
+            store.upsertJournal(line)
+            assertNotNull(store.journalById("j1"))
+        }
+
+    @Test fun rowWrittenBeforeTheCursorIsStillPulled() =
+        runTest {
+            val clock = FakeClock()
+            val server = FakeServer(clock)
+            val a = Phone(server, clock, "aaaaaaaa-0000-4000-8000-")
+            val b = Phone(server, clock, "bbbbbbbb-0000-4000-8000-")
+            a.repo.track("macA", "Clés", null, "c".repeat(64))
+            a.sync.syncOnce()
+            b.sync.syncOnce()
+            // Écriture plus lente d'un autre téléphone : visible après la lecture, datée un peu avant.
+            val late = a.repo.track("macB", "Sac", null, "d".repeat(64))
+            a.sync.syncOnce()
+            val rows = server.tables.getValue("tracked_device")
+            val row = rows.getValue(late.id)
+            val newest = rows.values.filter { it.str("id") != late.id }.maxOf { IsoTime.parse(it.str("updated_at")!!)!! }
+            rows[late.id] = JsonObject(row + ("updated_at" to JsonPrimitive(IsoTime.format(newest - 3_000))))
+            b.sync.syncOnce()
+            assertNotNull(b.store.trackedDevice(late.id))
+        }
 
     @Test fun twoPhonesConverge() =
         runTest {

@@ -123,6 +123,12 @@ export class MemoryStore implements Store {
   }
   async signedUrl(path: string, ttl: number) { return `https://storage.test/${path}?ttl=${ttl}`; }
   async shareLink(id: string) { return this.links.find((l) => l.id === id) ?? null; }
+  async expiredShareLinks() {
+    return this.links.filter((l) => !l.revoked_at && Date.parse(l.expires_at) <= this.now());
+  }
+  async hasActiveLink(path: string) {
+    return this.links.some((l) => l.storage_path === path && !l.revoked_at && Date.parse(l.expires_at) > this.now());
+  }
   async revokeShareLink(id: string) {
     const l = this.links.find((x) => x.id === id);
     if (l) l.revoked_at = new Date(this.now()).toISOString();

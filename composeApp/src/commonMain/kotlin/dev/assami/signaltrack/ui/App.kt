@@ -9,9 +9,9 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.TrackChanges
+import androidx.compose.material.icons.outlined.ShowChart
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -44,14 +44,24 @@ import dev.assami.signaltrack.ui.i18n.UiStrings
 import dev.assami.signaltrack.ui.i18n.tr
 import dev.assami.signaltrack.ui.screens.AccountScreen
 import dev.assami.signaltrack.ui.screens.ActivityScreen
+import dev.assami.signaltrack.ui.screens.AnalyzerScreen
+import dev.assami.signaltrack.ui.screens.AnomaliesScreen
+import dev.assami.signaltrack.ui.screens.ApiScreen
+import dev.assami.signaltrack.ui.screens.BuildingScreen
 import dev.assami.signaltrack.ui.screens.CompareScreen
+import dev.assami.signaltrack.ui.screens.DashboardScreen
 import dev.assami.signaltrack.ui.screens.DeviceDetailScreen
 import dev.assami.signaltrack.ui.screens.DevicesScreen
 import dev.assami.signaltrack.ui.screens.DiagnosticScreen
+import dev.assami.signaltrack.ui.screens.GattScreen
 import dev.assami.signaltrack.ui.screens.HeatmapScreen
+import dev.assami.signaltrack.ui.screens.InternetCheckScreen
+import dev.assami.signaltrack.ui.screens.InventoryScreen
+import dev.assami.signaltrack.ui.screens.LabScreen
 import dev.assami.signaltrack.ui.screens.LineReportScreen
 import dev.assami.signaltrack.ui.screens.OnboardingScreen
 import dev.assami.signaltrack.ui.screens.OverlayScreen
+import dev.assami.signaltrack.ui.screens.ProjectsScreen
 import dev.assami.signaltrack.ui.screens.ScanScreen
 import dev.assami.signaltrack.ui.screens.SentinelScreen
 import dev.assami.signaltrack.ui.screens.SettingsScreen
@@ -59,7 +69,7 @@ import dev.assami.signaltrack.ui.screens.WifiScreen
 import dev.assami.signaltrack.ui.theme.SignalTheme
 import kotlinx.coroutines.launch
 
-enum class Tab { DEVICES, WIFI, ACTIVITY, SETTINGS }
+enum class Tab { DEVICES, ACTIVITY, WIFI, SETTINGS }
 
 sealed class Route {
     data class Tabs(
@@ -88,6 +98,30 @@ sealed class Route {
     data object Heatmap : Route()
 
     data object Diagnostic : Route()
+
+    data class Analyzer(
+        val deviceId: String,
+    ) : Route()
+
+    data class Gatt(
+        val deviceId: String,
+    ) : Route()
+
+    data object Lab : Route()
+
+    data object Inventory : Route()
+
+    data object InternetCheck : Route()
+
+    data object Building : Route()
+
+    data object AnomalyList : Route()
+
+    data object Projects : Route()
+
+    data object Dashboard : Route()
+
+    data object Api : Route()
 }
 
 /** Navigation simple par pile : chaque écran sait revenir en arrière, aucune bibliothèque requise. */
@@ -173,9 +207,9 @@ private fun MainScaffold(
         bottomBar = {
             if (tab != null) {
                 NavigationBar {
-                    TabItem(Tab.DEVICES, tab, Icons.Outlined.TrackChanges, tr(UiStrings.devices)) { nav.tab(it) }
+                    TabItem(Tab.DEVICES, tab, Icons.Outlined.Bluetooth, tr(UiStrings.devices)) { nav.tab(it) }
+                    TabItem(Tab.ACTIVITY, tab, Icons.Outlined.ShowChart, tr(UiStrings.activity)) { nav.tab(it) }
                     TabItem(Tab.WIFI, tab, Icons.Outlined.Wifi, tr(UiStrings.wiFi)) { nav.tab(it) }
-                    TabItem(Tab.ACTIVITY, tab, Icons.Outlined.History, tr(UiStrings.activity)) { nav.tab(it) }
                     TabItem(Tab.SETTINGS, tab, Icons.Outlined.Settings, tr(UiStrings.settings)) { nav.tab(it) }
                 }
             }
@@ -227,6 +261,46 @@ private fun MainScaffold(
 
                     Route.Diagnostic -> {
                         DiagnosticScreen()
+                    }
+
+                    is Route.Analyzer -> {
+                        AnalyzerScreen(route.deviceId)
+                    }
+
+                    is Route.Gatt -> {
+                        GattScreen(route.deviceId)
+                    }
+
+                    Route.Lab -> {
+                        LabScreen()
+                    }
+
+                    Route.Inventory -> {
+                        InventoryScreen()
+                    }
+
+                    Route.InternetCheck -> {
+                        InternetCheckScreen()
+                    }
+
+                    Route.Building -> {
+                        BuildingScreen()
+                    }
+
+                    Route.AnomalyList -> {
+                        AnomaliesScreen()
+                    }
+
+                    Route.Projects -> {
+                        ProjectsScreen()
+                    }
+
+                    Route.Dashboard -> {
+                        DashboardScreen()
+                    }
+
+                    Route.Api -> {
+                        ApiScreen()
                     }
                 }
             }

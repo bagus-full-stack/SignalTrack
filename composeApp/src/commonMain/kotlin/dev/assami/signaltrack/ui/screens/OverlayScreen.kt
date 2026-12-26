@@ -20,7 +20,7 @@ import dev.assami.signaltrack.ui.i18n.tr
 
 private const val WINDOW_MS = 10 * 60_000L
 private const val BUCKETS = 120
-private val COLORS = listOf(Color(0xFF2563EB), Color(0xFFDC2626), Color(0xFF16A34A), Color(0xFFD97706), Color(0xFF9333EA))
+private val COLORS = listOf(Color(0xFF0B5FD1), Color(0xFFDC2626), Color(0xFF16A34A), Color(0xFFD97706), Color(0xFF9333EA))
 
 /** Courbes de 5 appareils au plus, sur la même chronologie (F-BLE-06). */
 @Composable

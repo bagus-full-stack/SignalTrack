@@ -319,3 +319,32 @@ Deno.test("stockage : un échec de suppression n'est pas ignoré", async () => {
     assert(failed, "erreur avalée");
   }
 });
+
+Deno.test("relance après l'e-mail de repli : pas de second e-mail", async () => {
+  const t = setup();
+  const { event } = await t.store.insertEvent({
+    user_id: t.alice.id, sentinel_device_id: t.salon.id, tracked_device_id: t.keys.id,
+    type: "lost", occurred_at: "2027-03-14T14:00:00Z", idempotency_key: "relaunch-mail",
+  });
+  await h.deliver(event.id, t.deps);
+  t.advance(150_000);
+  assertEquals(await h.sweepFallbacks(t.deps), 1);
+  await h.deliver(event.id, t.deps);
+  t.advance(150_000);
+  assertEquals(await h.sweepFallbacks(t.deps), 0);
+  assertEquals(t.email.outbox.length, 1);
+});
+
+Deno.test("un lien expiré : son fichier est effacé, sauf s'il a un autre lien valable", async () => {
+  const t = setup();
+  t.store.objects.set("a/old.csv", 1);
+  t.store.objects.set("a/both.csv", 1);
+  const past = new Date(t.deps.now() - 1000).toISOString();
+  const future = new Date(t.deps.now() + 3600_000).toISOString();
+  await t.store.insertShareLink(t.alice.id, "a/old.csv", past);
+  await t.store.insertShareLink(t.alice.id, "a/both.csv", past);
+  await t.store.insertShareLink(t.alice.id, "a/both.csv", future);
+  assertEquals(await h.sweepExpiredShares(t.deps), 1);
+  assertEquals([...t.store.objects.keys()], ["a/both.csv"]);
+  assertEquals(await h.sweepExpiredShares(t.deps), 0);
+});

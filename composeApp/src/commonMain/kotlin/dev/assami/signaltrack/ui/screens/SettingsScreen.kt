@@ -9,7 +9,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Api
+import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.outlined.Policy
@@ -352,6 +355,9 @@ fun SettingsScreen() {
             SectionCard(tr(UiStrings.about)) {
                 KeyValue(tr(UiStrings.version), graph.platform.info.appVersion)
                 NavRow(Icons.Outlined.Info, tr(UiStrings.diagnostics)) { nav.go(Route.Diagnostic) }
+                NavRow(Icons.Outlined.Folder, tr("Projets et campagnes", "Projects and campaigns")) { nav.go(Route.Projects) }
+                NavRow(Icons.Outlined.Dashboard, tr("Tableau de bord professionnel", "Professional dashboard")) { nav.go(Route.Dashboard) }
+                NavRow(Icons.Outlined.Api, tr("API locale", "Local API")) { nav.go(Route.Api) }
                 NavRow(Icons.Outlined.Policy, tr(UiStrings.privacyPolicy)) { platform.openUrl("${platform.webBaseUrl}/privacy") }
                 NavRow(Icons.Outlined.Description, tr(UiStrings.termsOfUse)) { platform.openUrl("${platform.webBaseUrl}/terms") }
                 NavRow(Icons.Outlined.Description, tr(UiStrings.openSourceLicences)) { platform.openUrl("${platform.webBaseUrl}/licenses") }

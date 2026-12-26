@@ -8,8 +8,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Apartment
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.Router
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.WifiFind
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -132,6 +135,9 @@ fun WifiScreen() {
         if (caps.wifiConnectedRssi) {
             item {
                 NavRow(Icons.Outlined.Assessment, tr(UiStrings.coverageMap), tr(UiStrings.measureSignalRoomByRoom)) { nav.go(Route.Heatmap) }
+                NavRow(Icons.Outlined.Router, tr("Inventaire Wi-Fi", "Wi-Fi inventory")) { nav.go(Route.Inventory) }
+                NavRow(Icons.Outlined.Speed, tr("Diagnostic Internet", "Internet check")) { nav.go(Route.InternetCheck) }
+                NavRow(Icons.Outlined.Apartment, tr("Cartographie bâtiment", "Building map")) { nav.go(Route.Building) }
             }
         }
 

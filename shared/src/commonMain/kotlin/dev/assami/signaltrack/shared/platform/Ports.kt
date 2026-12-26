@@ -24,6 +24,16 @@ interface Clock {
 
 enum class RadioState { ON, OFF, UNAUTHORIZED, UNSUPPORTED }
 
+class GattCharacteristic(
+    val uuid: String,
+    val readable: Boolean,
+)
+
+class GattService(
+    val uuid: String,
+    val characteristics: List<GattCharacteristic>,
+)
+
 interface BleScanner {
     val radioState: StateFlow<RadioState>
 
@@ -32,6 +42,15 @@ interface BleScanner {
 
     /** Lecture du service Batterie GATT (0x180F), lecture seule, null si absent ou refusé. */
     suspend fun readBatteryLevel(platformId: String): Int?
+
+    /** Catalogue GATT, lecture seule : connexion, découverte, déconnexion. Vide si refusé. */
+    suspend fun gattServices(platformId: String): List<GattService> = emptyList()
+
+    suspend fun gattRead(
+        platformId: String,
+        serviceUuid: String,
+        characteristicUuid: String,
+    ): ByteArray? = null
 }
 
 interface WifiProvider {
@@ -85,6 +104,9 @@ interface DeviceInfo {
     val language: String
 
     fun batteryPercent(): Int?
+
+    /** Adresse IPv4 sur le réseau local, null si inconnue. */
+    fun localIp(): String? = null
 
     fun isCharging(): Boolean?
 }

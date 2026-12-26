@@ -55,6 +55,9 @@ interface LocalStore {
 
     suspend fun journal(): List<JournalRecord>
 
+    /** Y compris une ligne supprimée. */
+    suspend fun journalById(id: String): JournalRecord?
+
     suspend fun upsertJournal(record: JournalRecord)
 
     fun observeSessionNotes(deviceId: String): Flow<List<SessionNoteRecord>>

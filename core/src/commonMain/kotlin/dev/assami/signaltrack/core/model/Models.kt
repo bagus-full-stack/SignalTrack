@@ -19,6 +19,8 @@ data class Advertisement(
     val serviceUuids: List<String> = emptyList(),
     /** Identifiant fabricant (company identifier) s'il est annoncé. */
     val manufacturerId: Int? = null,
+    /** Octets du fabricant en hexadécimal, sans l'identifiant. */
+    val manufacturerData: String? = null,
     /** Données de service, clé = UUID de service, valeur = octets en hexadécimal. */
     val serviceData: Map<String, String> = emptyMap(),
     val connectable: Boolean = true,
