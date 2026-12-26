@@ -1,5 +1,21 @@
 package dev.assami.signaltrack.ui.screens
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.graphics.Color
+import dev.assami.signaltrack.ui.components.BigValue
+import dev.assami.signaltrack.ui.components.BrandHeader
+import dev.assami.signaltrack.ui.components.ChannelBars
+import dev.assami.signaltrack.ui.components.MockCard
+import dev.assami.signaltrack.ui.components.Muted
+import dev.assami.signaltrack.ui.components.Pill
+import dev.assami.signaltrack.ui.components.Segmented
+import dev.assami.signaltrack.ui.i18n.trIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,7 +65,6 @@ import dev.assami.signaltrack.ui.LocalPlatformUi
 import dev.assami.signaltrack.ui.PermissionKind
 import dev.assami.signaltrack.ui.Route
 import dev.assami.signaltrack.ui.components.Banner
-import dev.assami.signaltrack.ui.components.Bars
 import dev.assami.signaltrack.ui.components.ChoiceChips
 import dev.assami.signaltrack.ui.components.ComparisonTable
 import dev.assami.signaltrack.ui.components.KeyValue
@@ -57,7 +72,6 @@ import dev.assami.signaltrack.ui.components.NavRow
 import dev.assami.signaltrack.ui.components.PrimaryAction
 import dev.assami.signaltrack.ui.components.SecondaryAction
 import dev.assami.signaltrack.ui.components.SectionCard
-import dev.assami.signaltrack.ui.components.SignalBar
 import dev.assami.signaltrack.ui.components.SignalChart
 import dev.assami.signaltrack.ui.components.SignalLatencyChart
 import dev.assami.signaltrack.ui.components.SwitchRow
@@ -93,21 +107,44 @@ fun WifiScreen() {
         }
     }
 
-    Screen(tr(UiStrings.wiFiConnection)) {
+    var nearby by remember { mutableStateOf<List<WifiNetwork>>(emptyList()) }
+    var scannedAt by remember { mutableStateOf<Long?>(null) }
+    var scanning by remember { mutableStateOf(false) }
+    var band by remember { mutableStateOf(WifiBand.GHZ_2_4) }
+
+    fun scan() {
+        scanning = true
+        act {
+            nearby = graph.scanWifi()
+            scannedAt = graph.clock.nowMs()
+            scanning = false
+        }
+    }
+    // Un diagnostic fait son propre scan : on reprend ses réseaux.
+    LaunchedEffect(wifi.diagnosis) { wifi.diagnosis?.nearby?.takeIf { it.isNotEmpty() }?.let { nearby = it; scannedAt = graph.clock.nowMs() } }
+    LaunchedEffect(caps.wifiScan, perms.wifiDetails) { if (caps.wifiScan) scan() }
+
+    Screen(tr(UiStrings.wiFiConnection), header = {
+        BrandHeader(tr("Analyseur Wi-Fi", "Wi-Fi analyser")) {
+            if (caps.wifiScan) {
+                Button(onClick = { scan() }, enabled = !scanning) {
+                    Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp))
+                    Text(tr("Scanner", "Scan"), Modifier.padding(start = 6.dp))
+                }
+            }
+        }
+    }) {
         // --- Réseau connecté -------------------------------------------------------------------
         item {
-            SectionCard(connected?.ssid ?: tr(UiStrings.wiFiNetwork)) {
+            MockCard {
                 val c = connected
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Muted(tr("RÉSEAU CONNECTÉ", "CONNECTED NETWORK"), Modifier.weight(1f))
+                    if (c != null) Pill(tr("Connecté", "Connected"), Color(0xFF0E7A4A), Icons.Outlined.CheckCircle)
+                }
                 if (c == null) {
                     Text(tr(UiStrings.noWiFiConnectedConnection), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    val rssi = c.rssi
-                    if (rssi != null) {
-                        Text("${signalText(rssi)} · ${signalWord(rssi)}", style = MaterialTheme.typography.headlineSmall)
-                        SignalBar(rssi.toDouble())
-                    } else if (platform.isIos) {
-                        Banner(tr(UiStrings.iosDoesNotLetApps))
-                    }
                     // F-WIF-01 : un champ indisponible est affiché avec sa raison.
                     val why =
                         when {
@@ -115,20 +152,118 @@ fun WifiScreen() {
                             !perms.wifiDetails -> tr(UiStrings.unavailableLocationPermission)
                             else -> tr(UiStrings.unavailableNotProvidedByAndroid)
                         }
-                    if (rssi == null && !platform.isIos) KeyValue(tr(UiStrings.signal), why)
-                    KeyValue(tr(UiStrings.nameSsid), c.ssid ?: why)
-                    KeyValue("BSSID", c.bssid ?: why)
-                    KeyValue(tr(UiStrings.band), c.band.takeIf { it != WifiBand.UNKNOWN }?.let { bandLabel(it) } ?: why)
-                    KeyValue(tr(UiStrings.channel), c.channel?.toString() ?: why)
-                    KeyValue(tr(UiStrings.frequency), c.frequencyMhz?.let { "$it MHz" } ?: why)
-                    KeyValue(tr(UiStrings.linkSpeed), c.linkSpeedMbps?.let { "$it Mb/s" } ?: why)
+                    Text(c.ssid ?: tr(UiStrings.wiFiNetwork), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    val rssi = c.rssi
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (rssi != null) Pill(signalWord(rssi), MaterialTheme.colorScheme.primary, Icons.Outlined.Wifi)
+                        Text(
+                            listOfNotNull(
+                                c.band.takeIf { it != WifiBand.UNKNOWN }?.let { bandLabel(it) },
+                                c.channel?.let { "${trIn(lang, UiStrings.channel2)} $it" },
+                                c.linkSpeedMbps?.let { "$it Mb/s" },
+                            ).joinToString(" · "),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    if (rssi != null) {
+                        val text = signalText(rssi)
+                        BigValue(text.substringBefore(' '), text.substringAfter(' '))
+                    } else if (platform.isIos) {
+                        Banner(tr(UiStrings.iosDoesNotLetApps))
+                    } else {
+                        KeyValue(tr(UiStrings.signal), why)
+                    }
                     if (c.ssid == null && !perms.wifiDetails) {
                         TextButton(onClick = { platform.request(PermissionKind.WIFI_DETAILS) }) {
                             Text(tr(UiStrings.showTheNetworkName))
                         }
                     }
                 }
-                if (wifi.history.size >= 2 && caps.wifiConnectedRssi) SignalChart(wifi.history.map { it.second.toDouble() })
+            }
+        }
+
+        // --- Canaux (Android) ------------------------------------------------------------------
+        if (caps.wifiScan && nearby.isNotEmpty()) {
+            item {
+                MockCard {
+                    Column {
+                        Text(
+                            tr("Occupation des canaux", "Channel usage"),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Muted(tr("Encombrement spectral mesuré", "Measured spectrum congestion"))
+                    }
+                    val bands =
+                        listOf(WifiBand.GHZ_2_4, WifiBand.GHZ_5) +
+                            listOfNotNull(WifiBand.GHZ_6.takeIf { nearby.any { it.band == WifiBand.GHZ_6 } })
+                    Segmented(bands.map { it.name to bandLabel(it) }, band.name) { band = WifiBand.valueOf(it) }
+                    val best = ChannelAnalyzer.bestChannel(nearby, band)?.channel
+                    val load = ChannelAnalyzer.load(nearby, band)
+                    // Au-delà de 2,4 GHz, seuls les canaux occupés et le canal proposé tiennent à l'écran.
+                    val bars = if (band == WifiBand.GHZ_2_4) load else load.filter { it.score > 0 || it.channel == best }
+                    ChannelBars(bars.map { it.channel.toString() to it.score.toFloat() }, best?.toString())
+                    best?.let {
+                        Text(tr(UiStrings.leastCrowdedChannel(it)), fontWeight = FontWeight.Medium)
+                        Muted(
+                            tr(
+                                "Moins encombré sur cette bande, sans garantie d'amélioration.",
+                                "Less crowded on this band, with no guarantee of improvement.",
+                            ),
+                        )
+                    }
+                }
+            }
+            if (graph.wifi.state.value.diagnosis?.scanThrottled == true) item { Banner(tr(UiStrings.androidLimitsScanFrequencyShowing)) }
+            item {
+                MockCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            tr(UiStrings.nearbyNetworks),
+                            Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        scannedAt?.let { Muted(rel(it, now)) }
+                    }
+                    nearby.sortedByDescending { it.rssi ?: -200 }.take(20).forEachIndexed { i, n ->
+                        if (i > 0) HorizontalDivider()
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(n.ssid ?: tr(UiStrings.hiddenNetwork))
+                                Muted(
+                                    "${bandLabel(n.band)} · ${tr(UiStrings.channel2)} ${n.channel ?: "?"}" +
+                                        (n.security?.let { " · $it" } ?: ""),
+                                )
+                            }
+                            n.rssi?.let { Pill(signalWord(it), MaterialTheme.colorScheme.primary, Icons.Outlined.Wifi) }
+                            Text(
+                                n.rssi?.let { signalText(it) } ?: "—",
+                                Modifier.padding(start = 10.dp),
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Ce que la maquette ne montre pas, mais qu'exige F-WIF-01 : sous les réseaux.
+        connected?.let { c ->
+            item {
+                val why =
+                    when {
+                        platform.isIos -> tr(UiStrings.unavailableIosLimit)
+                        !perms.wifiDetails -> tr(UiStrings.unavailableLocationPermission)
+                        else -> tr(UiStrings.unavailableNotProvidedByAndroid)
+                    }
+                MockCard {
+                    Text(tr("Détails de la connexion", "Connection details"), style = MaterialTheme.typography.titleMedium)
+                    KeyValue(tr(UiStrings.nameSsid), c.ssid ?: why)
+                    KeyValue("BSSID", c.bssid ?: why)
+                    KeyValue(tr(UiStrings.frequency), c.frequencyMhz?.let { "$it MHz" } ?: why)
+                    if (wifi.history.size >= 2 && caps.wifiConnectedRssi) SignalChart(wifi.history.map { it.second.toDouble() })
+                }
             }
         }
 
@@ -208,56 +343,6 @@ fun WifiScreen() {
             }
         }
 
-        // --- Canaux (Android) ------------------------------------------------------------------
-        val diag = wifi.diagnosis
-        if (caps.wifiScan && diag != null && diag.nearby.isNotEmpty()) {
-            item {
-                SectionCard(tr(UiStrings.s24ghzchannelusage)) {
-                    val best = ChannelAnalyzer.bestChannel(diag.nearby, WifiBand.GHZ_2_4)?.channel
-                    Bars(diag.channels24.map { it.channel.toString() to it.score.toFloat() }, highlight = best?.toString())
-                    best?.let { Text(tr(UiStrings.leastCrowdedChannel(it)), fontWeight = FontWeight.Medium) }
-                }
-            }
-        }
-        if (diag?.scanThrottled == true) item { Banner(tr(UiStrings.androidLimitsScanFrequencyShowing)) }
-        if (caps.wifiScan && diag != null && diag.channels5.any { it.score > 0 }) {
-            item {
-                SectionCard(tr(UiStrings.s5ghzchannelusage)) {
-                    val best = ChannelAnalyzer.bestChannel(diag.nearby, WifiBand.GHZ_5)?.channel
-                    Bars(diag.channels5.map { it.channel.toString() to it.score.toFloat() }, highlight = best?.toString())
-                    best?.let { Text(tr(UiStrings.leastCrowdedChannel(it)), fontWeight = FontWeight.Medium) }
-                }
-            }
-        }
-        if (caps.wifiScan && diag != null && diag.channels6.any { it.score > 0 }) {
-            item {
-                SectionCard(tr(UiStrings.s6ghzchannelusage)) {
-                    val best = ChannelAnalyzer.bestChannel(diag.nearby, WifiBand.GHZ_6)?.channel
-                    Bars(
-                        diag.channels6.filter { it.score > 0 || it.channel == best }.map { it.channel.toString() to it.score.toFloat() },
-                        highlight = best?.toString(),
-                    )
-                    best?.let { Text(tr(UiStrings.leastCrowdedChannel(it)), fontWeight = FontWeight.Medium) }
-                }
-            }
-        }
-        if (caps.wifiScan && diag != null && diag.nearby.isNotEmpty()) {
-            item { Text(tr(UiStrings.nearbyNetworks), style = MaterialTheme.typography.titleMedium) }
-            items(diag.nearby.take(20)) { n ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(n.ssid ?: tr(UiStrings.hiddenNetwork))
-                        Text(
-                            "${bandLabel(n.band)} · ${tr(UiStrings.channel2)} ${n.channel ?: "?"}" +
-                                "${n.security?.let { " · $it" } ?: ""}${n.bssid?.let { " · $it" } ?: ""}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Text(n.rssi?.let { signalText(it) } ?: "—")
-                }
-            }
-        }
 
         // --- Surveillance de la connexion ------------------------------------------------------
         item {

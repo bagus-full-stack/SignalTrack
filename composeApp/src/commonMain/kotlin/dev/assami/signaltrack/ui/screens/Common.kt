@@ -1,5 +1,7 @@
 package dev.assami.signaltrack.ui.screens
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -48,17 +50,22 @@ fun Screen(
     title: String,
     back: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
+    header: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val nav = LocalNav.current
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(title) },
-            navigationIcon = {
-                if (back) IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr(UiStrings.back)) }
-            },
-            actions = actions,
-        )
+        if (header != null) {
+            Box(Modifier.padding(horizontal = 16.dp)) { header() }
+        } else {
+            TopAppBar(
+                title = { Text(title) },
+                navigationIcon = {
+                    if (back) IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr(UiStrings.back)) }
+                },
+                actions = actions,
+            )
+        }
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp, top = 4.dp),

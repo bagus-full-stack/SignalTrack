@@ -1,5 +1,24 @@
 package dev.assami.signaltrack.ui.screens
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.SignalCellularAlt
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.text.style.TextOverflow
+import dev.assami.signaltrack.ui.components.BigValue
+import dev.assami.signaltrack.ui.components.MockCard
+import dev.assami.signaltrack.ui.components.Muted
+import dev.assami.signaltrack.ui.components.Pill
+import dev.assami.signaltrack.ui.components.RssiChart
+import dev.assami.signaltrack.ui.components.StatTile
+import dev.assami.signaltrack.ui.i18n.trIn
+import dev.assami.signaltrack.ui.theme.Proximity
+import dev.assami.signaltrack.ui.theme.isDark
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -67,7 +86,6 @@ import dev.assami.signaltrack.ui.components.ChoiceChips
 import dev.assami.signaltrack.ui.components.KeyValue
 import dev.assami.signaltrack.ui.components.NavRow
 import dev.assami.signaltrack.ui.components.PrimaryAction
-import dev.assami.signaltrack.ui.components.ProximityRings
 import dev.assami.signaltrack.ui.components.SectionCard
 import dev.assami.signaltrack.ui.components.SignalBar
 import dev.assami.signaltrack.ui.components.SignalChart
@@ -123,6 +141,7 @@ fun DeviceDetailScreen(
             .collectAsState(UserSettings())
             .value.defaultThresholdDbm
     var finding by remember { mutableStateOf(startRadar) }
+    var showLimits by remember { mutableStateOf(false) }
     var radarSound by remember { mutableStateOf(true) }
     var radarVibrate by remember { mutableStateOf(true) }
     var renaming by remember { mutableStateOf(false) }
@@ -186,23 +205,131 @@ fun DeviceDetailScreen(
                 ).firstOrNull()
         }
 
-    Screen(device.displayName, back = true, actions = {
-        IconButton(onClick = { renaming = true }) { Icon(Icons.Outlined.Edit, tr(UiStrings.rename)) }
+    val level = if (live.inRange) live.proximity else ProximityLevel.OUT_OF_RANGE
+    val windows = listOf(1, 5, 15, 60, 360, 1440, 10_080)
+
+    fun windowLabel(m: Int) = if (m < 60) "$m min" else if (m < 10_080) "${m / 60} h" else trIn(lang, UiStrings.s7d)
+    val stats = remember(measurements) { SessionStats.of(measurements) }
+
+    Screen(device.displayName, back = true, header = {
+        Row(Modifier.fillMaxWidth().statusBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr(UiStrings.back)) }
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        device.displayName,
+                        Modifier.weight(1f, fill = false),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Pill("BLE", MaterialTheme.colorScheme.primary)
+                }
+                Muted(tr("identité non garantie", "identity not guaranteed"))
+            }
+            IconButton(onClick = { renaming = true }) { Icon(Icons.Outlined.Edit, tr(UiStrings.rename)) }
+        }
     }) {
-        // --- État en direct -------------------------------------------------------------------
+        // --- Signal reçu ----------------------------------------------------------------------
         item {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ProximityRings(live.proximity, size = 220)
-                Text(
-                    if (live.inRange) {
-                        live.smoothedRssi?.let { signalText(it) } ?: "—"
-                    } else {
-                        tr(UiStrings.lastSeen) + rel(live.lastSeenMs, now)
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
+            MockCard {
+                Row {
+                    Column(Modifier.weight(1f)) {
+                        Muted(tr("SIGNAL REÇU (RSSI)", "RECEIVED SIGNAL (RSSI)"))
+                        val text = live.smoothedRssi.takeIf { live.inRange }?.let { signalText(it) }
+                        BigValue(text?.substringBefore(' ') ?: "—", text?.substringAfter(' ') ?: "dBm")
+                    }
+                    Pill(proximityLabel(level), Proximity.color(level, isDark()), Icons.Outlined.SignalCellularAlt)
+                }
+                HorizontalDivider()
+                Row {
+                    Muted(tr("Valeur lissée · ", "Smoothed value · ") + tr(UiStrings.seen) + rel(live.lastSeenMs, now), Modifier.weight(1f))
+                    live.rssi.takeIf { live.inRange }?.let { Muted(tr("Brut : ", "Raw: ") + signalText(it)) }
+                }
+            }
+        }
+
+        // --- Courbe ---------------------------------------------------------------------------
+        item {
+            MockCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        tr("Courbe RSSI", "RSSI curve"),
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Muted(tr("Fenêtre active : ", "Active window: ") + windowLabel((windowMs / 60_000).toInt()))
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    ChoiceChips(windows.map { (it * 60_000L).toString() to windowLabel(it) }, windowMs.toString()) { windowMs = it.toLong() }
+                }
+                if (measurements.size < 2) {
+                    Text(tr(UiStrings.theChartAppearsWithThe), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    RssiChart(
+                        measurements,
+                        now - windowMs,
+                        now,
+                        thresholdRule?.takeIf { it.enabled && it.deletedMs == null }?.thresholdDbm,
+                    )
+                    Muted(
+                        tr(
+                            "— Lissé (plein)   - - Brut (pointillé)   ▒ Trou de mesure",
+                            "— Smoothed (solid)   - - Raw (dashed)   ▒ Measurement gap",
+                        ),
+                        Modifier.align(Alignment.CenterHorizontally),
+                    )
+                }
+            }
+        }
+        item {
+            FilledTonalButton(onClick = { nav.go(Route.Overlay) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Icon(Icons.Outlined.CompareArrows, null)
+                Text(tr("Comparer (jusqu'à 5 appareils)", "Compare (up to 5 devices)"), Modifier.padding(start = 8.dp))
+            }
+        }
+
+        // --- Statistiques ----------------------------------------------------------------------
+        stats?.let { st ->
+            item {
+                Text(tr("Statistiques", "Statistics"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        StatTile(tr(UiStrings.average), signalText(st.mean), Modifier.weight(1f))
+                        StatTile(tr("Écart-type", "Std dev"), "±${oneDecimal(st.stdDev)} dB", Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        StatTile("Min", signalText(st.min), Modifier.weight(1f))
+                        StatTile("Max", signalText(st.max), Modifier.weight(1f))
+                    }
+                    MockCard {
+                        KeyValue(tr("Durée d'observation", "Observation time"), duration(lang, st.presenceMs))
+                        // F-BLE-04 : l'effet du lissage est chiffré.
+                        KeyValue(tr(UiStrings.smoothedStdDev), "${oneDecimal(stdDev(measurements.map { m -> m.rssiSmoothed }))} dB")
+                    }
+                }
+            }
+        }
+        item {
+            MockCard(Modifier.clickable { showLimits = !showLimits }) {
+                Row {
+                    Text(tr("Limites de cette mesure", "Limits of this measurement"), Modifier.weight(1f))
+                    Text(if (showLimits) "▴" else "▾")
+                }
+                if (showLimits) {
+                    Muted(
+                        tr(
+                            "Le RSSI dépend des obstacles, du corps et de l'orientation : ce n'est pas une distance. " +
+                                "Une adresse Bluetooth peut changer ou être imitée.",
+                            "RSSI depends on obstacles, your body and orientation: it is not a distance. " +
+                                "A Bluetooth address can change or be imitated.",
+                        ),
+                    )
+                }
             }
         }
 
@@ -260,57 +387,6 @@ fun DeviceDetailScreen(
                             "$by${where.lastSeenRoom?.let { " ($it)" } ?: ""} · ${rel(where.lastSeenMs, now)}",
                         )
                     }
-                }
-            }
-        }
-
-        // --- Courbe ---------------------------------------------------------------------------
-        item {
-            SectionCard(tr(UiStrings.signal)) {
-                ChoiceChips(
-                    listOf(1, 5, 60, 360, 1440, 10_080).map { m ->
-                        (m * 60_000L).toString() to
-                            if (m < 60) {
-                                "$m min"
-                            } else if (m < 10_080) {
-                                "${m / 60} h"
-                            } else {
-                                tr(UiStrings.s7d)
-                            }
-                    },
-                    windowMs.toString(),
-                ) { windowMs = it.toLong() }
-                if (measurements.size < 2) {
-                    Text(
-                        tr(UiStrings.theChartAppearsWithThe),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    SignalChart(
-                        values = remember(measurements) { downsample(measurements.map { it.rssiSmoothed }, 300) },
-                        raw = remember(measurements) { downsample(measurements.map { it.rssiRaw.toDouble() }, 300) },
-                        threshold = thresholdRule?.takeIf { it.enabled && it.deletedMs == null }?.thresholdDbm,
-                    )
-                }
-                val stats = remember(measurements) { SessionStats.of(measurements) }
-                stats?.let {
-                    KeyValue(tr(UiStrings.average), signalText(it.mean))
-                    KeyValue(tr(UiStrings.minimum), signalText(it.min))
-                    KeyValue(tr(UiStrings.maximum), signalText(it.max))
-                    KeyValue(tr(UiStrings.presenceDuration), duration(lang, it.presenceMs))
-                    KeyValue(
-                        tr(UiStrings.stability),
-                        if (it.stdDev < 3) {
-                            tr(UiStrings.verySteady)
-                        } else if (it.stdDev < 6) {
-                            tr(UiStrings.variable)
-                        } else {
-                            tr(UiStrings.unsteady)
-                        },
-                    )
-                    // F-BLE-04 : l'effet du lissage est chiffré.
-                    KeyValue(tr(UiStrings.rawStdDev), "${oneDecimal(it.stdDev)} dB")
-                    KeyValue(tr(UiStrings.smoothedStdDev), "${oneDecimal(stdDev(measurements.map { m -> m.rssiSmoothed }))} dB")
                 }
             }
         }

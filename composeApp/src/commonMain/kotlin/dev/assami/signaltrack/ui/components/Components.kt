@@ -412,7 +412,17 @@ fun ChoiceChips(
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (key, label) ->
-            androidx.compose.material3.FilterChip(selected = key == selected, onClick = { onSelect(key) }, label = { Text(label) })
+            androidx.compose.material3.FilterChip(
+                selected = key == selected,
+                onClick = { onSelect(key) },
+                label = { Text(label) },
+                shape = CircleShape,
+                colors =
+                    androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+            )
         }
     }
 }
