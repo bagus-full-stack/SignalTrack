@@ -1,4 +1,4 @@
-// Pages publiques : /privacy, /terms, /delete-account (lien exigé par Google Play).
+// Pages publiques : /privacy, /terms, /licenses, /delete-account (lien exigé par Google Play).
 // Textes juridiques rédigés sans relecture par un juriste.
 
 const CONTACT = `<a href="mailto:bagaassami009@gmail.com">bagaassami009@gmail.com</a>`;
@@ -16,7 +16,7 @@ a{color:var(--accent)}nav{display:flex;gap:16px;margin-bottom:24px;font-size:.95
 export function page(title: string, body: string): Response {
   const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title} · SignalTrack</title><style>${STYLE}</style></head><body><main>
-<nav><a href="/privacy">Confidentialité</a><a href="/terms">Conditions</a><a href="/delete-account">Supprimer mon compte</a></nav>
+<nav><a href="/privacy">Confidentialité</a><a href="/terms">Conditions</a><a href="/licenses">Licences</a><a href="/delete-account">Supprimer mon compte</a></nav>
 ${body}</main></body></html>`;
   return new Response(html, {
     headers: {
@@ -56,6 +56,25 @@ export const terms = () => page("Conditions d'utilisation", `
 <h2>Compte</h2><p>Réservé aux personnes de 15 ans ou plus. Vous pouvez le supprimer à tout moment. L'éditeur peut suspendre un compte utilisé à des fins interdites.</p>
 <h2>Responsabilité</h2><p>L'éditeur ne répond pas des pertes ou vols d'objets, ni des alertes manquées ou tardives : ne fondez pas la sécurité d'une personne ou d'un bien sur l'application. Rien ici ne limite les droits que la loi vous garantit en tant que consommateur.</p>
 <h2>Droit applicable et litiges</h2><p>Droit français. En cas de difficulté, écrivez d'abord à ${CONTACT}. À défaut d'accord, les tribunaux compétents sont ceux désignés par la loi.</p>`);
+
+// § 19 : bibliothèques embarquées dans l'application (gradle/libs.versions.toml). L'inventaire complet est le SBOM de chaque version.
+export const licenses = () => page("Licences open source", `
+<h1>Licences open source</h1>
+<h2>Apache License 2.0</h2>
+<p>Kotlin, kotlinx (coroutines, serialization, datetime), Compose Multiplatform, AndroidX (Activity, Core, WorkManager, Glance,
+Lifecycle, Security, Credentials, SQLite), Ktor, SQLDelight, Kable, Firebase Cloud Messaging.</p>
+<p><a href="https://www.apache.org/licenses/LICENSE-2.0">Texte de la licence Apache 2.0</a></p>
+<h2>MIT</h2><p>supabase-kt, © les contributeurs de supabase-kt.</p>
+<p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation
+files, to deal in the Software without restriction, subject to including the copyright notice and this permission notice in all
+copies. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.</p>
+<h2>SQLCipher (BSD)</h2>
+<p>Copyright (c) Zetetic LLC. All rights reserved. Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that redistributions reproduce the above copyright notice, this list of conditions and the
+disclaimer, and that the name of ZETETIC LLC is not used to endorse derived products without permission. THIS SOFTWARE IS
+PROVIDED BY ZETETIC LLC "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES ARE DISCLAIMED.</p>
+<p><a href="https://www.zetetic.net/sqlcipher/license/">Texte complet</a></p>
+<h2>Services Google (conditions du SDK Android)</h2><p>Google Play services Auth, Google Identity (googleid).</p>`);
 
 export const deletionForm = () => page("Supprimer mon compte", `
 <h1>Supprimer mon compte SignalTrack</h1>

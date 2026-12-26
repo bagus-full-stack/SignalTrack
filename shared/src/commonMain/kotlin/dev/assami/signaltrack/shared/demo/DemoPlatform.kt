@@ -9,6 +9,8 @@ import dev.assami.signaltrack.core.model.PlatformCapabilities
 import dev.assami.signaltrack.core.model.WifiNetwork
 import dev.assami.signaltrack.shared.platform.BleScanner
 import dev.assami.signaltrack.shared.platform.Clock
+import dev.assami.signaltrack.shared.platform.GattCharacteristic
+import dev.assami.signaltrack.shared.platform.GattService
 import dev.assami.signaltrack.shared.platform.NetworkProber
 import dev.assami.signaltrack.shared.platform.ProbeTarget
 import dev.assami.signaltrack.shared.platform.RadioState
@@ -39,6 +41,21 @@ class DemoBleScanner(
                 delay(periodMs)
             }
         }
+
+    override suspend fun gattServices(platformId: String) =
+        listOf(
+            GattService("0000180f-0000-1000-8000-00805f9b34fb", listOf(GattCharacteristic("00002a19-0000-1000-8000-00805f9b34fb", true))),
+            GattService(
+                "0000180a-0000-1000-8000-00805f9b34fb",
+                listOf(GattCharacteristic("00002a29-0000-1000-8000-00805f9b34fb", true)),
+            ),
+        )
+
+    override suspend fun gattRead(
+        platformId: String,
+        serviceUuid: String,
+        characteristicUuid: String,
+    ): ByteArray = if (characteristicUuid.startsWith("00002a19")) byteArrayOf(84) else "Démo".encodeToByteArray()
 
     override suspend fun readBatteryLevel(platformId: String): Int? =
         generator.devices

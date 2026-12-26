@@ -26,6 +26,71 @@ jobs:
       - uses: actions/upload-artifact@v5
         with: { name: aab-staging, path: composeApp/build/outputs/bundle/release/*.aab, retention-days: 14 }
 
+  # § 12.1 : AAB signé et TestFlight interne, une fois les secrets de « staging » posés (docs/RELEASE.md).
+  distribute-android:
+    needs: [build, checks]
+    if: vars.DISTRIBUTE_INTERNAL == 'true'
+    runs-on: ubuntu-24.04
+    environment: staging
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v5
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.3", bundler-cache: true }
+      - name: Fichiers secrets (hors dépôt)
+        run: |
+          echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "$GOOGLE_SERVICES_JSON" > composeApp/google-services.json
+          # Commun avec release.yml : Play refuse un numéro déjà envoyé ou plus petit.
+          echo "VERSION_CODE=$(($(date +%s) / 60))" >> "$GITHUB_ENV"
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      - name: AAB signé
+        run: ./gradlew :composeApp:bundleRelease
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          SIGNALTRACK_SUPABASEURL: ${{ vars.SUPABASE_STAGING_URL }}
+          SIGNALTRACK_SUPABASEANONKEY: ${{ secrets.SUPABASE_STAGING_ANON_KEY }}
+          SIGNALTRACK_GOOGLEWEBCLIENTID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+          SIGNALTRACK_WEBBASEURL: ${{ vars.WEB_BASE_URL_STAGING }}
+      - name: Google Play (piste interne)
+        run: bundle exec fastlane android internal
+        env: { PLAY_JSON_KEY: "${{ secrets.PLAY_JSON_KEY }}" }
+
+  distribute-ios:
+    needs: [build, checks]
+    if: vars.DISTRIBUTE_INTERNAL == 'true'
+    runs-on: macos-26
+    environment: staging
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v5
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.3", bundler-cache: true }
+      - run: brew install xcodegen && cd iosApp && xcodegen generate
+      - name: TestFlight
+        run: VERSION_CODE=$(($(date +%s) / 60)) bundle exec fastlane ios beta
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+          SIGNALTRACK_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          SIGNALTRACK_SUPABASE_URL: ${{ vars.SUPABASE_STAGING_URL }}
+          SIGNALTRACK_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_STAGING_ANON_KEY }}
+          SIGNALTRACK_WEB_BASE_URL: ${{ vars.WEB_BASE_URL_STAGING }}
+
   checks:
     uses: ./.github/workflows/ci-pr.yml
     permissions:

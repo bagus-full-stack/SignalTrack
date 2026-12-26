@@ -4,20 +4,26 @@ import com.juul.kable.Peripheral
 import com.juul.kable.PlatformAdvertisement
 import com.juul.kable.Scanner
 import com.juul.kable.characteristicOf
+import com.juul.kable.read
 import dev.assami.signaltrack.core.model.Advertisement
 import dev.assami.signaltrack.core.sentinel.BleBattery
 import dev.assami.signaltrack.shared.platform.BleScanner
 import dev.assami.signaltrack.shared.platform.Clock
+import dev.assami.signaltrack.shared.platform.GattCharacteristic
+import dev.assami.signaltrack.shared.platform.GattService
 import dev.assami.signaltrack.shared.platform.RadioState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -43,19 +49,26 @@ class KableBleScanner(
         }.stateIn(scope, SharingStarted.Eagerly, radio())
 
     override fun advertisements(): Flow<Advertisement> =
-        Scanner().advertisements.map { a ->
-            val id = a.identifier.toString()
-            seen[id] = a
-            Advertisement(
-                platformId = id,
-                name = a.name ?: a.peripheralName,
-                rssi = a.rssi,
-                timestampMs = clock.nowMs(),
-                txPower = a.txPower,
-                serviceUuids = a.uuids.map { it.toString() },
-                manufacturerId = a.manufacturerData?.code,
-            )
-        }
+        flow { emitAll(Scanner().advertisements) }
+            // Bluetooth éteint, autorisation retirée : Kable lève. On attend puis on reprend le scan.
+            .retryWhen { cause, _ ->
+                delay(SCAN_RETRY_MS)
+                cause is Exception
+            }.map { a ->
+                val id = a.identifier.toString()
+                seen[id] = a
+                Advertisement(
+                    platformId = id,
+                    name = a.name ?: a.peripheralName,
+                    rssi = a.rssi,
+                    timestampMs = clock.nowMs(),
+                    txPower = a.txPower,
+                    serviceUuids = a.uuids.map { it.toString() },
+                    manufacturerId = a.manufacturerData?.code,
+                    manufacturerData = a.manufacturerData?.data?.toHexString(),
+                    serviceData = a.uuids.mapNotNull { u -> a.serviceData(u)?.let { u.toString() to it.toHexString() } }.toMap(),
+                )
+            }
 
     override suspend fun readBatteryLevel(platformId: String): Int? {
         val ad = seen[platformId] ?: return null
@@ -73,8 +86,46 @@ class KableBleScanner(
         }
     }
 
+    override suspend fun gattServices(platformId: String): List<GattService> =
+        connected(platformId) { peripheral ->
+            peripheral.services.value.orEmpty().map { s ->
+                GattService(
+                    s.serviceUuid.toString(),
+                    s.characteristics.map { GattCharacteristic(it.characteristicUuid.toString(), it.properties.read) },
+                )
+            }
+        }.orEmpty()
+
+    override suspend fun gattRead(
+        platformId: String,
+        serviceUuid: String,
+        characteristicUuid: String,
+    ): ByteArray? = connected(platformId) { it.read(characteristicOf(Uuid.parse(serviceUuid), Uuid.parse(characteristicUuid))) }
+
+    /** F-BAT-03 : connexion brève, déconnexion immédiate, aucune écriture. */
+    private suspend fun <T> connected(
+        platformId: String,
+        block: suspend (Peripheral) -> T,
+    ): T? {
+        val ad = seen[platformId] ?: return null
+        val peripheral = Peripheral(ad)
+        return try {
+            withTimeoutOrNull(10_000) {
+                peripheral.connect()
+                block(peripheral)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } finally {
+            runCatching { peripheral.disconnect() }
+        }
+    }
+
     companion object {
         private const val RADIO_POLL_MS = 2_000L
+        private const val SCAN_RETRY_MS = 5_000L
         const val BATTERY_SERVICE = "0000180f-0000-1000-8000-00805f9b34fb"
         const val BATTERY_LEVEL = "00002a19-0000-1000-8000-00805f9b34fb"
     }

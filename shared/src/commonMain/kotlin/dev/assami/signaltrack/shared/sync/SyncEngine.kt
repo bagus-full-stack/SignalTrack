@@ -224,8 +224,12 @@ class SyncEngine(
     @Suppress("LoopWithTooManyJumpStatements")
     internal suspend fun pullTable(table: String): Int {
         var count = 0
+        // Ce qui est déjà reçu ne recompte pas, même relu.
+        val (startTs, startId) = store.syncCursor(table)
+        // shortcut: 10 s de recul couvrent une écriture du serveur encore ouverte à la lecture précédente,
+        // à augmenter si des transactions durent plus longtemps.
+        var (afterTs, afterId) = rewind(startTs)?.let { it to null } ?: (startTs to startId)
         while (true) {
-            val (afterTs, afterId) = store.syncCursor(table)
             val page = remote.pull(table, afterTs, afterId, PAGE)
             if (page.isEmpty()) break
             val pendingIds =
@@ -236,13 +240,35 @@ class SyncEngine(
                     .toSet()
             for (row in page) {
                 apply(table, row, pendingIds)
-                count++
+                if (isNew(row, startTs, startId)) count++
             }
             val last = page.last()
             store.saveSyncCursor(table, last.str("updated_at"), last.str("_cursor_id"))
+            afterTs = last.str("updated_at")
+            afterId = last.str("_cursor_id")
             if (page.size < PAGE) break
         }
         return count
+    }
+
+    private fun rewind(cursorTs: String?): String? =
+        cursorTs
+            ?.let {
+                dev.assami.signaltrack.shared.util.IsoTime
+                    .parse(it)
+            }?.let {
+                dev.assami.signaltrack.shared.util.IsoTime
+                    .format(it - PULL_OVERLAP_MS)
+            }
+
+    private fun isNew(
+        row: JsonObject,
+        startTs: String?,
+        startId: String?,
+    ): Boolean {
+        val ts = row.str("updated_at")
+        if (startTs == null || ts == null) return true
+        return ts > startTs || (ts == startTs && row.str("_cursor_id").orEmpty() > startId.orEmpty())
     }
 
     /**
@@ -311,7 +337,7 @@ class SyncEngine(
 
             Codecs.JOURNAL_EVENT -> {
                 val r = Codecs.decodeJournal(row) ?: return
-                val local = store.journal().firstOrNull { it.id == r.id }
+                val local = store.journalById(r.id)
                 if (remoteWins(local?.modifiedMs, r.modifiedMs, pending(r.id), serverTs)) store.upsertJournal(r)
             }
 
@@ -337,6 +363,7 @@ class SyncEngine(
         private const val FORBIDDEN = 403
         private val REJECTED = setOf(400, 409, 422)
         const val PAGE = 500
+        const val PULL_OVERLAP_MS = 10_000L
         const val META_LAST_SYNC = "last_sync_ms"
     }
 }

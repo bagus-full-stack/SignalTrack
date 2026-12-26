@@ -44,6 +44,7 @@ kotlin {
             implementation(compose.materialIconsExtended)
             implementation(compose.ui)
             implementation(compose.components.resources)
+            implementation(libs.qrose)
             implementation(libs.lifecycle.runtime.compose)
         }
         androidMain.dependencies {

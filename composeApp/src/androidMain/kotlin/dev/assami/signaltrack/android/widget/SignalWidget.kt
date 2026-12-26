@@ -88,10 +88,10 @@ class SignalWidget : GlanceAppWidget() {
 
     private fun color(p: String) =
         when (p) {
-            "VERY_CLOSE" -> Color(0xFF16A34A)
-            "CLOSE" -> Color(0xFF0D9488)
-            "FAR" -> Color(0xFFD97706)
-            else -> Color(0xFF94A3B8)
+            "VERY_CLOSE" -> Color(0xFF0E7A4A)
+            "CLOSE" -> Color(0xFF1668B3)
+            "FAR" -> Color(0xFF9A5B00)
+            else -> Color(0xFF5F6673)
         }
 
     /** Niveau, RSSI lissé et heure de la dernière valeur ; « ancien » au-delà de 10 min (F-WGT-01). */

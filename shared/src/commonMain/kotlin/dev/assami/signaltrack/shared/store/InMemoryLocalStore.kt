@@ -88,6 +88,8 @@ class InMemoryLocalStore : LocalStore {
                 .take(limit)
         }
 
+    override suspend fun journalById(id: String) = journalFlow.value[id]
+
     override suspend fun journal() =
         journalFlow.value.values
             .filter { it.deletedMs == null }

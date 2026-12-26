@@ -9,6 +9,9 @@
 | Base de données | `supabase test db` | isolation RLS entre comptes, `sync_push` / `sync_pull`, fonctions serveur (purge, sentinelles silencieuses, dédoublonnage) |
 | Edge Functions | `deno test --allow-env _tests/` | validation des entrées, idempotence, repli e-mail, liens de partage, suppression de compte, JWT APNs / FCM |
 | Interface | `./gradlew :composeApp:connectedDebugAndroidTest` | parcours accueil → mode démo → ajout d'appareil (nightly, émulateur API 36) |
+| Interface iOS | `xcodebuild … test` | même parcours (nightly, simulateur) |
+| Traçabilité | `python3 scripts/check-traceability.py` | chaque exigence Must a un test ou une case de [RECETTE.md](RECETTE.md) (CI) |
+| Restauration | `bash scripts/test-restore.sh` | sauvegarde restaurée dans une base d'essai (nightly) |
 
 ## Résultats de la dernière exécution (23/12/2026)
 

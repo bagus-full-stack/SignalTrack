@@ -1,6 +1,6 @@
 -- Fonctions serveur : sentinelles, perte agrégée, dernière détection, purge, limitation de débit.
 begin;
-select plan(15);
+select plan(16);
 
 select tests.create_supabase_user('erin');
 select tests.authenticate_as('erin');
@@ -55,6 +55,14 @@ insert into signaltrack.measurement_minute (tracked_device_id, minute, user_id, 
   ('00000000-0000-4000-8000-0000000e0001', date_trunc('minute', now() - interval '1 day'), tests.get_supabase_uid('erin'), -60, -62, -58, 30);
 select signaltrack_private.purge_expired();
 select is((select count(*)::int from signaltrack.measurement_minute), 1, 'seules les mesures de moins de 7 jours restent');
+
+-- La ligne d'un lien expiré reste tant que son fichier n'a pas été effacé (revoked_at).
+reset role;
+insert into signaltrack.share_link (user_id, storage_path, created_at, expires_at, revoked_at)
+select tests.get_supabase_uid('erin'), tests.get_supabase_uid('erin') || '/' || gen_random_uuid() || '.csv', now() - interval '9 days', now() - interval '8 days', r
+from unnest(array[null, now()]) r;
+select signaltrack_private.purge_expired();
+select is((select count(*)::int from signaltrack.share_link where revoked_at is null), 1, 'seul le lien au fichier effacé est purgé');
 
 select * from finish();
 rollback;

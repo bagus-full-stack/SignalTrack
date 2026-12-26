@@ -163,6 +163,16 @@ export class SupabaseStore implements Store {
     return check(await this.db.from("share_link").select("*").eq("id", id).maybeSingle()) as ShareLink | null;
   }
 
+  async expiredShareLinks() {
+    return check(await this.db.from("share_link").select("*").is("revoked_at", null).lt("expires_at", new Date().toISOString()).limit(100)) as ShareLink[];
+  }
+
+  async hasActiveLink(path: string) {
+    const rows = check(await this.db.from("share_link").select("id").eq("storage_path", path).is("revoked_at", null)
+      .gt("expires_at", new Date().toISOString()).limit(1)) as unknown[];
+    return rows.length > 0;
+  }
+
   async revokeShareLink(id: string) {
     check(await this.db.from("share_link").update({ revoked_at: new Date().toISOString() }).eq("id", id));
   }

@@ -40,6 +40,9 @@ import dev.assami.signaltrack.shared.platform.WidgetBridge
 import dev.assami.signaltrack.shared.platform.WidgetItem
 import dev.assami.signaltrack.shared.platform.WidgetSnapshot
 import dev.assami.signaltrack.shared.platform.WifiProvider
+import dev.assami.signaltrack.shared.pro.AdLog
+import dev.assami.signaltrack.shared.pro.LabRecorder
+import dev.assami.signaltrack.shared.pro.LocalApi
 import dev.assami.signaltrack.shared.remote.RemoteSync
 import dev.assami.signaltrack.shared.remote.ServerApi
 import dev.assami.signaltrack.shared.store.LocalStore
@@ -61,6 +64,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /** Planification système (WorkManager / BGTaskScheduler, service de premier plan Android). */
 interface BackgroundScheduler {
@@ -113,6 +119,7 @@ data class AppStatus(
 )
 
 /** Assemblage des services (injection manuelle, sans framework). */
+@Suppress("TooManyFunctions")
 class AppGraph(
     val platform: PlatformServices,
 ) {
@@ -162,7 +169,9 @@ class AppGraph(
     val sync: SyncEngine? = platform.remote?.let { SyncEngine(platform.store, it, platform.clock) }
     val sentinel: SentinelCoordinator? =
         if (platform.api != null && platform.remote != null) {
-            SentinelCoordinator(repo, platform.api, platform.remote, platform.clock, platform.info, ::canSentinel)
+            SentinelCoordinator(repo, platform.api, platform.remote, platform.clock, platform.info, ::canSentinel, inBackground = { send ->
+                scope?.launch { send() } ?: send()
+            })
         } else {
             null
         }
@@ -243,6 +252,8 @@ class AppGraph(
         if (this.scope != null) return
         this.scope = scope
         tracking.advertisementListeners += unknown
+        tracking.advertisementListeners += adLog
+        tracking.advertisementListeners += lab
         sentinel?.let { tracking.presenceListeners += it }
         scope.launch {
             loadConsents()
@@ -393,6 +404,60 @@ class AppGraph(
         return percent
     }
 
+    val adLog =
+        AdLog { id ->
+            tracking.state.value.tracked
+                .any { it.record.platformId == id }
+        }
+    val lab = LabRecorder { platform.clock.nowMs() }
+
+    suspend fun scanWifi() = delegatingWifi.scan()
+
+    /** Vrai si l'hôte répond ; un nom d'hôte teste aussi la résolution DNS. */
+    suspend fun reachable(host: String) = delegatingProber.probe(ProbeTarget(host, 443, useHttp = false), 3).lossPct < 100
+
+    val api: LocalApi =
+        LocalApi(
+            now = { platform.clock.nowMs() },
+            newId = { platform.ids.uuid() },
+            // Ni adresse Bluetooth ni identifiant système ne sortent du téléphone.
+            devicesJson = {
+                val devices = tracking.state.value.tracked
+                JsonArray(
+                    devices.map { d ->
+                        buildJsonObject {
+                            put("id", d.record.id)
+                            put("name", d.record.displayName)
+                            put("rssi", d.rssi)
+                            put("proximity", d.proximity.name)
+                            put("lastSeenMs", d.lastSeenMs)
+                        }
+                    },
+                ).toString()
+            },
+            eventsJson = {
+                JsonArray(
+                    store.journal().filter { it.deletedMs == null }.take(500).map { e ->
+                        buildJsonObject {
+                            put("deviceId", e.deviceId)
+                            put("type", e.type.api)
+                            put("occurredMs", e.occurredMs)
+                        }
+                    },
+                ).toString()
+            },
+        )
+
+    suspend fun gattServices(platformId: String) = gatt.withLock { activeScanner().gattServices(platformId) }
+
+    suspend fun gattRead(
+        platformId: String,
+        serviceUuid: String,
+        characteristicUuid: String,
+    ) = gatt.withLock { activeScanner().gattRead(platformId, serviceUuid, characteristicUuid) }
+
+    private fun activeScanner(): BleScanner = if (_status.value.demo) demoScanner else platform.ble
+
     /** F-BAT-02 : une alerte par épisode ; l'épisode se ferme quand la batterie remonte de 5 points. */
     private suspend fun alertLowBattery(
         deviceId: String,
@@ -436,6 +501,8 @@ class AppGraph(
 
     suspend fun setDemo(enabled: Boolean) {
         store.putMeta(META_DEMO, if (enabled) "1" else null)
+        // F-UX-04 : les appareils simulés ne restent pas dans la liste réelle.
+        if (!enabled) store.trackedDevices().filter { it.platformId?.startsWith("DEMO:") == true }.forEach { repo.untrack(it.id) }
         _status.value = _status.value.copy(demo = enabled)
         if (tracking.state.value.scanning || enabled) startScan()
     }
@@ -543,6 +610,8 @@ class AppGraph(
         runCatching { platform.api?.deletePushToken(thisDevice().id) }
         platform.auth?.signOut()
         if (wipe) {
+            api.revoke()
+            lab.stop()
             store.wipe()
             _status.value = AppStatus(ready = true, onboardingDone = true)
         }
@@ -550,6 +619,8 @@ class AppGraph(
 
     suspend fun deleteAccount() {
         platform.auth?.deleteAccount()
+        api.revoke()
+        lab.stop()
         store.wipe()
         _status.value = AppStatus(ready = true, onboardingDone = true)
     }
@@ -560,6 +631,8 @@ class AppGraph(
         stopScan()
         platform.scheduler.stopBackgroundTracking()
         platform.scheduler.cancelLineMonitor()
+        api.revoke()
+        lab.stop()
         store.wipe()
         store.putMeta(META_ONBOARDING, "1")
         _status.value = AppStatus(ready = true, onboardingDone = true)

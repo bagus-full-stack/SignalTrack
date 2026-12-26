@@ -60,7 +60,7 @@ struct SignalWidgetView: View {
     }
 
     private func color(_ p: String) -> Color {
-        switch p { case "VERY_CLOSE": .green; case "CLOSE": .teal; case "FAR": .orange; default: .gray }
+        switch p { case "VERY_CLOSE": .green; case "CLOSE": .blue; case "FAR": .orange; default: .gray }
     }
 
     /// Niveau, RSSI lissé et heure de la dernière valeur ; « ancien » au-delà de 10 min (F-WGT-02).

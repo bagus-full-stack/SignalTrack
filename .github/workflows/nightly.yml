@@ -27,7 +27,13 @@ jobs:
           api-level: 36
           arch: x86_64
           target: google_apis
-          script: ./gradlew :composeApp:connectedDebugAndroidTest
+          # NF-01 : démarrage à froid relevé après les tests.
+          # shortcut: seuil large de 5 s car l'émulateur de CI est lent ; 2 s se vérifie sur appareil (RECETTE.md).
+          script: |
+            ./gradlew :composeApp:connectedDebugAndroidTest :composeApp:installDebug
+            adb shell am force-stop dev.assami.signaltrack.debug
+            adb shell am start -W -n dev.assami.signaltrack.debug/dev.assami.signaltrack.android.MainActivity | tee start.txt
+            test "$(awk '/TotalTime/ { print $2 }' start.txt | tr -d '\r')" -lt 5000
 
   dependencies:
     name: Graphe des dépendances (alertes de sécurité)
@@ -39,3 +45,60 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/dependency-submission@v5
+
+  ios-ui:
+    name: Tests d'interface iOS (simulateur)
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v5
+      - run: brew install xcodegen && cd iosApp && xcodegen generate
+      - name: XCUITest
+        run: |
+          device=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [0-9]+[^(]*' | sed 's/ *$//')
+          xcodebuild -project iosApp/SignalTrack.xcodeproj -scheme SignalTrack \
+            -destination "platform=iOS Simulator,name=$device" CODE_SIGNING_ALLOWED=NO test
+
+  osv:
+    name: Vulnérabilités des dépendances (OSV)
+    needs: dependencies
+    runs-on: ubuntu-24.04
+    steps:
+      - run: gh api "repos/$GITHUB_REPOSITORY/dependency-graph/sbom" --jq .sbom > sbom.spdx.json
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - run: docker run --rm -v "$PWD:/src" ghcr.io/google/osv-scanner:latest scan source -L /src/sbom.spdx.json
+
+  codeql:
+    name: CodeQL
+    # Dépôt privé : exige GitHub Advanced Security. Poser la variable CODEQL=true une fois activé.
+    if: vars.CODEQL == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      matrix:
+        language: [java-kotlin, javascript-typescript]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: github/codeql-action/init@v4
+        with: { languages: "${{ matrix.language }}", build-mode: "${{ matrix.language == 'java-kotlin' && 'manual' || 'none' }}" }
+      - if: matrix.language == 'java-kotlin'
+        run: ./gradlew :composeApp:assembleDebug --no-build-cache
+      - uses: github/codeql-action/analyze@v4
+
+  restore:
+    name: Restauration d'une sauvegarde (base d'essai)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: supabase/setup-cli@v1
+        with: { version: latest }
+      - run: supabase db start
+      - run: bash scripts/test-restore.sh

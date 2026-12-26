@@ -14,6 +14,8 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -382,6 +384,8 @@ fun DeviceDetailScreen(
                         if (battery == null) snackbar.showSnackbar(trIn(lang, UiStrings.thisDeviceDoesNotShare))
                     }
                 }
+                NavRow(Icons.Outlined.Science, tr("Analyseur d'annonces", "Advertisement analyser")) { nav.go(Route.Analyzer(deviceId)) }
+                NavRow(Icons.Outlined.Memory, tr("Explorateur GATT", "GATT explorer")) { nav.go(Route.Gatt(deviceId)) }
                 NavRow(
                     Icons.Outlined.Straighten,
                     tr(UiStrings.calibrateAt1Metre),

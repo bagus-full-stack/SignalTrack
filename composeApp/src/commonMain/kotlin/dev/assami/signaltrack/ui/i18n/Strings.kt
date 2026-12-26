@@ -18,7 +18,7 @@ object UiStrings {
 
     val devices = Msg("Appareils", "Devices")
     val wiFi = Msg("Wi-Fi", "Wi-Fi")
-    val activity = Msg("Activité", "Activity")
+    val activity = Msg("Suivi", "Tracking")
     val settings = Msg("Réglages", "Settings")
     val updateRequired = Msg("Mise à jour nécessaire", "Update required")
     val thisVersionIsNoLonger =
@@ -398,6 +398,7 @@ object UiStrings {
     val version = Msg("Version", "Version")
     val privacyPolicy = Msg("Politique de confidentialité", "Privacy policy")
     val termsOfUse = Msg("Conditions d'utilisation", "Terms of use")
+    val openSourceLicences = Msg("Licences open source", "Open source licences")
     val deleteMyAccountOnThe = Msg("Supprimer mon compte depuis le web", "Delete my account on the web")
     val synced = Msg("Synchronisé ", "Synced ")
     val syncing = Msg("Synchronisation…", "Syncing…")
