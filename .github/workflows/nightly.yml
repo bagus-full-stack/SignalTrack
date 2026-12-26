@@ -33,7 +33,9 @@ jobs:
           # NF-01 : démarrage à froid relevé après les tests.
           # shortcut: seuil large de 5 s car l'émulateur de CI est lent ; 2 s se vérifie sur appareil (RECETTE.md).
           script: |
-            ./gradlew :composeApp:connectedDebugAndroidTest :composeApp:installDebug
+            ./gradlew :composeApp:connectedDebugAndroidTest
+            # Séparé : les tests désinstallent l'application en finissant.
+            ./gradlew :composeApp:installDebug
             adb shell am force-stop dev.assami.signaltrack.debug
             adb shell am start -W -n dev.assami.signaltrack.debug/dev.assami.signaltrack.android.MainActivity | tee start.txt
             test "$(awk '/TotalTime/ { print $2 }' start.txt | tr -d '\r')" -lt 5000
