@@ -69,7 +69,7 @@ object IosBootstrap {
             AppGraph(
                 PlatformServices(
                     clock = clock,
-                    ble = KableBleScanner(clock, scope, ::iosRadioState),
+                    ble = KableBleScanner(clock, scope, radio = ::iosRadioState),
                     wifi = wifi,
                     prober = KtorProber(KtorProber.client(http), network),
                     notifier = notifier,
@@ -84,6 +84,7 @@ object IosBootstrap {
                     auth = if (client != null && api != null) SupabaseAuthService(client, api, scope) else null,
                     api = api,
                     remote = client?.let { SupabaseRemoteSync(it) },
+                    location = IosLocationProvider(),
                     pingUrlHost = if (configured) backendUrl.removePrefix("https://").substringBefore('/') else null,
                 ),
             )

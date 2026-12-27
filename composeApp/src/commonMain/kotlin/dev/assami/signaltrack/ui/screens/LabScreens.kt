@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import dev.assami.signaltrack.core.L10n
 import dev.assami.signaltrack.core.export.CsvExporter
+import dev.assami.signaltrack.core.identity.vendorName
 import dev.assami.signaltrack.core.lab.adStats
 import dev.assami.signaltrack.core.model.Advertisement
 import dev.assami.signaltrack.shared.model.TrackedDeviceRecord
@@ -57,10 +58,6 @@ import dev.assami.signaltrack.ui.rememberAction
 import dev.assami.signaltrack.ui.rememberShareWarning
 import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
-
-/** Fabricants les plus courants (identifiants Bluetooth SIG). */
-private val COMPANIES =
-    mapOf(0x004C to "Apple", 0x0006 to "Microsoft", 0x0075 to "Samsung", 0x00E0 to "Google", 0x0059 to "Nordic Semiconductor", 0x0157 to "Huami")
 
 private fun hex4(v: Int) = "0x" + v.toString(16).uppercase().padStart(4, '0')
 
@@ -187,7 +184,7 @@ fun AnalyzerScreen(deviceId: String) {
             Field(
                 "Manufacturer Data",
                 id?.let {
-                    "${COMPANIES[it] ?: tr("Fabricant inconnu", "Unknown vendor")} (${hex4(it)})${active.manufacturerData?.let { d ->
+                    "${vendorName(it) ?: tr("Fabricant inconnu", "Unknown vendor")} (${hex4(it)})${active.manufacturerData?.let { d ->
                         " · ${d.length / 2} o"
                     }.orEmpty()}"
                 },
@@ -278,7 +275,7 @@ fun GattScreen(deviceId: String) {
                     Heading(tr("Fiche de compatibilité", "Compatibility sheet"))
                     KeyValue(
                         tr("Fabricant", "Vendor"),
-                        vendor?.let { COMPANIES[it] ?: hex4(it) } ?: tr("Non annoncé", "Not advertised"),
+                        vendor?.let { vendorName(it) ?: hex4(it) } ?: tr("Non annoncé", "Not advertised"),
                     )
                     KeyValue(tr("Profil détecté", "Detected profile"), known.lastOrNull() ?: tr("Propriétaire", "Proprietary"))
                     KeyValue(tr("Services standardisés", "Standard services"), "${known.size} / ${list.size}")

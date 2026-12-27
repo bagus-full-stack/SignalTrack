@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.assami.signaltrack.core.identity.vendorName
 import dev.assami.signaltrack.core.model.ProximityLevel
 import dev.assami.signaltrack.core.presence.PresenceState
 import dev.assami.signaltrack.core.scan.DeviceFilter
@@ -418,7 +419,11 @@ fun ScanScreen() {
         if (radar) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Radar(state.nearby, selected, { it.name ?: classicNames[it.platformId] ?: it.platformId }) { selected = it }
+                    Radar(
+                        state.nearby,
+                        selected,
+                        { it.name ?: classicNames[it.platformId] ?: vendorName(it.manufacturerId) ?: it.platformId },
+                    ) { selected = it }
                     Muted(
                         tr(
                             "Plus un point est près du centre, plus le signal est fort. Sa position autour ne donne pas la direction.",
@@ -436,7 +441,8 @@ fun ScanScreen() {
                     ProximityDot(d.proximity)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(d.name ?: classicNames[d.platformId] ?: tr(UiStrings.unnamedDevice), style = MaterialTheme.typography.titleMedium)
+                        val anonymous = vendorName(d.manufacturerId)?.let { tr("Appareil $it", "$it device") } ?: tr(UiStrings.unnamedDevice)
+                        Text(d.name ?: classicNames[d.platformId] ?: anonymous, style = MaterialTheme.typography.titleMedium)
                         Text(
                             "${proximityLabel(d.proximity)} · ${signalText(d.smoothedRssi)}",
                             style = MaterialTheme.typography.bodySmall,

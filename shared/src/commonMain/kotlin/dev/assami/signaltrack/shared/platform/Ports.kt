@@ -1,6 +1,7 @@
 package dev.assami.signaltrack.shared.platform
 
 import dev.assami.signaltrack.core.alerts.AlertNotification
+import dev.assami.signaltrack.core.identity.commonVendorIds
 import dev.assami.signaltrack.core.line.NetworkType
 import dev.assami.signaltrack.core.line.ProbeResult
 import dev.assami.signaltrack.core.model.Advertisement
@@ -39,6 +40,9 @@ interface BleScanner {
 
     /** Flux d'annonces tant qu'il est collecté ; l'arrêt de la collecte arrête le scan. */
     fun advertisements(): Flow<Advertisement>
+
+    /** Fait sonner une balise (service Immediate Alert 0x1802). Faux si elle ne le propose pas. */
+    suspend fun ring(platformId: String): Boolean = false
 
     /** Lecture du service Batterie GATT (0x180F), lecture seule, null si absent ou refusé. */
     suspend fun readBatteryLevel(platformId: String): Int?
@@ -184,3 +188,40 @@ fun classicOnly(
     bleAddresses: Set<String>,
     query: String,
 ): List<ClassicDevice> = classic.filter { it.address !in bleAddresses && it.name.contains(query.trim(), ignoreCase = true) }
+
+data class GeoPoint(
+    val latitude: Double,
+    val longitude: Double,
+)
+
+interface LocationProvider {
+    /** Position du téléphone, null si refusée, coupée ou indisponible. */
+    suspend fun current(): GeoPoint?
+
+    /** Adresse qui ouvre ce point dans l'application de cartes du système. */
+    fun mapUrl(point: GeoPoint): String
+}
+
+/** Un critère d'un scan filtré : une annonce passe si elle répond à l'un d'eux. */
+data class ScanTarget(
+    val address: String? = null,
+    val manufacturerId: Int? = null,
+    val serviceUuid: String? = null,
+)
+
+/**
+ * Filtres du scan écran éteint. L'adresse seule ne suffit pas : les adresses « aléatoires » (la plupart
+ * des téléphones et balises) ne passent pas le filtre d'Android. On ajoute les fabricants courants et les
+ * services des appareils suivis ; le moteur écarte ensuite tout ce qui n'est pas suivi.
+ */
+fun screenOffTargets(
+    addresses: List<String>,
+    services: List<String>,
+): List<ScanTarget> =
+    if (addresses.isEmpty()) {
+        emptyList()
+    } else {
+        addresses.map { ScanTarget(address = it) } +
+            commonVendorIds.map { ScanTarget(manufacturerId = it) } +
+            services.distinct().map { ScanTarget(serviceUuid = it) }
+    }

@@ -16,12 +16,15 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
+import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
+import android.os.CancellationSignal
+import android.os.PowerManager
 import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -30,6 +33,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.location.LocationManagerCompat
 import dev.assami.signaltrack.core.L10n.t
 import dev.assami.signaltrack.core.alerts.AlertNotification
 import dev.assami.signaltrack.core.alerts.NotificationKind
@@ -43,16 +47,24 @@ import dev.assami.signaltrack.shared.platform.ClassicScanner
 import dev.assami.signaltrack.shared.platform.Clock
 import dev.assami.signaltrack.shared.platform.DeviceInfo
 import dev.assami.signaltrack.shared.platform.FileSharer
+import dev.assami.signaltrack.shared.platform.GeoPoint
+import dev.assami.signaltrack.shared.platform.LocationProvider
 import dev.assami.signaltrack.shared.platform.NetworkStatus
 import dev.assami.signaltrack.shared.platform.Notifier
 import dev.assami.signaltrack.shared.platform.PdfRenderer
 import dev.assami.signaltrack.shared.platform.RadioState
+import dev.assami.signaltrack.shared.platform.ScanTarget
 import dev.assami.signaltrack.shared.platform.SecureStore
 import dev.assami.signaltrack.shared.platform.WifiProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -63,6 +75,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlin.coroutines.resume
 
 class AndroidClock : Clock {
     override fun nowMs() = System.currentTimeMillis()
@@ -486,3 +499,62 @@ class AndroidClassicScanner(
             }
         }
 }
+
+/** Écran éteint, la position n'est lisible que sous le service de suivi de type « location ». */
+class AndroidLocationProvider(
+    private val context: Context,
+) : LocationProvider {
+    @SuppressLint("MissingPermission")
+    override suspend fun current(): GeoPoint? =
+        suspendCancellableCoroutine { done ->
+            val manager = context.getSystemService(LocationManager::class.java)
+            val provider =
+                listOf("fused", LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+                    .firstOrNull { manager?.allProviders?.contains(it) == true && manager.isProviderEnabled(it) }
+            val started =
+                manager != null &&
+                    provider != null &&
+                    runCatching {
+                        LocationManagerCompat.getCurrentLocation(
+                            manager,
+                            provider,
+                            null as CancellationSignal?,
+                            ContextCompat.getMainExecutor(context),
+                        ) { l -> done.resume(l?.let { GeoPoint(it.latitude, it.longitude) }) }
+                    }.isSuccess
+            if (!started) done.resume(null)
+        }
+
+    override fun mapUrl(point: GeoPoint): String = "geo:0,0?q=${point.latitude},${point.longitude}"
+}
+
+/**
+ * Écran éteint, Android ne rend plus rien à un scan sans filtre : on n'écoute alors que les
+ * appareils suivis. Écran allumé, liste vide, donc tout est écouté.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+fun screenOffScan(
+    context: Context,
+    tracked: () -> Flow<List<ScanTarget>>,
+): Flow<List<ScanTarget>> =
+    callbackFlow {
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(
+                    c: Context,
+                    intent: Intent,
+                ) {
+                    trySend(intent.action == Intent.ACTION_SCREEN_ON)
+                }
+            }
+        val filter = IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) }
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        trySend(context.getSystemService(PowerManager::class.java)?.isInteractive != false)
+        awaitClose { context.unregisterReceiver(receiver) }
+    }.flatMapLatest { screenOn ->
+        if (screenOn) {
+            flowOf(emptyList())
+        } else {
+            tracked()
+        }
+    }

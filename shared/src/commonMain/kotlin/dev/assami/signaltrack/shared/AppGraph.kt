@@ -17,6 +17,7 @@ import dev.assami.signaltrack.shared.demo.DemoBleScanner
 import dev.assami.signaltrack.shared.demo.DemoProber
 import dev.assami.signaltrack.shared.demo.DemoWifiProvider
 import dev.assami.signaltrack.shared.engine.ExportService
+import dev.assami.signaltrack.shared.engine.LastPlaceService
 import dev.assami.signaltrack.shared.engine.LineMonitorService
 import dev.assami.signaltrack.shared.engine.PushHandler
 import dev.assami.signaltrack.shared.engine.RoomService
@@ -24,6 +25,7 @@ import dev.assami.signaltrack.shared.engine.SentinelCoordinator
 import dev.assami.signaltrack.shared.engine.TrackingEngine
 import dev.assami.signaltrack.shared.engine.UnknownDeviceService
 import dev.assami.signaltrack.shared.engine.WifiAssistantService
+import dev.assami.signaltrack.shared.model.AlertRuleRecord
 import dev.assami.signaltrack.shared.model.AppDeviceRecord
 import dev.assami.signaltrack.shared.model.JournalType
 import dev.assami.signaltrack.shared.platform.BleScanner
@@ -32,6 +34,7 @@ import dev.assami.signaltrack.shared.platform.Clock
 import dev.assami.signaltrack.shared.platform.DeviceInfo
 import dev.assami.signaltrack.shared.platform.FileSharer
 import dev.assami.signaltrack.shared.platform.IdGenerator
+import dev.assami.signaltrack.shared.platform.LocationProvider
 import dev.assami.signaltrack.shared.platform.NetworkProber
 import dev.assami.signaltrack.shared.platform.Notifier
 import dev.assami.signaltrack.shared.platform.PdfRenderer
@@ -52,7 +55,9 @@ import dev.assami.signaltrack.shared.sync.SyncEngine
 import dev.assami.signaltrack.shared.sync.SyncStatus
 import dev.assami.signaltrack.shared.util.SemVer
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -105,6 +110,7 @@ class PlatformServices(
     val remote: RemoteSync?,
     val pingUrlHost: String?,
     val classic: ClassicScanner? = null,
+    val location: LocationProvider? = null,
 )
 
 data class AppStatus(
@@ -168,6 +174,26 @@ class AppGraph(
     private var cachedTarget: ProbeTarget = ProbeTarget.CONTROL
 
     val tracking = TrackingEngine(repo, platform.clock, platform.notifier)
+    val places = LastPlaceService(platform.secure, platform.location, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+
+    /** Le lieu se relève aussi écran éteint : le suivi de fond démarre avec l'interrupteur. */
+    suspend fun setRememberPlace(
+        deviceId: String,
+        enabled: Boolean,
+    ) {
+        places.setEnabled(deviceId, enabled)
+        if (needsBackgroundTracking(store.alertRules())) {
+            runCatching { platform.scheduler.startBackgroundTracking() }
+        } else if (thisDevice().role != DeviceRole.SENTINEL) {
+            platform.scheduler.stopBackgroundTracking()
+        }
+    }
+
+    private fun needsBackgroundTracking(rules: List<AlertRuleRecord>) = places.anyEnabled || rules.any { it.enabled && it.deletedMs == null }
+
+    /** Sans effet en mode démo. */
+    suspend fun ring(platformId: String): Boolean = !status.value.demo && platform.ble.ring(platformId)
+
     val sync: SyncEngine? = platform.remote?.let { SyncEngine(platform.store, it, platform.clock) }
     val sentinel: SentinelCoordinator? =
         if (platform.api != null && platform.remote != null) {
@@ -257,6 +283,7 @@ class AppGraph(
         tracking.advertisementListeners += adLog
         tracking.advertisementListeners += lab
         sentinel?.let { tracking.presenceListeners += it }
+        tracking.presenceListeners += places
         scope.launch {
             loadConsents()
             val device = thisDevice()
@@ -303,7 +330,7 @@ class AppGraph(
         scope.launch {
             store.observeAlertRules().distinctUntilChanged().collect { rules ->
                 tracking.reload()
-                if (rules.any { it.enabled && it.deletedMs == null }) {
+                if (needsBackgroundTracking(rules)) {
                     runCatching { platform.scheduler.startBackgroundTracking() }
                 } else if (thisDevice().role != DeviceRole.SENTINEL) {
                     platform.scheduler.stopBackgroundTracking()

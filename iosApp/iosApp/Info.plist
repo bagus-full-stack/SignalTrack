@@ -19,7 +19,7 @@
   <key>NSBluetoothAlwaysUsageDescription</key>
   <string>SignalTrack détecte vos appareils Bluetooth à proximité pour indiquer leur distance et vous prévenir en cas d'oubli. Aucune connexion n'est ouverte sans votre demande.</string>
   <key>NSLocationWhenInUseUsageDescription</key>
-  <string>iOS exige l'accès à la position pour afficher le nom du réseau Wi-Fi connecté. Votre position n'est ni enregistrée ni envoyée.</string>
+  <string>iOS exige l'accès à la position pour afficher le nom du réseau Wi-Fi connecté et, si vous l'activez, mémoriser le dernier lieu d'un appareil. Votre position reste sur ce téléphone et n'est jamais envoyée.</string>
   <key>UIBackgroundModes</key>
   <array>
     <string>bluetooth-central</string>
