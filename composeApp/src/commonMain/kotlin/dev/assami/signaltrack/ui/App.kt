@@ -87,7 +87,9 @@ sealed class Route {
         val tab: Tab,
     ) : Route()
 
-    data object Scan : Route()
+    data class Scan(
+        val radar: Boolean = false,
+    ) : Route()
 
     data class Device(
         val id: String,
@@ -171,7 +173,7 @@ fun App(
     systemLanguage: String,
     deepLinkDeviceId: String? = null,
 ) {
-    val settings by graph.store.observeSettings().collectAsState(UserSettings())
+    val settings by remember { graph.store.observeSettings() }.collectAsState(UserSettings())
     val status by graph.status.collectAsState()
     val lang =
         when (settings.language ?: systemLanguage.take(2)) {
@@ -267,8 +269,8 @@ private fun MainScaffold(
                                 }
                             }
 
-                            Route.Scan -> {
-                                ScanScreen()
+                            is Route.Scan -> {
+                                ScanScreen(route.radar)
                             }
 
                             is Route.Device -> {

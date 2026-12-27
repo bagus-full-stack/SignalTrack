@@ -276,8 +276,12 @@ class TrackingEngine(
                     seen += Triple(tracked, scanned.smoothedRssi, scanned.proximity)
                 }
             }
-            _state.update { it.copy(nearby = registry.list(it.filter, it.order)) }
-            publishLocked()
+            // Des dizaines d'annonces par seconde : l'écran n'est rafraîchi que toutes les 500 ms (et à chaque tick).
+            if (ad.timestampMs - lastPublishMs >= PUBLISH_EVERY_MS) {
+                lastPublishMs = ad.timestampMs
+                _state.update { it.copy(nearby = registry.list(it.filter, it.order)) }
+                publishLocked()
+            }
         }
         for (l in advertisementListeners) l.onAdvertisement(ad)
         for ((d, rssi, prox) in seen) {
@@ -288,6 +292,7 @@ class TrackingEngine(
     }
 
     private val pendingMinutes = mutableListOf<MinuteRecord>()
+    private var lastPublishMs = 0L
 
     suspend fun onTick(nowMs: Long) {
         val events = mutableListOf<Pair<TrackedDeviceRecord, PresenceEvent>>()
@@ -404,6 +409,7 @@ class TrackingEngine(
     companion object {
         const val PURGE_EVERY_MS = 3_600_000L
         const val ECONOMY_SCAN_MS = 5_000L
+        private const val PUBLISH_EVERY_MS = 500L
         private const val SUSPENDED_AFTER_MS = 5_000L
     }
 }

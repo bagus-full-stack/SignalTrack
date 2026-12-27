@@ -125,24 +125,23 @@ fun DeviceDetailScreen(
     val now = rememberNow()
     val state by graph.tracking.state.collectAsState()
     val live = state.tracked.firstOrNull { it.record.id == deviceId }
-    val rules by graph.store.observeAlertRules().collectAsState(emptyList())
-    val settings by graph.store.observeSettings().collectAsState(
+    val rules by remember { graph.store.observeAlertRules() }.collectAsState(emptyList())
+    val settings by remember { graph.store.observeSettings() }.collectAsState(
         dev.assami.signaltrack.shared.model
             .UserSettings(),
     )
-    val sightings by graph.store.observeSightings().collectAsState(emptyList<SightingRecord>())
-    val phones by graph.store.observeAppDevices().collectAsState(emptyList())
+    val sightings by remember { graph.store.observeSightings() }.collectAsState(emptyList<SightingRecord>())
+    val phones by remember { graph.store.observeAppDevices() }.collectAsState(emptyList())
     val authState = graph.auth?.state?.collectAsState()
     val signedIn = authState?.value is dev.assami.signaltrack.shared.auth.AuthState.SignedIn
     // Fenêtre réglable (F-BLE-03, F-DAT-02) : elle pilote la courbe, les statistiques et l'export.
     var windowMs by remember { mutableStateOf(5 * 60_000L) }
     val loaded by remember(windowMs) { graph.store.observeMeasurements(deviceId, graph.clock.nowMs() - windowMs) }.collectAsState(emptyList())
     val measurements = remember(loaded, now / 10_000) { loaded.filter { it.timestampMs >= now - windowMs } }
-    val notes by graph.store.observeSessionNotes(deviceId).collectAsState(emptyList())
+    val notes by remember(deviceId) { graph.store.observeSessionNotes(deviceId) }.collectAsState(emptyList())
 
     val defaultThreshold =
-        graph.store
-            .observeSettings()
+        remember { graph.store.observeSettings() }
             .collectAsState(UserSettings())
             .value.defaultThresholdDbm
     var finding by remember { mutableStateOf(startRadar) }
@@ -160,7 +159,7 @@ fun DeviceDetailScreen(
     var noteText by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<SessionNoteRecord?>(null) }
     var links by remember { mutableStateOf<List<ShareLinkResult>?>(null) }
-    val appDevices by graph.store.observeAppDevices().collectAsState(emptyList())
+    val appDevices by remember { graph.store.observeAppDevices() }.collectAsState(emptyList())
     var history by remember { mutableStateOf<List<Sighting>>(emptyList()) }
     LaunchedEffect(deviceId, signedIn) { history = if (signedIn) runCatching { graph.sightings(deviceId) }.getOrDefault(emptyList()) else emptyList() }
     var shareTtl by remember { mutableStateOf(ShareTtl.DEFAULT) }

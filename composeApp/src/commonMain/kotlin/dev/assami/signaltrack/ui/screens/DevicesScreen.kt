@@ -22,18 +22,19 @@ import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material.icons.outlined.SignalCellularAlt
-import androidx.compose.material.icons.outlined.ViewList
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -102,8 +103,8 @@ fun DevicesScreen() {
     val perms by platform.permissions.collectAsState()
     val now = rememberNow()
     val act = rememberAction()
-    val sightings by graph.store.observeSightings().collectAsState(emptyList())
-    val phones by graph.store.observeAppDevices().collectAsState(emptyList())
+    val sightings by remember { graph.store.observeSightings() }.collectAsState(emptyList())
+    val phones by remember { graph.store.observeAppDevices() }.collectAsState(emptyList())
     // F-SEN-13 : dernière détection par une sentinelle, visible dès la liste.
     val seenBy =
         graph.rooms
@@ -172,6 +173,12 @@ fun DevicesScreen() {
                     )
                 }
             }
+            item {
+                OutlinedButton(onClick = { nav.go(Route.Scan(radar = true)) }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Outlined.Radar, null)
+                    Text(tr("Radar autour de moi", "Radar around me"), Modifier.padding(start = 8.dp))
+                }
+            }
             if (status.demo) item { Banner(tr(UiStrings.demoModeSimulatedSignals), actionLabel = tr(UiStrings.exit)) { act { graph.setDemo(false) } } }
             if (!perms.bluetooth && !status.demo) {
                 item {
@@ -195,7 +202,7 @@ fun DevicesScreen() {
                         tr(UiStrings.noTrackedDevice),
                         tr(UiStrings.addYourEarbudsWatchOr),
                     ) {
-                        PrimaryAction(tr(UiStrings.addADevice)) { nav.go(Route.Scan) }
+                        PrimaryAction(tr(UiStrings.addADevice)) { nav.go(Route.Scan()) }
                         if (!status.demo) TextButton(onClick = { act { graph.setDemo(true) } }) { Text(tr(UiStrings.tryDemoMode)) }
                     }
                 }
@@ -264,7 +271,7 @@ fun DevicesScreen() {
         }
         if (state.tracked.isNotEmpty()) {
             ExtendedFloatingActionButton(
-                onClick = { nav.go(Route.Scan) },
+                onClick = { nav.go(Route.Scan()) },
                 icon = { Icon(Icons.Filled.Add, null) },
                 text = { Text(addLabel) },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).semantics { contentDescription = addLabel },
@@ -314,7 +321,7 @@ private fun TrackedCard(
 
 /** Ajout d'un appareil : liste des appareils détectés, le plus fort en haut, avec recherche et filtres. */
 @Composable
-fun ScanScreen() {
+fun ScanScreen(startOnRadar: Boolean = false) {
     val graph = LocalGraph.current
     val nav = LocalNav.current
     val state by graph.tracking.state.collectAsState()
@@ -322,7 +329,7 @@ fun ScanScreen() {
     var query by remember { mutableStateOf(state.filter.nameQuery) }
     var uuid by remember { mutableStateOf(state.filter.serviceUuid?.substring(4, 8) ?: "") }
     var showFilters by remember { mutableStateOf(false) }
-    var radar by remember { mutableStateOf(false) }
+    var radar by remember { mutableStateOf(startOnRadar) }
     var selected by remember { mutableStateOf<String?>(null) }
     var naming by remember { mutableStateOf<ScannedDevice?>(null) }
     val now = rememberNow()
@@ -343,11 +350,15 @@ fun ScanScreen() {
     val classicNames = classic.associate { it.address to it.name }
 
     Screen(tr(UiStrings.addADevice), back = true, actions = {
-        androidx.compose.material3.IconButton(onClick = { radar = !radar }) {
-            Icon(if (radar) Icons.Outlined.ViewList else Icons.Outlined.Radar, tr(if (radar) "Liste" else "Radar", if (radar) "List" else "Radar"))
-        }
         androidx.compose.material3.IconButton(onClick = { showFilters = !showFilters }) { Icon(Icons.Outlined.FilterList, tr(UiStrings.filters)) }
     }) {
+        item {
+            Segmented(
+                listOf("list" to tr("Liste", "List"), "radar" to "Radar"),
+                if (radar) "radar" else "list",
+                Modifier.fillMaxWidth(),
+            ) { radar = it == "radar" }
+        }
         item {
             Text(
                 tr(UiStrings.bringTheDeviceCloseTo),
@@ -418,6 +429,10 @@ fun ScanScreen() {
         }
         if (radar) {
             item {
+                // Le plus fort est présélectionné une seule fois : la fiche ne saute pas d'un appareil à l'autre.
+                LaunchedEffect(state.nearby.isEmpty()) {
+                    if (selected == null) selected = state.nearby.maxByOrNull { it.smoothedRssi }?.platformId
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Radar(
                         state.nearby,
@@ -426,8 +441,8 @@ fun ScanScreen() {
                     ) { selected = it }
                     Muted(
                         tr(
-                            "Plus un point est près du centre, plus le signal est fort. Sa position autour ne donne pas la direction.",
-                            "The closer a dot is to the center, the stronger the signal. Its position around it is not a direction.",
+                            "Touchez un point. Plus il est près du centre, plus le signal est fort. La direction n'est pas indiquée.",
+                            "Tap a dot. The closer it is to the center, the stronger the signal. Direction is not shown.",
                         ),
                     )
                 }

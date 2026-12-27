@@ -7,6 +7,8 @@ import dev.assami.signaltrack.core.model.ProximityLevel
 import dev.assami.signaltrack.core.model.WifiNetwork
 import dev.assami.signaltrack.core.presence.PresenceState
 import dev.assami.signaltrack.core.rooms.Confidence
+import dev.assami.signaltrack.core.scan.DeviceFilter
+import dev.assami.signaltrack.core.scan.SortOrder
 import dev.assami.signaltrack.core.sentinel.DeviceRole
 import dev.assami.signaltrack.core.tracking.TrackerConfig
 import dev.assami.signaltrack.core.wifi.AdviceKind
@@ -121,6 +123,20 @@ class TrackingEngineTest {
             for (s in 1..15) engine.onTick(clock.now + s * 1_000L)
             assertTrue(notifier.shown.isEmpty())
             assertEquals(1, store.journal().count { it.type == JournalType.LOST })
+        }
+
+    @Test fun burstOfAdvertisementsPublishesOnce() =
+        runTest {
+            engine.onAdvertisement(ad("p1", -60, clock.now))
+            engine.onAdvertisement(ad("p2", -60, clock.now + 100))
+            assertEquals(1, engine.state.value.nearby.size)
+            engine.onTick(clock.now + 1_000)
+            assertEquals(2, engine.state.value.nearby.size)
+            // Le tri choisi s'applique tout de suite, sans attendre la prochaine publication.
+            for (order in SortOrder.entries) {
+                engine.setFilter(DeviceFilter(), order)
+                assertEquals(2, engine.state.value.nearby.size)
+            }
         }
 
     @Test fun trackFromScanUsesSharedSalt() =
