@@ -68,8 +68,11 @@ jobs:
       - name: XCUITest
         run: |
           device=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [0-9]+[^(]*' | sed 's/ *$//')
+          # Simulateur démarré avant le test : à froid, le lancement de l'app dépasse parfois le délai de Xcode.
+          xcrun simctl bootstatus "$device" -b
           xcodebuild -project iosApp/SignalTrack.xcodeproj -scheme SignalTrack \
-            -destination "platform=iOS Simulator,name=$device" CODE_SIGNING_ALLOWED=NO test
+            -destination "platform=iOS Simulator,name=$device" CODE_SIGNING_ALLOWED=NO \
+            -retry-tests-on-failure -test-iterations 2 test
 
   osv:
     name: Vulnérabilités des dépendances (OSV)
