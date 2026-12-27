@@ -23,7 +23,7 @@ jobs:
           SIGNALTRACK_GOOGLEWEBCLIENTID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
           SIGNALTRACK_WEBBASEURL: ${{ vars.WEB_BASE_URL_STAGING }}
           VERSION_CODE: ${{ github.run_number }}
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with: { name: aab-staging, path: composeApp/build/outputs/bundle/release/*.aab, retention-days: 14 }
 
   # § 12.1 : AAB signé et TestFlight interne, une fois les secrets de « staging » posés (docs/RELEASE.md).

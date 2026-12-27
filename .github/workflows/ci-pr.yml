@@ -34,7 +34,7 @@ jobs:
         run: ./gradlew ktlintCheck
       - name: Couverture (seuil 80 %)
         run: ./gradlew koverVerify koverXmlReport
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: reports-shared, path: "**/build/reports/**" }
 
@@ -48,7 +48,7 @@ jobs:
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v5
       - run: ./gradlew :composeApp:assembleDebug :composeApp:lintDebug
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with: { name: apk-debug, path: composeApp/build/outputs/apk/debug/*.apk }
 
   ios:
