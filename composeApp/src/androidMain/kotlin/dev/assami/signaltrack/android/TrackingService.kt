@@ -1,13 +1,16 @@
 package dev.assami.signaltrack.android
 
+import android.Manifest
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import dev.assami.signaltrack.R
@@ -23,12 +26,10 @@ import kotlinx.coroutines.launch
 class TrackingService : LifecycleService() {
     override fun onCreate() {
         super.onCreate()
-        val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0
-        runCatching { ServiceCompat.startForeground(this, ID, notification(this), type) }
-            .onFailure {
-                stopSelf()
-                return
-            }
+        if (!goForeground()) {
+            stopSelf()
+            return
+        }
         graph.startScan()
     }
 
@@ -43,8 +44,24 @@ class TrackingService : LifecycleService() {
             stopSelf()
             return START_NOT_STICKY
         }
+        // L'autorisation de position a pu arriver depuis le démarrage : on redéclare le type.
+        goForeground()
         return START_STICKY
     }
+
+    /**
+     * Avec la position autorisée, le type « location » permet de la lire écran éteint. Android le
+     * refuse au redémarrage du téléphone : on garde alors le seul suivi Bluetooth.
+     */
+    private fun goForeground(): Boolean {
+        if (Build.VERSION.SDK_INT < 29) return start(0)
+        val base = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        val located =
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        return (located && start(base or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)) || start(base)
+    }
+
+    private fun start(type: Int): Boolean = runCatching { ServiceCompat.startForeground(this, ID, notification(this), type) }.isSuccess
 
     override fun onDestroy() {
         lifecycleScope.launch { graph.tracking.flush() }

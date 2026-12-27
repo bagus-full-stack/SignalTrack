@@ -32,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -72,6 +73,7 @@ import dev.assami.signaltrack.ui.LocalGraph
 import dev.assami.signaltrack.ui.LocalNav
 import dev.assami.signaltrack.ui.LocalPlatformUi
 import dev.assami.signaltrack.ui.LocalSnackbar
+import dev.assami.signaltrack.ui.PermissionKind
 import dev.assami.signaltrack.ui.Route
 import dev.assami.signaltrack.ui.components.Banner
 import dev.assami.signaltrack.ui.components.BigValue
@@ -145,6 +147,9 @@ fun DeviceDetailScreen(
             .value.defaultThresholdDbm
     var finding by remember { mutableStateOf(startRadar) }
     var showLimits by remember { mutableStateOf(false) }
+    var ringing by remember { mutableStateOf(false) }
+    var ringFailed by remember { mutableStateOf(false) }
+    var rememberPlace by remember(deviceId) { mutableStateOf(graph.places.isEnabled(deviceId)) }
     var radarSound by remember { mutableStateOf(true) }
     var radarVibrate by remember { mutableStateOf(true) }
     var renaming by remember { mutableStateOf(false) }
@@ -340,6 +345,42 @@ fun DeviceDetailScreen(
                                 "A Bluetooth address can change or be imitated.",
                         ),
                     )
+                }
+            }
+        }
+
+        // --- Faire sonner et dernier lieu -----------------------------------------------------
+        item {
+            SectionCard(tr("Retrouver autrement", "Other ways to find it")) {
+                val platformId = live.record.platformId
+                if (platformId != null) {
+                    OutlinedButton(enabled = !ringing && live.inRange, onClick = {
+                        ringing = true
+                        ringFailed = false
+                        act {
+                            ringFailed = !graph.ring(platformId)
+                            ringing = false
+                        }
+                    }) { Text(if (ringing) tr("Sonnerie…", "Ringing…") else tr("Faire sonner", "Make it ring")) }
+                    if (ringFailed) Muted(tr("Cet appareil ne sait pas sonner sur demande.", "This device cannot ring on request."))
+                }
+                if (graph.places.available) {
+                    SwitchRow(
+                        tr("Mémoriser le dernier lieu", "Remember the last place"),
+                        tr("Gardé sur ce téléphone, jamais envoyé.", "Kept on this phone, never sent."),
+                        rememberPlace,
+                    ) {
+                        rememberPlace = it
+                        if (it) platform.request(PermissionKind.WIFI_DETAILS)
+                        act { graph.setRememberPlace(deviceId, it) }
+                    }
+                    val place = if (rememberPlace) graph.places.last(deviceId) else null
+                    if (place != null) {
+                        Muted(tr(UiStrings.seen) + rel(place.atMs, now))
+                        TextButton(onClick = { graph.places.mapUrl(place)?.let(platform::openUrl) }) {
+                            Text(tr("Voir sur la carte", "Open in maps"))
+                        }
+                    }
                 }
             }
         }

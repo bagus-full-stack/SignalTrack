@@ -35,6 +35,7 @@ export const privacy = () => page("Politique de confidentialité", `
 <h2>Avec un compte</h2><ul>
 <li><strong>Compte</strong> : adresse e-mail, identifiant, méthode de connexion (e-mail, Google ou Apple), nom de profil. Cet identifiant de connexion est commun aux services hébergés par l'éditeur sur le même serveur.</li>
 <li><strong>Synchronisation</strong>, après votre accord explicite et retirable : noms de vos appareils, règles d'alerte, réglages, mesures agrégées par minute, notes, journal. Jamais l'adresse Bluetooth de vos appareils ni les mesures brutes.</li>
+<li><strong>Dernier lieu</strong>, seulement si vous l'activez pour un appareil : position du téléphone à la dernière détection, gardée sur ce téléphone, jamais envoyée.</li>
 <li><strong>Sentinelle</strong>, après un accord dédié : jeton de notification, signal de présence des téléphones, événements de perte et de retour, dernière détection (heure et pièce, jamais de position GPS).</li>
 <li><strong>Diagnostic de la ligne</strong> : agrégats de latence, de perte et de gigue.</li>
 <li><strong>Rapports partagés</strong> : uniquement le contenu que vous choisissez, pour la durée choisie.</li>

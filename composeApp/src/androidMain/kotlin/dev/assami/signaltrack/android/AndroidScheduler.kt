@@ -61,7 +61,7 @@ class AndroidScheduler(
         scope.launch {
             val device = graph.thisDevice()
             val hasAlerts = graph.store.alertRules().any { it.enabled }
-            if (device.role == DeviceRole.SENTINEL || hasAlerts) runCatching { startBackgroundTracking() }
+            if (device.role == DeviceRole.SENTINEL || hasAlerts || graph.places.anyEnabled) runCatching { startBackgroundTracking() }
         }
     }
 

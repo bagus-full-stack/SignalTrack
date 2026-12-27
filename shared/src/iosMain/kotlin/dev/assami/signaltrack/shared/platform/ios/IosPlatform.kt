@@ -5,8 +5,13 @@ import app.cash.sqldelight.driver.native.wrapConnection
 import co.touchlab.sqliter.DatabaseConfiguration
 import dev.assami.signaltrack.db.SignalDatabase
 import dev.assami.signaltrack.shared.platform.Clock
+import dev.assami.signaltrack.shared.platform.GeoPoint
+import dev.assami.signaltrack.shared.platform.LocationProvider
 import dev.assami.signaltrack.shared.platform.RadioState
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.useContents
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import platform.CoreBluetooth.CBCentralManager
 import platform.CoreBluetooth.CBCentralManagerDelegateProtocol
 import platform.CoreBluetooth.CBManager
@@ -15,6 +20,7 @@ import platform.CoreBluetooth.CBManagerAuthorizationNotDetermined
 import platform.CoreBluetooth.CBManagerStatePoweredOff
 import platform.CoreBluetooth.CBManagerStateUnauthorized
 import platform.CoreBluetooth.CBManagerStateUnsupported
+import platform.CoreLocation.CLLocationManager
 import platform.Foundation.NSDate
 import platform.Foundation.NSTimeZone
 import platform.Foundation.dateWithTimeIntervalSince1970
@@ -81,3 +87,16 @@ fun iosRadioState(): RadioState =
             RadioState.UNAUTHORIZED
         }
     }
+
+/** Dernière position connue du système ; l'autorisation est celle déjà demandée pour le Wi-Fi. */
+class IosLocationProvider : LocationProvider {
+    private val manager = CLLocationManager()
+
+    @OptIn(ExperimentalForeignApi::class)
+    override suspend fun current(): GeoPoint? =
+        withContext(Dispatchers.Main) {
+            manager.location?.coordinate?.useContents { GeoPoint(latitude, longitude) }
+        }
+
+    override fun mapUrl(point: GeoPoint): String = "https://maps.apple.com/?q=${point.latitude},${point.longitude}"
+}
