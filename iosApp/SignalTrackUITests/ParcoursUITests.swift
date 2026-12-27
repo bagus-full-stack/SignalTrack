@@ -13,7 +13,7 @@ final class ParcoursUITests: XCTestCase {
         let demo = element("Try without a device (demo mode)")
         XCTAssertTrue(demo.waitForExistence(timeout: 30))
         demo.tap()
-        XCTAssertTrue(element("My devices").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("Demo mode: simulated signals.").waitForExistence(timeout: 10))
         element("Add a device").tap()
         XCTAssertTrue(element("Track").waitForExistence(timeout: 10))
     }
