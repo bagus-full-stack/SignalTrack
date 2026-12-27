@@ -28,11 +28,11 @@ class ParcoursTest {
             rule
                 .onAllNodes(
                     androidx.compose.ui.test
-                        .hasText(text(UiStrings.myDevices)),
+                        .hasText(text(UiStrings.demoModeSimulatedSignals)),
                 ).fetchSemanticsNodes()
                 .isNotEmpty()
         }
-        rule.onNodeWithText(text(UiStrings.myDevices)).assertIsDisplayed()
+        rule.onNodeWithText(text(UiStrings.demoModeSimulatedSignals)).assertIsDisplayed()
         rule.onNodeWithText(text(UiStrings.addADevice)).performClick()
         // Le générateur de démo publie des appareils simulés en moins de 2 secondes.
         rule.waitUntil(5_000) {
