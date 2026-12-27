@@ -23,6 +23,15 @@ class ParcoursTest {
 
     @Test
     fun accueilPuisModeDemo() {
+        // L'écran d'accueil s'affiche après le chargement des réglages : on l'attend, comme le parcours iOS.
+        rule.waitUntil(30_000) {
+            rule
+                .onAllNodes(
+                    androidx.compose.ui.test
+                        .hasText(text(UiStrings.tryWithoutADeviceDemo)),
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
         rule.onNodeWithText(text(UiStrings.tryWithoutADeviceDemo)).performClick()
         rule.waitUntil(5_000) {
             rule
