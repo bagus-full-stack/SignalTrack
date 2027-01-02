@@ -79,8 +79,8 @@ fun ActivityScreen() {
     val act = rememberAction()
     val warnThenShare = rememberShareWarning()
     val now = rememberNow(30_000)
-    val journal by graph.store.observeJournal().collectAsState(emptyList())
-    val devices by graph.store.observeTrackedDevices().collectAsState(emptyList())
+    val journal by remember { graph.store.observeJournal() }.collectAsState(emptyList())
+    val devices by remember { graph.store.observeTrackedDevices() }.collectAsState(emptyList())
     val suspicious by graph.unknown.alerts.collectAsState()
     var filter by remember { mutableStateOf(JournalFilter.ALL) }
     val listed by graph.unknown.listed.collectAsState()
@@ -297,7 +297,7 @@ fun CompareScreen(deviceId: String) {
     val lang = LocalLang.current
     val platform = LocalPlatformUi.current
     var sessions by remember { mutableStateOf<List<List<Measurement>>>(emptyList()) }
-    val notes by graph.store.observeSessionNotes(deviceId).collectAsState(emptyList())
+    val notes by remember(deviceId) { graph.store.observeSessionNotes(deviceId) }.collectAsState(emptyList())
     var a by remember { mutableStateOf<Int?>(null) }
     var b by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(deviceId) {

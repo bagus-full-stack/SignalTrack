@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import dev.assami.signaltrack.shared.util.IsoTime
 import dev.assami.signaltrack.ui.LocalGraph
 import dev.assami.signaltrack.ui.LocalPlatformUi
@@ -25,7 +26,7 @@ fun DiagnosticScreen() {
     val platform = LocalPlatformUi.current
     val perms by platform.permissions.collectAsState()
     val tracking by graph.tracking.state.collectAsState()
-    val journal by graph.store.observeJournal(JOURNAL_ENTRIES).collectAsState(emptyList())
+    val journal by remember { graph.store.observeJournal(JOURNAL_ENTRIES) }.collectAsState(emptyList())
     val wifiConnected by produceState(false) { value = runCatching { graph.platform.wifi.connected() }.getOrNull() != null }
     val warnThenShare = rememberShareWarning()
     val lang = LocalLang.current

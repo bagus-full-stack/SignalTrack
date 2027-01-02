@@ -63,8 +63,7 @@ fun OnboardingScreen() {
     val act = rememberAction()
     var step by remember { mutableIntStateOf(0) }
     val language =
-        graph.store
-            .observeSettings()
+        remember { graph.store.observeSettings() }
             .collectAsState(UserSettings())
             .value.language
 

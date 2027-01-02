@@ -34,7 +34,7 @@ private val COLORS = listOf(Color(0xFF0B5FD1), Color(0xFFDC2626), Color(0xFF16A3
 @Composable
 fun OverlayScreen() {
     val graph = LocalGraph.current
-    val devices by graph.store.observeTrackedDevices().collectAsState(emptyList())
+    val devices by remember { graph.store.observeTrackedDevices() }.collectAsState(emptyList())
     val now = rememberNow(5_000)
     var selected by remember { mutableStateOf(listOf<String>()) }
     var series by remember { mutableStateOf<List<List<Double>>>(emptyList()) }

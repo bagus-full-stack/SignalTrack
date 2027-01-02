@@ -95,7 +95,7 @@ fun WifiScreen() {
     val now = rememberNow(5_000)
     val wifi by graph.wifi.state.collectAsState()
     val line by graph.line.state.collectAsState()
-    val settings by graph.store.observeSettings().collectAsState(UserSettings())
+    val settings by remember { graph.store.observeSettings() }.collectAsState(UserSettings())
     val perms by platform.permissions.collectAsState()
     var connected by remember { mutableStateOf<WifiNetwork?>(null) }
     val caps = graph.wifi.capabilities

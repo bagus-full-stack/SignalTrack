@@ -83,7 +83,7 @@ fun SettingsScreen() {
     val platform = LocalPlatformUi.current
     val act = rememberAction()
     val now = rememberNow(30_000)
-    val s by graph.store.observeSettings().collectAsState(UserSettings())
+    val s by remember { graph.store.observeSettings() }.collectAsState(UserSettings())
     val status by graph.status.collectAsState()
     val auth = graph.auth?.state?.collectAsState()
     val sync = graph.sync?.status?.collectAsState()
@@ -672,9 +672,9 @@ fun SentinelScreen() {
     val act = rememberAction()
     val now = rememberNow(30_000)
     val status by graph.status.collectAsState()
-    val phones by graph.store.observeAppDevices().collectAsState(emptyList())
+    val phones by remember { graph.store.observeAppDevices() }.collectAsState(emptyList())
     val sentinelState = graph.sentinel?.state?.collectAsState()
-    val userSettings by graph.store.observeSettings().collectAsState(UserSettings())
+    val userSettings by remember { graph.store.observeSettings() }.collectAsState(UserSettings())
     val me = status.thisDevice
     var room by remember(me?.room) { mutableStateOf(me?.room ?: "") }
     var consentAsk by remember { mutableStateOf<DeviceRole?>(null) }
